@@ -17,6 +17,26 @@
 // Puro: não importa nada, não lê estado, rede nem ambiente.
 
 /**
+ * A referência como texto de mensagem de erro. O fato é do host e pode trazer qualquer coisa (`BigInt` e objeto circular
+ * lançam em `JSON.stringify`): a mensagem nunca pode derrubar o turno, então cai em `String(ref)` e, por fim, num marcador.
+ * @param {unknown} ref
+ * @returns {string}
+ */
+function mostrarRef(ref) {
+  try {
+    const json = JSON.stringify(ref);
+    if (typeof json === 'string') return json;
+  } catch {
+    // cai no texto simples
+  }
+  try {
+    return String(ref);
+  } catch {
+    return '[valor ilegível]';
+  }
+}
+
+/**
  * Referência de carga: `<capId>` (capacidade inteira) ou `<capId>/<itemId>` (um item). Qualquer outra forma é `null`.
  * @param {unknown} ref
  * @returns {{ capId: string, itemId: string | null } | null}
@@ -43,7 +63,7 @@ export function validarRefsDeCarga(refs, catalogo, origem) {
   for (const ref of refs) {
     const f = normalizarRefDeCarga(ref);
     if (!f) {
-      erros.push(`R14: ${origem} tem a referência ${JSON.stringify(ref)}, que não é "<capacidade>" nem "<capacidade>/<item>"`);
+      erros.push(`R14: ${origem} tem a referência ${mostrarRef(ref)}, que não é "<capacidade>" nem "<capacidade>/<item>"`);
       continue;
     }
     const itens = catalogo.conhecimento.get(f.capId);
@@ -114,7 +134,7 @@ export function resolverCarga({ mapa, chavesDoTurno = [], fatos = [], catalogo, 
       ? catalogo.conhecimento.has(f.capId) || catalogo.idsDeAcao.has(f.capId)
       : catalogo.conhecimento.get(f.capId)?.has(f.itemId) === true);
     if (!existe) {
-      erros.push({ ref, error: `referência desconhecida: ${JSON.stringify(ref)}` });
+      erros.push({ ref, error: `referência desconhecida: ${mostrarRef(ref)}` });
       continue;
     }
     if (somar(ref) && !porFato.includes(ref)) porFato.push(ref);

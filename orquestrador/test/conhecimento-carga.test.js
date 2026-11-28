@@ -185,6 +185,25 @@ test('cargaPorFato que lança ou devolve referência ruim não derruba o turno: 
   assert.ok(naoLista.t.renderErrors.some((e) => e.ref === 'cargaPorFato'));
 });
 
+test('M1: fato com BigInt, objeto circular ou objeto sem protótipo vira erro em renderErrors, nunca lança', async () => {
+  const circular = {};
+  circular.self = circular;
+  const semPrototipo = Object.create(null);
+  // puro: a mensagem nasce sem lançar
+  const r = resolverCarga({ fatos: [1n, circular, semPrototipo, Symbol('x'), 'guia-cadastro/pesquisa'], catalogo: CATALOGO });
+  assert.equal(r.erros.length, 4);
+  assert.ok(r.erros.every((e) => /^referência desconhecida: /.test(e.error)));
+  assert.deepEqual(r.porFato, ['guia-cadastro/pesquisa']);
+  // o mapa também: a recusa R14 nunca lança ao descrever a referência ruim
+  assert.equal(validarRefsDeCarga([1n, circular], CATALOGO, 'cargaPorChave: chave "k"').length, 2);
+  // no turno
+  for (const ruim of [[1n], [circular], [semPrototipo]]) {
+    const { t } = await umTurno({ ...CAUDA, cargaPorFato: () => ruim });
+    assert.equal(t.renderErrors.filter((e) => e.ref === 'cargaPorFato').length, 1, JSON.stringify(t.renderErrors));
+    assert.ok(t.payload.system, 'o turno rodou');
+  }
+});
+
 test('chave e fato juntos: união, sem repetir o texto-base nem o item', async () => {
   const { t } = await umTurno(comChave({ cargaPorFato: () => ['guia-cadastro/form_date_input', 'guia-cadastro/pesquisa'] }));
   const s = t.payload.system;

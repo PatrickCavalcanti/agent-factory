@@ -91,6 +91,9 @@ de cada peça está em [`orquestrador/CAPACIDADES.md`](./orquestrador/CAPACIDADE
   aparece em `refino`. O item cortado e a função cortada ganham `reason` no `explain` (`teto semântico` e `orçamento`).
   `aplicarTetosPorTipo` deixou de receber `notaPorRef`.
 
+- **`cargaPorFato` com valor que não serializa (BigInt, objeto circular, objeto sem protótipo) não derruba mais o turno (M1):**
+  a mensagem de erro da referência cai em `String(ref)` e, por fim, num marcador; o erro vai para `renderErrors`.
+
 ### Atenção
 
 - Em `0.x` o `^` não atravessa minor: o host que estava em `^0.3.0` precisa trocar para `^0.4.0`.
