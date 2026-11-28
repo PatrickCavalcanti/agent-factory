@@ -273,6 +273,25 @@ test('item que o host nega não é sugerido no cartão', async () => {
   assert.doesNotMatch(t.payload.mensagemDoTurno, /guia__campo_de_data/);
 });
 
+// O Kairos já tira do `explain` o item que o `can` nega, então aqui o filtro é defesa (a prova do corte-depois-do-filtro é o
+// teste unitário em `cartao-sugerido.test.js`); este caso garante que, com 6 itens e 5 negados, o cartão mostra o permitido.
+test('M3: com mais de 5 itens sugeridos, o que o host nega não tira a vaga do permitido no cartão', async () => {
+  const negado = capacidadesDoCartao();
+  negado[1].itens = ['i1', 'i2', 'i3', 'i4', 'i5', 'i6'].map((id) => item(id, `registro do formulario ${id}`, `DOC-${id}`, id === 'i6' ? {} : { requires: ['admin'] }));
+  const todos = negado[1].itens.map((i) => `guia/tool/${i.id}`);
+  const { o } = montarConhecimento({
+    capacidades: negado,
+    extra: {
+      embedder: embedderVetorial(), can: (requires) => !requires, cartaoSugerido: 'funcoesSugeridas',
+      refinadores: { tool: (input) => ({ full: input.proposal.full, candidates: [...new Set([...input.proposal.candidates, ...todos])] }) },
+    },
+  });
+  const t = await o.executarTurno({ texto: PERGUNTA, estado: ESTADO_INICIAL, ctx: {} });
+  await o.fechar();
+  assert.match(t.payload.mensagemDoTurno, /Itens sugeridos: guia__i6(?![\w,])/, t.payload.mensagemDoTurno);
+  assert.doesNotMatch(t.payload.mensagemDoTurno, /guia__i[1-5]/);
+});
+
 test('sem capacidade de conhecimento, o limite de funções que o Kairos recebe é o de sempre', async () => {
   const infos = [];
   const { o } = montarConhecimento({ capacidades: [AGENDA()], extra: { limiteDeTools: 1, aoMontar: (i) => infos.push(i) } });

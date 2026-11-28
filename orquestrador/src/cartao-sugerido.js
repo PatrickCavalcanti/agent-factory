@@ -19,17 +19,21 @@ export function formatoDoCartao(valor) {
 /**
  * Refs `<cap>/tool/<fn>` que o anel `tool` marcou como `full` ou `candidate` para a capacidade, da maior
  * nota (`scores.final`) para a menor, sem repetir, até `max`. Sem nota vai para o fim.
+ * `permitida` (opcional) tira o que o host nega ANTES de cortar em `max`: filtrar depois deixaria o cartão sem sugestão
+ * quando as de maior nota são negadas e há permitidas logo atrás.
  * @param {Array<{ ref?: string, ring?: string, tier?: string, scores?: { final?: number } }>|undefined} explain
  * @param {string} providerId
  * @param {number} [max]
+ * @param {(ref: string) => boolean} [permitida]
  * @returns {string[]}
  */
-export function funcoesSugeridasDaCapacidade(explain, providerId, max = MAX_FUNCOES_SUGERIDAS) {
+export function funcoesSugeridasDaCapacidade(explain, providerId, max = MAX_FUNCOES_SUGERIDAS, permitida = () => true) {
   const prefixo = `${providerId}/tool/`;
   const melhor = new Map();
   for (const e of Array.isArray(explain) ? explain : []) {
     if (e?.ring !== 'tool' || typeof e.ref !== 'string' || !e.ref.startsWith(prefixo)) continue;
     if (e.tier !== 'full' && e.tier !== 'candidate') continue;
+    if (!permitida(e.ref)) continue;
     const nota = Number.isFinite(e.scores?.final) ? e.scores.final : -Infinity;
     if (!melhor.has(e.ref) || melhor.get(e.ref) < nota) melhor.set(e.ref, nota);
   }

@@ -2358,17 +2358,17 @@ export function criarOrquestrador(config) {
         const permitido = new Set(itensDe(capDeConhecimento)
           .filter((item) => itemPodeParaOHost(capDeConhecimento, item, ctxDoCartao ?? {}))
           .map((item) => item.id));
-        const nomes = funcoesSugeridasDaCapacidade(explain, providerId)
+        // O que o host nega sai ANTES do corte em 5 (M3 da revisão da Fase 2): filtrar depois deixava o cartão vazio quando
+        // os de maior nota eram negados e havia permitidos logo atrás.
+        const nomes = funcoesSugeridasDaCapacidade(explain, providerId, undefined, (ref) => permitido.has(ref.slice(`${providerId}/tool/`.length)))
           .map((ref) => ref.slice(`${providerId}/tool/`.length))
-          .filter((key) => permitido.has(key))
           .map((key) => nomeExposto(providerId, key, { prefixar }));
         return { ...bloco, content: conteudoComItensSugeridos(nomes) };
       }
       if (formato === 'funcoesSugeridas') {
         const chaves = new Set(tools.map((t) => t.key));
-        const nomes = funcoesSugeridasDaCapacidade(explain, providerId)
+        const nomes = funcoesSugeridasDaCapacidade(explain, providerId, undefined, (ref) => chaves.has(ref.slice(`${providerId}/tool/`.length)))
           .map((ref) => ref.slice(`${providerId}/tool/`.length))
-          .filter((key) => chaves.has(key))
           .map((key) => nomeExposto(providerId, key, { prefixar }));
         return { ...bloco, content: conteudoComFuncoesSugeridas(nomes) };
       }
