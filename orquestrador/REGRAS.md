@@ -203,7 +203,7 @@ e não é recusado quando vazio, porque só existe quando há o que listar.
 R12, R13, R15, R16 e R17 vêm juntas, num erro só (`capacidade de conhecimento inválida: …`), na montagem do catálogo, depois
 da R10. A R14 vem com a R10 (`cargaPorChave inválida: …`). Capacidade de conhecimento **com** a configuração ausente
 (valem os padrões) também é conferida contra o empate de prioridade; host sem capacidade de conhecimento e sem os campos
-não passa por nenhuma delas. `tetoSemantico` é aceito e validado (R15), mas ainda sem efeito.
+não passa por nenhuma delas.
 
 ## Outras garantias do motor (não são recusa)
 

@@ -728,9 +728,8 @@ do corte e vira volátil de fato; a fábrica não recusa (a combinação é esco
 orquestrador, por `console.warn` (`[orquestrador] conhecimento: o bloco … declarado 'estavel', fica depois de … e por
 isso é volátil de fato`), nomeando os dois blocos. Só olha os três blocos do conhecimento (índice, guias de piso, guias
 carregados), na função pura `avisosDeClasseDoConhecimento` (`src/conhecimento/config.js`). `cargaPorFato` carrega
-o que o host chamar de fato (§13.4). `tetoSemantico` (padrão 8000 caracteres) é **reservado**: a fábrica o aceita e
-valida (R15), mas ainda não tem efeito (limitará o que a semântica traz). Valor inválido ou empate de prioridade: R15
-(`REGRAS.md`).
+o que o host chamar de fato (§13.4). `tetoSemantico` (padrão 8000 caracteres) limita o que a semântica traz (§13.5).
+Valor inválido ou empate de prioridade: R15 (`REGRAS.md`).
 
 ### 13.2 Onde o conhecimento aparece no prompt
 
@@ -859,3 +858,51 @@ com `cargaPorFato`, `cargaPorFato: [referências]`. As referências são as que 
 
 **Por que mora na fábrica.** Promover no estado do Kairos antes do primeiro `prepareTurn`, separar system de cauda e somar
 o item determinado ao contrato do turno são desta fábrica; o host só diz o que é fato.
+
+### 13.5 Tetos por tipo, cauda e cartão: o que a semântica traz tem limite
+
+O item que a **semântica** traz (a nota dele no ranking) é palpite, e item custa um texto de milhares de caracteres. O
+Kairos tem **um** orçamento (`limits.tools`, padrão 6) para função e item juntos, e corta pela nota: um item de nota
+alta tomaria a vaga de uma função de nota baixa (medido em `test/conhecimento-sonda-kairos.test.js`). Por isso a
+fábrica separa os dois tipos, cada um com o seu teto (`src/conhecimento/tetos.js`, `aplicarTetosPorTipo`):
+
+| Tipo | Teto | Padrão | De quem |
+|---|---|---|---|
+| Função (não fixa) | contagem: `limiteDeTools` | 6 | o host, como sempre |
+| Item (não fixo, não determinado) | tamanho: `conhecimento.tetoSemantico`, em caracteres | 8000 | o host |
+
+**Como funciona.** Com capacidade de conhecimento no catálogo, a fábrica pede ao Kairos `limiteDeTools` mais o número de
+itens não fixos (o Kairos corta o menos possível) e, depois do `discover`, reaplica cada teto sobre o que hidratou:
+funções pela maior nota até `limiteDeTools`; itens pela maior nota enquanto a soma dos tamanhos couber em
+`tetoSemantico`. **O primeiro item que estoura o teto corta ele e todos os de nota menor**: um item grande de nota alta
+não abre vaga para um pequeno de nota baixa (a ordem é a da relevância). `tetoSemantico: 0` não deixa nenhum item
+entrar pela semântica. Sem capacidade de conhecimento o valor que o Kairos recebe é o de sempre.
+
+**Fixo e determinado não contam e nunca são cortados.** O item fixo (`fixo: true`) e o determinado (o que a chave, o
+fato ou um pedido anterior do modelo trouxe, ou que já está no system) ficam fora dos dois tetos. É por isso que o teto
+é "da semântica": limita o palpite, não o que o host decidiu.
+
+**Sem nota.** O anel `tool` do Kairos só estampa nota (`scores.final`) quando há refinador registrado nele. Sem
+refinador, a ordem em que o discover entregou as refs (que já é a da relevância) é o desempate: todos valem o mesmo e a
+ordem de chegada decide.
+
+**Tamanho.** É o `texto` do item quando é string; quando é função (resolvida só ao ler), o tamanho do contrato que o
+turno hidratou.
+
+**O que acontece com o cortado.** Sai do que o turno carrega: o contrato some do prompt e o estado de sessão não o marca
+como hidratado. Continua no índice de conhecimento (§13.3) e, se a capacidade ainda é candidata, no cartão como sugestão
+pelo nome. `aoMontar` traz `conhecimento: { itensCortados, funcoesCortadas }` (só com capacidade de conhecimento) para o
+host medir.
+
+**A cauda.** Com a cauda ligada, o item trazido pela semântica vai para `<manuais_do_turno>` (palpite), dentro do teto.
+Ele sai em `<item name="…">` (a tag é `nomes.itemDeConhecimento`) e, havendo item na cauda, a legenda diz que item é texto
+para ler e não se executa (`LEGENDA_CAUDA_COM_ITENS`); sem item a legenda é a de sempre, byte a byte.
+
+**O cartão.** O cartão de capacidade de conhecimento candidata **nunca** lista todos os itens (a lista é do índice de
+conhecimento, que é estável): mostra `Itens sugeridos: <nomes>` (até 5, os que o anel `tool` marcou, pela nota) ou, sem
+nenhum, `Capacidade sugerida; itens no índice de conhecimento.` Item que o host nega não é sugerido. Com
+`cartaoSugerido: 'funcoesSugeridas'` e conhecimento no catálogo, a legenda dos candidatos fala também de itens (carregar
+função antes de chamar; pedir item pelo nome e ler); sem conhecimento a legenda é a de antes.
+
+**Por que mora na fábrica.** O orçamento do Kairos, o estado de sessão e o cartão do turno são desta fábrica; o host só
+escolhe os dois números.

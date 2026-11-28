@@ -20,12 +20,13 @@ import { criarConstrutorDePrompt, systemVazio, classificar } from './prompt-buil
 import { normalizarDespejo, parametrosDoModelo } from './despejo/config.js';
 import { separarCauda, renderizarCauda, nomesDaCauda } from './despejo/cauda.js';
 import { estadoDespejoVazio, exigeSinalForte, descartaveis, registrarDescarte } from './despejo/registro-de-uso.js';
-import { criarSinalForte, sobeJuntoNaEntrada, protecaoDoDespejo, ehContinuacaoCurta, caudaDoTurnoComHerdada, usadasDoTurno, fecharTurnoDoDespejo } from './despejo/costura.js';
+import { criarSinalForte, sobeJuntoNaEntrada, protecaoDoDespejo, ehContinuacaoCurta, caudaDoTurnoComHerdada, usadasDoTurno, fecharTurnoDoDespejo, refEhFixa } from './despejo/costura.js';
 import { despejar } from './despejo/despejar.js';
 import { horizonte, decidirDespejo } from './despejo/conta.js';
 import { avisoDeDescartadas } from './despejo/aviso.js';
 import { separarPreparadas, conteudoDaHabilidadeSugerida, ofertaDoTurno, saidaDoComportamento, notaDeNaoFixadas, funcoesDoJevDoTurno, funcoesDoJevDeclaradas } from './despejo/comportamento.js';
-import { formatoDoCartao, funcoesSugeridasDaCapacidade, conteudoComFuncoesSugeridas, legendaDoCartao } from './cartao-sugerido.js';
+import { formatoDoCartao, funcoesSugeridasDaCapacidade, conteudoComFuncoesSugeridas, conteudoComItensSugeridos, legendaDoCartao } from './cartao-sugerido.js';
+import { aplicarTetosPorTipo } from './conhecimento/tetos.js';
 import { montarProviders, toolsExpostas, sinonimosCrus, tudoPiso, nomeExposto } from './capacidades.js';
 import { ehConhecimento, validarConhecimento, validarNomesDeConhecimento, recusaDeItem, refsDeConhecimento } from './conhecimento/declaracao.js';
 import { avisosDeClasseDoConhecimento, normalizarConhecimento, validarConfigDeConhecimento } from './conhecimento/config.js';
@@ -1462,7 +1463,8 @@ export function criarOrquestrador(config) {
   const mecanicaNoCatalogo = config.mecanicaNoCatalogo === true;
   const estrategia = resolverProtocolo(config.protocolo, config.protocoloOpts);
   const cartaoSugerido = formatoDoCartao(config.cartaoSugerido);
-  const legendaDoFormato = legendaDoCartao(cartaoSugerido);
+  // Com capacidade de conhecimento no catálogo, a legenda do cartão sugerido fala também de itens (só `funcoesSugeridas`).
+  const legendaDoFormato = legendaDoCartao(cartaoSugerido, { temConhecimento: config.capacidades.some(ehConhecimento) });
   const legendasDoConstrutor = legendaDoFormato && !config.legendas?.candidatos
     ? { ...(config.legendas ?? {}), candidatos: legendaDoFormato }
     : config.legendas;
@@ -1534,6 +1536,14 @@ export function criarOrquestrador(config) {
   const itensDe = (cap) => (Array.isArray(cap?.itens) ? cap.itens : []);
   /** Por capacidade de conhecimento, os ids dos itens (R14 e a carga por chave e por fato). */
   const idsDosItensPorCapacidade = new Map([...conhecimentoPorId].map(([id, cap]) => [id, new Set(itensDe(cap).map((item) => item.id))]));
+  /** Refs, fixos e tamanhos do conhecimento declarado (formato do Kairos, `<cap>/tool/<item>`). */
+  const refsDoConhecimento = refsDeConhecimento(config.capacidades);
+  const ehItemDeConhecimento = (ref) => refsDoConhecimento.refs.has(ref);
+  // Tetos por tipo (K14): o Kairos tem UM orçamento de funções e conta o item junto; a fábrica pede a soma e reaplica cada
+  // teto depois (`aplicarTetosPorTipo`). Sem capacidade de conhecimento o valor é o de sempre.
+  const itensNaoFixos = [...refsDoConhecimento.refs].filter((ref) => !refsDoConhecimento.fixos.has(ref)).length;
+  const limiteDeToolsDoKairos = limiteDeTools + itensNaoFixos;
+  const tetoSemantico = normalizarConhecimento(config.conhecimento, { prioridadeDasCapacidades: config.prioridadeDasCapacidades }).tetoSemantico;
   const catalogoDeCarga = {
     idsDeAcao: new Set(config.capacidades.filter((cap) => !ehConhecimento(cap)).map((cap) => cap.id)),
     conhecimento: idsDosItensPorCapacidade,
@@ -2247,7 +2257,7 @@ export function criarOrquestrador(config) {
    * O `formato` (opção `cartaoSugerido`) decide o conteúdo do card: `completo` lista todas as funções,
    * `funcoesSugeridas` só as que o anel `tool` marcou (`explain`), `nenhum` tira o card.
    */
-  function cardsComFuncoes(manager, blocos, { formato = 'completo', explain = [] } = {}) {
+  function cardsComFuncoes(manager, blocos, { formato = 'completo', explain = [], ctx: ctxDoCartao } = {}) {
     if (formato === 'nenhum') return blocos.filter((bloco) => !bloco.ref.endsWith('/card'));
     return blocos.map((bloco) => {
       if (!bloco.ref.endsWith('/card')) return bloco;
@@ -2255,6 +2265,19 @@ export function criarOrquestrador(config) {
       const tools = manager.registry.listTools(providerId);
       if (tools.length === 0) return bloco;
       const prefixar = prefixarPorCapacidade.get(providerId) ?? true;
+      // Capacidade de conhecimento candidata: o cartão sugere ITENS pelo nome (até 5, os que o anel `tool` marcou), nunca lista
+      // os itens todos (a lista é do índice de conhecimento, que é estável) e nunca o texto. Item que o host nega não é sugerido.
+      const capDeConhecimento = conhecimentoPorId.get(providerId);
+      if (capDeConhecimento) {
+        const permitido = new Set(itensDe(capDeConhecimento)
+          .filter((item) => itemPodeParaOHost(capDeConhecimento, item, ctxDoCartao ?? {}))
+          .map((item) => item.id));
+        const nomes = funcoesSugeridasDaCapacidade(explain, providerId)
+          .map((ref) => ref.slice(`${providerId}/tool/`.length))
+          .filter((key) => permitido.has(key))
+          .map((key) => nomeExposto(providerId, key, { prefixar }));
+        return { ...bloco, content: conteudoComItensSugeridos(nomes) };
+      }
       if (formato === 'funcoesSugeridas') {
         const chaves = new Set(tools.map((t) => t.key));
         const nomes = funcoesSugeridasDaCapacidade(explain, providerId)
@@ -2392,7 +2415,7 @@ export function criarOrquestrador(config) {
       text: texto,
       ctx: ctxDePromocao,
       state: estadoAumentadoKairos,
-      limits: { tools: limiteDeTools },
+      limits: { tools: limiteDeToolsDoKairos },
       turn: estadoAnterior.turno,
       ...comVetores,
       ...(itensDeConversa.length ? { conversation: { items: itensDeConversa, ...cortesDeConversa(config.limiaresDeConversa) } } : {}),
@@ -3682,7 +3705,7 @@ export function criarOrquestrador(config) {
         text: entrada.texto,
         ctx,
         state: estadoKairosDoTurno,
-        limits: { tools: limiteDeTools },
+        limits: { tools: limiteDeToolsDoKairos },
         turn: estadoAnterior.turno,
         ...comVetores,
         // Só quando há item: um `conversation: { items: [] }` presente muda a
@@ -4373,6 +4396,50 @@ export function criarOrquestrador(config) {
     }
 
 
+    // Tetos por tipo (K14), só com capacidade de conhecimento: o Kairos recebeu a SOMA dos dois orçamentos e cortou por nota;
+    // aqui cada tipo recebe o seu teto (função por contagem, item da semântica por tamanho). O que a chave, o fato ou um
+    // pedido anterior do modelo determinou, e o que é fixo, não conta e não é cortado. O cortado sai do que o turno
+    // carrega (contrato e estado de sessão) e continua no índice de conhecimento e no cartão.
+    let tetosDoTurno = null;
+    if (conhecimentoPorId.size > 0) {
+      const hidratadasDoDiscover = prepared.discoverResult?.tools?.hydrate ?? [];
+      const notaPorRef = new Map();
+      for (const e of prepared.discoverResult?.explain ?? []) {
+        if (e?.ring === 'tool' && typeof e.ref === 'string' && Number.isFinite(e.scores?.final)) notaPorRef.set(e.ref, e.scores.final);
+      }
+      // Sem nota (nenhum refinador no anel `tool`), vale a ordem em que o discover entregou, que já é a da relevância.
+      const tamanhoDoContrato = new Map(blocks.turn.filter((b) => typeof b.content === 'string').map((b) => [b.ref, b.content.length]));
+      const tamanhos = new Map([...refsDoConhecimento.refs].map((ref) => [ref, refsDoConhecimento.tamanhos.get(ref) ?? tamanhoDoContrato.get(ref) ?? 0]));
+      const semManual = new Set(estadoAnterior.system.capacidades.flatMap((c) => c.funcoes.filter((f) => f.manual).map((f) => f.ref)));
+      const determinadas = new Set([
+        ...refsDeItemDaCargaDoTurno,
+        ...(estadoAnterior.kairos?.hydratedTools ?? []).filter((ref) => ehItemDeConhecimento(ref)),
+        ...[...semManual].filter((ref) => ehItemDeConhecimento(ref)),
+      ]);
+      const r = aplicarTetosPorTipo({
+        hidratadas: hidratadasDoDiscover,
+        notaPorRef,
+        ehItem: ehItemDeConhecimento,
+        ehFixa: (ref) => refsDoConhecimento.fixos.has(ref) || refEhFixa(ref, config.capacidades),
+        determinadas,
+        tamanhos,
+        limiteDeTools,
+        tetoSemantico,
+      });
+      tetosDoTurno = { itensCortados: r.itensCortados, funcoesCortadas: r.funcoesCortadas };
+      const cortadas = new Set([...r.itensCortados, ...r.funcoesCortadas]);
+      if (cortadas.size) {
+        blocks = { ...blocks, turn: blocks.turn.filter((b) => !cortadas.has(b.ref)) };
+        prepared = {
+          ...prepared,
+          discoverResult: {
+            ...prepared.discoverResult,
+            tools: { ...prepared.discoverResult.tools, hydrate: hidratadasDoDiscover.filter((ref) => !cortadas.has(ref)) },
+          },
+        };
+      }
+    }
+
     const refino = derivarRefino(prepared.discoverResult?.explain ?? [], eventosDoKairos);
 
     const nomeDaFuncao = (providerId, key) => nomeExposto(providerId, key, { prefixar: prefixarPorCapacidade.get(providerId) ?? true });
@@ -4425,10 +4492,10 @@ export function criarOrquestrador(config) {
     // Cards que `semCardsDeCarregados` tirou (a capacidade está em `providers.load`). Com a cauda, "carregada neste
     // turno" não é "no system": se a capacidade vai inteira para a cauda e fica sem descrição, o card volta.
     const cardsDeCarregadas = despejoCfg.cauda
-      ? cardsComFuncoes(manager, blocks.turn.filter((b) => b.ref.endsWith('/card') && !cardsDoTurno.includes(b)))
+      ? cardsComFuncoes(manager, blocks.turn.filter((b) => b.ref.endsWith('/card') && !cardsDoTurno.includes(b)), { ctx })
       : [];
     const turnoDoTurno = [
-      ...cardsComFuncoes(manager, cardsDoTurno, { formato: cartaoSugerido, explain: prepared.discoverResult.explain }),
+      ...cardsComFuncoes(manager, cardsDoTurno, { formato: cartaoSugerido, explain: prepared.discoverResult.explain, ctx }),
       ...contratosExtras,
       ...contratosDoLoopNesteTurno,
       // `incluidos` das fontes (Task 6, spec 2 §3.4 passo 3) — ref de TRÊS partes
@@ -4603,7 +4670,12 @@ export function criarOrquestrador(config) {
       // Cauda efêmera: manuais que a seleção trouxe e ainda não foram usados. Vazia = `renderizarCauda`
       // devolve '' e o prompt-builder descarta a seção (desligado, nada muda).
       extrasDoTurno: [
-        { nome: 'manuais_do_turno', conteudo: renderizarCauda(caudaDoTurno) },
+        {
+          nome: 'manuais_do_turno',
+          conteudo: renderizarCauda(caudaDoTurno, conhecimentoPorId.size
+            ? { ehItem: ehItemDeConhecimento, ...(config.nomes?.itemDeConhecimento ? { tagDoItem: config.nomes.itemDeConhecimento } : {}) }
+            : undefined),
+        },
         { nome: 'descartadas', conteudo: textoDoAviso },
         // Aceite de contribuição: habilidade declarada que não foi fixada no fecho anterior (vazio fora do caso).
         { nome: 'nao_fixadas', conteudo: notaDeNaoFixadasDoTurno },
@@ -4671,6 +4743,8 @@ export function criarOrquestrador(config) {
         ...(config.cargaPorChave ? { cargaPorChave: cargaDoTurno.porChave } : {}),
         // Carga por fato: as referências que o fato do turno carregou (só com `config.cargaPorFato`).
         ...(config.cargaPorFato ? { cargaPorFato: cargaDoTurno.porFato } : {}),
+        // Tetos por tipo: o que o teto de funções e o de itens (por tamanho) cortaram neste turno (só com conhecimento).
+        ...(tetosDoTurno ? { conhecimento: tetosDoTurno } : {}),
         // Corte de função: as decisões deste turno (só com `config.corteDeFuncao`).
         ...(corteDoTurno ? { corteDeFuncao: corteDoTurno.registro } : {}),
         discover: prepared.discoverResult,
