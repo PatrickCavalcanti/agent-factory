@@ -162,6 +162,24 @@ item.
   linha do índice, e resumo de várias linhas quebra o "uma linha por item"; `fixo: 'sim'` seria lido como
   verdadeiro por `if (item.fixo)` e viraria pino sem o host ter escolhido.
 
+- **R15 — configuração de conhecimento fora do domínio** (`src/conhecimento/config.js`,
+  `validarConfigDeConhecimento`). A montagem recusa: `cargaPorFato` que não é função; `conhecimento` que não é
+  objeto; `tetoSemantico` que não é inteiro ≥ 0; prioridade (`prioridade`, `prioridadeDoPiso`,
+  `prioridadeDoIndice`) que não é número; e **empate de prioridade** entre o bloco de capacidades de ação, o
+  índice de conhecimento, os guias de piso, os guias carregados e as contribuições de piso estáveis do host. O
+  porquê: o empate de prioridade estoura no `acumular`, no meio da sessão, quando o segundo bloco ganha
+  conteúdo (`chaves.js`, mesma razão da recusa de prioridade das contribuições por chave); aqui vira erro de
+  montagem. Uma posição fora do domínio nunca seria "corrigida" em silêncio, porque o lugar de cada bloco é
+  escolha do host (K20).
+
+- **R16 — `conhecimento` ou `cargaPorFato` sem nenhuma capacidade de conhecimento.** A montagem recusa. O
+  porquê: campo ligado sem efeito esconde esquecimento (a mesma lógica da R9): o host acharia que a carga de
+  guias funciona sem existir guia nenhum.
+
+R12 a R16 vêm juntas, num erro só (`capacidade de conhecimento inválida: …`), na montagem do catálogo, depois
+da R10. Capacidade de conhecimento **com** a configuração ausente (valem os padrões) também é conferida contra o
+empate de prioridade; host sem capacidade de conhecimento e sem os campos não passa por nenhuma delas.
+
 ## Outras garantias do motor (não são recusa)
 
 ### Legenda do catálogo tem default

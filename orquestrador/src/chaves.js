@@ -37,7 +37,7 @@ const REF_TRES_PARTES = /^[^/]+\/[^/]+\/[^/]+$/;
  * @param {{ destination?: string }} c
  * @returns {'fixas'|'estaveis'|'dinamicas'|null}
  */
-function nivelDoPiso(c) {
+export function nivelDoPiso(c) {
   const destino = c.destination ?? 'turn:context';
   if (!destino.startsWith('system:')) return null;
   if (destino === 'system:fixed') return 'fixas';

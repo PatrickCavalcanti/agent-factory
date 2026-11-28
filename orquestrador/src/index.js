@@ -9,6 +9,7 @@
 // contabilidade — isso é do consumidor, e entra por `decorarTool`.
 import { randomUUID } from 'node:crypto';
 import { createOrchestrator, InMemoryRunStore, ToolRegistry } from 'genos-orchestrator';
+import { z } from 'zod';
 import { createManager, isTrivial } from '@okds/kairos/resolve';
 import { centeredStrategy } from '@okds/kairos/index/similarity';
 import { applySessionPolicy, initialSessionState } from '@okds/kairos/session';
@@ -26,6 +27,9 @@ import { avisoDeDescartadas } from './despejo/aviso.js';
 import { separarPreparadas, conteudoDaHabilidadeSugerida, ofertaDoTurno, saidaDoComportamento, notaDeNaoFixadas, funcoesDoJevDoTurno, funcoesDoJevDeclaradas } from './despejo/comportamento.js';
 import { formatoDoCartao, funcoesSugeridasDaCapacidade, conteudoComFuncoesSugeridas, legendaDoCartao } from './cartao-sugerido.js';
 import { montarProviders, toolsExpostas, sinonimosCrus, tudoPiso, nomeExposto } from './capacidades.js';
+import { ehConhecimento, validarConhecimento, recusaDeItem } from './conhecimento/declaracao.js';
+import { normalizarConhecimento, validarConfigDeConhecimento } from './conhecimento/config.js';
+import { textoDaCapacidade, semLinhaDeExecucao } from './conhecimento/pedido.js';
 import { contribuicaoDoIndiceDeCapacidades, foraDoPisoComFuncao } from './indice-de-capacidades.js';
 import { validarCargaPorChave, capacidadesDaCarga } from './carga-por-chave.js';
 import { conferirTetoDoSystem, validarTetoDoSystem } from './teto-do-system.js';
@@ -47,7 +51,7 @@ import { cacheDoCatalogoEmDisco, limparCacheDoCatalogoEmDisco } from './cache-ca
 import { formatarMensagensIntraTurno } from './mensagem-intra-turno.js';
 import { AVISO_PERTO_DO_PRAZO } from './protocolo/perto-do-teto.js';
 import {
-  contribuicaoBateComChaves, validarChavesDasContribuicoes, validarPrioridadesDePiso,
+  contribuicaoBateComChaves, validarChavesDasContribuicoes, validarPrioridadesDePiso, nivelDoPiso,
   validarRefsSemanticosDasChaves, refSemanticoDaChave,
 } from './chaves.js';
 
@@ -661,6 +665,15 @@ function nomesDoCatalogoParaAPorta(capacidades) {
   const expostas = toolsExpostas(capacidades);
   const nomes = new Map(expostas.map((t) => [t.nome, t.nome]));
   for (const [cru, nome] of sinonimosCrus(expostas).porCru) nomes.set(cru, nome);
+  // Item de conhecimento chamado pelo nome também vai pela porta: sem manual cai na orientação de carregar, com manual
+  // chega ao handler do item, que devolve `item_de_conhecimento` (texto para ler, não função).
+  for (const cap of capacidades) {
+    if (!ehConhecimento(cap)) continue;
+    for (const item of Array.isArray(cap.itens) ? cap.itens : []) {
+      const nome = nomeExposto(cap.id, item.id, { prefixar: cap.prefixarTools !== false });
+      nomes.set(nome, nome);
+    }
+  }
   return nomes;
 }
 
@@ -1490,6 +1503,11 @@ export function criarOrquestrador(config) {
     }
   }
   const ehMcpGenerico = (c) => c?.mcp?.generico === true;
+  // Capacidades de conhecimento por id (`load_capability` com o id, recusa de item, carga do fecho).
+  const conhecimentoPorId = new Map(config.capacidades.filter(ehConhecimento).map((cap) => [cap.id, cap]));
+  const itensDe = (cap) => (Array.isArray(cap?.itens) ? cap.itens : []);
+  const nomeDoItem = (cap, item) => nomeExposto(cap.id, item.id, { prefixar: cap.prefixarTools !== false });
+  const textoDoItemDeConhecimento = async (item) => (typeof item.texto === 'function' ? item.texto() : item.texto);
 
   // Nome cru repetido entre capacidades (ou igual a um nome exposto) não vira sinônimo: o prefixado continua valendo.
   // Avisa na criação, dizendo quem colidiu — sem isto, um power novo com nome repetido só apareceria como "Unknown tool".
@@ -1641,6 +1659,37 @@ export function criarOrquestrador(config) {
           `cargaPorChave inválida: ${errosDaCarga.join('; ')}. A carga por chave só vale para chaves do `
           + '`catalogoDeChaves` e ids de capacidades declaradas, com `chaves` dizendo as do turno; um nome errado '
           + 'nunca bateria com o turno e a capacidade ficaria sem carregar, sem erro nenhum.',
+        );
+      }
+      // Capacidade de conhecimento (0.4.0): R12 e R13 (declaração) e R15 e R16 (`conhecimento`/`cargaPorFato`). Só
+      // roda para quem usa o campo; sem ele não há o que conferir e o host não muda.
+      const errosDeConhecimento = [
+        ...validarConhecimento(config.capacidades),
+        ...validarConfigDeConhecimento({
+          bruto: config.conhecimento,
+          cargaPorFato: config.cargaPorFato,
+          normalizado: normalizarConhecimento(config.conhecimento, { prioridadeDasCapacidades: config.prioridadeDasCapacidades }),
+          temCapacidadeDeConhecimento: conhecimentoPorId.size > 0,
+          prioridadeDasCapacidades: config.prioridadeDasCapacidades,
+          prioridadesEstaveisDoHost: [
+            ...(config.indiceDeCapacidades
+              ? [{
+                ref: 'indiceDeCapacidades',
+                priority: (typeof config.indiceDeCapacidades === 'object' ? config.indiceDeCapacidades.prioridade : undefined)
+                  ?? (config.prioridadeDasCapacidades ?? 50) - 0.5,
+              }]
+              : []),
+            ...[...(config.contribuicoes ?? []), ...config.capacidades.flatMap((c) => c.fonte?.piso ?? [])]
+              .filter((c) => c?.floor === true && nivelDoPiso(c) === 'estaveis' && typeof c.priority === 'number')
+              .map((c) => ({ ref: c.ref, priority: c.priority })),
+          ],
+        }),
+      ];
+      if (errosDeConhecimento.length) {
+        throw new Error(
+          `capacidade de conhecimento inválida: ${errosDeConhecimento.join(' ')} Conhecimento é texto que o modelo `
+          + 'lê, não função que executa; a declaração, a posição no prompt e a carga se conferem na montagem porque '
+          + 'um erro aqui só apareceria como "o guia nunca carregou" ou como empate de prioridade no meio da sessão.',
         );
       }
       // Teto do system: valor inválido desligaria o teto em silêncio (`conferirTetoDoSystem` o ignora de propósito).
@@ -2421,6 +2470,12 @@ export function criarOrquestrador(config) {
     ]);
   }
 
+  /** O retorno do Kairos traz só cabeçalhos `## <capacidade de conhecimento>__<item>`? (então só há item, nenhuma função) */
+  function soTemItensDeConhecimento(texto) {
+    const donos = [...texto.matchAll(/^## (\S+?)__\S+$/gm)].map((m) => m[1]);
+    return donos.length > 0 && donos.every((id) => conhecimentoPorId.has(id));
+  }
+
   /**
    * Instruções da capacidade junto do manual do `load_capability` (dono, 10/10, sessão efd02127): a capacidade que entra
    * NO MEIO do turno só trazia os contratos das funções — o `prompt.md` do poder (no caso, as "duas cadências" do quadro
@@ -2564,7 +2619,30 @@ export function criarOrquestrador(config) {
           if (nome === 'call_capability') {
             contexto.metaToolDaChamada = { nome, ref: typeof args?.ref === 'string' ? args.ref : null };
           }
-          const saida = await original(args, contexto);
+          // Capacidade de conhecimento pedida pelo ID: o Kairos não a conhece (`load_capability` recebe ref de função),
+          // então a fábrica monta o retorno — texto-base, itens fixos e a lista dos outros — e entrega ao Kairos só o
+          // resto dos refs. A capacidade vai para `instrucoesEntregues`: o item pedido junto não repete o texto-base.
+          let blocosDeConhecimento = [];
+          let argsParaOKairos = args;
+          if (nome === 'load_capability' && conhecimentoPorId.size > 0 && Array.isArray(args?.refs)) {
+            const ids = [...new Set(args.refs.filter((r) => typeof r === 'string' && conhecimentoPorId.has(r)))];
+            if (ids.length) {
+              for (const id of ids) {
+                const cap = conhecimentoPorId.get(id);
+                instrucoesEntregues.add(id);
+                const fixos = [];
+                const itensPediveis = [];
+                for (const item of itensDe(cap)) {
+                  if (item.fixo === true) fixos.push({ nome: nomeDoItem(cap, item), texto: await textoDoItemDeConhecimento(item) });
+                  else itensPediveis.push({ nome: nomeDoItem(cap, item), titulo: item.titulo ?? item.id, resumo: item.resumo });
+                }
+                blocosDeConhecimento.push(textoDaCapacidade({ id, instrucoes: cap.instrucoes || cap.descricao, fixos, itensPediveis }));
+              }
+              argsParaOKairos = { ...args, refs: args.refs.filter((r) => !ids.includes(r)) };
+            }
+          }
+          if (blocosDeConhecimento.length && argsParaOKairos.refs.length === 0) return blocosDeConhecimento.join('\n\n');
+          const saida = await original(argsParaOKairos, contexto);
           // 🚨 UM NOME SÓ. O prompt anuncia `<function name="codigo__ler_codigo">`
           // (nome exposto), e o `search_capabilities` do kairos devolvia
           // `"ref": "codigo/tool/ler_codigo"` — a ref interna. Dois nomes para
@@ -2581,7 +2659,13 @@ export function criarOrquestrador(config) {
           // está no registry pelo nome cru. Medido (sessão fd97c8ba, 2026-10-10): o modelo chamou o nome do cabeçalho, tomou
           // "Unknown tool" e só passou na volta seguinte, por `call_capability`.
           if (nome === 'search_capabilities') return comNomeExposto(saida);
-          if (nome === 'load_capability') return comInstrucoesDaCapacidade(manualComNomeExposto(saida), instrucoesEntregues);
+          if (nome === 'load_capability') {
+            // Só item carregado: item não se executa, então a linha "Para executar: call_capability…" do Kairos sai.
+            // Com função junto ela vale para a função e fica.
+            const soItens = conhecimentoPorId.size > 0 && typeof saida === 'string' && soTemItensDeConhecimento(saida);
+            const manual = comInstrucoesDaCapacidade(manualComNomeExposto(soItens ? semLinhaDeExecucao(saida) : saida), instrucoesEntregues);
+            return blocosDeConhecimento.length && typeof manual === 'string' ? `${blocosDeConhecimento.join('\n\n')}\n\n${manual}` : manual;
+          }
           return saida;
         },
       };
@@ -2660,6 +2744,19 @@ export function criarOrquestrador(config) {
       });
       registry.register(tool.nome, observar(tool.nome, decorar(tool.nome, definicaoSob(tool.nome))));
       if (tool.cru && porCru.get(tool.cru) === tool.nome) registry.register(tool.cru, observar(tool.cru, decorar(tool.cru, definicaoSob(tool.cru))));
+    }
+    // Item de conhecimento chamado pelo nome: não é função, mas o modelo pode tentar. A recusa orienta (o texto já veio
+    // no carregamento) em vez de "Unknown tool". Não entra em `toolsExpostas`: nenhum protocolo anuncia nem executa item.
+    for (const cap of conhecimentoPorId.values()) {
+      for (const item of itensDe(cap)) {
+        const nomeDoItemChamado = nomeDoItem(cap, item);
+        registry.register(nomeDoItemChamado, observar(nomeDoItemChamado, decorar(nomeDoItemChamado, {
+          description: `${item.titulo ?? item.id}: ${item.resumo}`,
+          argsSchema: z.object({}).passthrough(),
+          effect: 'read',
+          handler: async () => recusaDeItem(cap.id, item.id),
+        })));
+      }
     }
     return registry;
   }
@@ -4447,6 +4544,9 @@ export function criarOrquestrador(config) {
      * turno, de novo, pagando a volta perdida que a legenda manda evitar.
      */
     const carregadasNoTurno = new Set();
+    // Capacidades de conhecimento que o modelo pediu PELO ID neste turno. Sem item fixo, o id não resolve a nenhuma
+    // função e `carregadasNoTurno` não a veria: o fecho a promove por este conjunto (`comProvidersNoTurno`).
+    const conhecimentoPedidoNoTurno = new Set();
     // Funções que o guarda recusou neste turno (`manual_nao_carregado`) — não contam como uso (spec §4.2).
     const recusadasNoTurno = new Set();
 
@@ -4589,7 +4689,15 @@ export function criarOrquestrador(config) {
           // registry e descarta o que não existe.
           if (evento.toolName === 'load_capability') {
             const refs = evento.args?.refs ?? evento.args?.args?.refs;
-            for (const r of Array.isArray(refs) ? refs : []) carregadasNoTurno.add(r);
+            for (const r of Array.isArray(refs) ? refs : []) {
+              const capDeConhecimento = typeof r === 'string' ? conhecimentoPorId.get(r) : undefined;
+              if (!capDeConhecimento) { carregadasNoTurno.add(r); continue; }
+              // O id traz a capacidade e os itens fixos dela (K10): os fixos entram pela ref, como pedido de função.
+              conhecimentoPedidoNoTurno.add(r);
+              for (const item of itensDe(capDeConhecimento)) {
+                if (item.fixo === true) carregadasNoTurno.add(`${r}/tool/${item.id}`);
+              }
+            }
           }
           const c = abrir(evento.toolName, evento.args);
           avisar(config.aoChamada, { fase: 'inicio', ...c });
@@ -4760,7 +4868,7 @@ export function criarOrquestrador(config) {
         // Pedido do modelo conta como uso (spec §4.2): o que ele carregou por `load_capability` neste turno, mesmo
         // que a função já viesse na seleção (por isso a resolução parte de um discover VAZIO, não do `fechadoPeloModelo`).
         const pedidoPeloModelo = comCarregadasNoTurno({ providers: { load: [] }, tools: { hydrate: [], conscious: [] } }, carregadasNoTurno, manager);
-        providersDoModelo = new Set(pedidoPeloModelo.providers?.load ?? []);
+        providersDoModelo = new Set([...(pedidoPeloModelo.providers?.load ?? []), ...conhecimentoPedidoNoTurno]);
         const carregadasPeloModelo = (pedidoPeloModelo.tools?.hydrate ?? []).map((ref) => ({ ref, capId: ref.split('/')[0] }));
         // Consultas do Jev declaradas pelo modelo contam como uso (spec Igris 2026-11-25 §3.2). Turno cancelado não
         // promove nada (mesma regra do host: habilidade não fixa em turno cancelado) — nem lê as declarações.
@@ -4771,7 +4879,11 @@ export function criarOrquestrador(config) {
         usadasDoJevDeclaradas = funcoesDoJevDeclaradas(oferecidasDoTurno, declaradasNoTurno);
         ({ usadas, usadasRefs, usadasCaps } = usadasDoTurno({ operacoes, recusadas: recusadasNoTurno, nomeParaRef, carregadasPeloModelo: [...carregadasPeloModelo, ...usadasDoJevDeclaradas] }));
       }
-      const fechadoPeloModelo = comCarregadasNoTurno(prepared.discoverResult, carregadasNoTurno, manager);
+      const fechadoPeloModelo = comProvidersNoTurno(
+        comCarregadasNoTurno(prepared.discoverResult, carregadasNoTurno, manager),
+        conhecimentoPedidoNoTurno,
+        manager,
+      );
       const kairosFechado = applySessionPolicy(
         estadoAnterior.kairos,
         fechadoPeloModelo,

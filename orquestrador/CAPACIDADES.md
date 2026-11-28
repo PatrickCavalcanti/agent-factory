@@ -635,3 +635,33 @@ deixá-lo parado custa menos do que o turno a mais de pedi-lo).
 **Por que mora na fábrica.** A mecânica de carregar, pedir, indexar e despejar um trecho de texto é a mesma
 que a fábrica já faz para função, e depende do estado do Kairos, do acumulador do prompt e da conta de cache,
 que são daqui. O host só entrega o conteúdo (o que é cada item e quando vale).
+
+### 13.1 Como o modelo pede conhecimento
+
+O modelo usa o `load_capability` de sempre, de dois jeitos:
+
+- **Um item, pelo nome** (`guia-cadastro__form_date_input`, a key, ou a ref interna): o retorno é o texto do
+  item, com o cabeçalho no nome exposto. O texto-base da capacidade vem junto **uma vez** (é o mesmo
+  mecanismo das instruções das capacidades de ação), e a linha "Para executar: call_capability…" do Kairos
+  sai, porque item não se executa. Se na mesma chamada vier uma função, a linha fica (vale para a função).
+- **A capacidade, pelo id** (`guia-cadastro`): o Kairos não conhece id de capacidade (`load_capability` recebe
+  ref de função), então a fábrica monta o retorno: `## Conhecimento <id>`, o texto-base, os itens fixos com o
+  texto completo e a lista dos outros (`- <nome exposto> — <título>: <resumo>`). É o jeito de "abrir" o guia sem
+  saber os nomes dos itens.
+
+**O que o pedido faz no turno seguinte.** Pedir o item carrega o item e a capacidade dele (K10) e o estado de
+sessão os guarda, como uma função pedida. Pedir o id carrega a capacidade e **os itens fixos**; a capacidade sem
+item fixo não tem nenhuma função para a política de sessão guardar, então a fábrica a promove no fecho do turno
+(`comProvidersNoTurno`), o mesmo caminho da capacidade pedida pelo id sem função fixa.
+
+**Executar um item** devolve `{ erro: 'item_de_conhecimento', mensagem }` — "é texto para ler, não uma função; o
+texto já está no retorno do carregamento". Vale por `call_capability` (nativo) e pelo nome direto (envelope e
+fence, onde a fábrica registra uma recusa por item). Item não é anunciado em protocolo nenhum.
+
+**A posição de cada bloco no prompt é do host (K20).** `config.conhecimento` aceita `prioridadeDoIndice`,
+`prioridadeDoPiso` e `prioridade` (guias carregados), em relação à posição do bloco de capacidades de ação
+(`prioridadeDasCapacidades`, padrão 50): índice 49,6, guias de piso 50,25, guias carregados 50,5. O que é
+estável (índice, guias de piso) e o que é volátil (guias carregados) decorre do que cada um é; o host escolhe a
+ordem e lê o custo de cache dela no corte estável do system. Regra que orienta o padrão: o mais estável vem
+antes. `tetoSemantico` (padrão 8000 caracteres) limita o que a semântica traz. Valor inválido ou empate de
+prioridade: R15 (`REGRAS.md`).
