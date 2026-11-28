@@ -188,6 +188,21 @@ const ID_AVISO_DE_PRAZO = 'aviso-de-prazo';
  *   `chaves` (sem ela o turno recebe todo o catálogo e a carga viraria piso disfarçado).
  *   Com o campo, `aoMontar` e o retorno de `executarTurno` trazem `cargaPorChave: { [chave]: [ids] }` (o que cada
  *   chave carregou neste turno). Ver CAPACIDADES.md §9.1.
+ *   0.4.0: o valor também aceita `<capacidade>/<item>` (item de capacidade de conhecimento; recusa R14 se o item não
+ *   existe), e o que a chave carrega conta como "no system" no MESMO turno (não na cauda), também para capacidade de
+ *   ação (DA2). Ver CAPACIDADES.md §13.4.
+ * @property {(ctx: any) => string[] | Promise<string[]>} [cargaPorFato] CARGA POR FATO (0.4.0): a cada turno devolve as
+ *   referências (`<capacidade>` ou `<capacidade>/<item>`) que o host chama de fato neste turno (no Ariadne, o componente
+ *   que o código do trabalho importa). Entra pelo mesmo caminho da chave, no system no mesmo turno. Erro, resultado que não
+ *   é lista e referência desconhecida vão para `renderErrors` (`ref: 'cargaPorFato'`) e o turno segue. `requires` do item e
+ *   da capacidade valem (`can`). Recusa R15 (não é função) e R16 (sem capacidade de conhecimento). `aoMontar` e o retorno
+ *   trazem `cargaPorFato: string[]`. Ver CAPACIDADES.md §13.4.
+ * @property {{ prioridade?: number, prioridadeDoPiso?: number, prioridadeDoIndice?: number, classe?: 'estavel'|'volatil', classeDoPiso?: 'estavel'|'volatil', classeDoIndice?: 'estavel'|'volatil', tetoSemantico?: number, cabecalhoDoIndice?: string }} [conhecimento]
+ *   CONFIGURAÇÃO DA CAPACIDADE DE CONHECIMENTO (0.4.0). O LUGAR e a CLASSE de cada bloco no prompt (índice, guias de piso,
+ *   guias carregados) são do host; a fábrica traz o padrão (`prioridadeDasCapacidades` − 0,4 / + 0,25 / + 0,5; índice e
+ *   piso estáveis, carregados voláteis). `tetoSemantico` (padrão 8000 caracteres; 0 = nenhum) limita os itens que a
+ *   SEMÂNTICA traz por turno; chave, fato, pedido e fixo não contam. Só vale com capacidade de conhecimento (R16);
+ *   valor fora do domínio ou empate de prioridade: R15. Ver CAPACIDADES.md §13.
  * @property {{ chars: number }} [tetoDoSystem] TETO POR TAMANHO do system (0.3.0), em caracteres. `limiteDeTools` só
  *   conta tools; o system é append-only e pode crescer sem que nenhum limite de contagem dispare. Depois de montar o
  *   prompt, a fábrica mede `payload.system`; acima do teto acrescenta `{ ref: 'teto-do-system', error }` a

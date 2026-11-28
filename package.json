@@ -1,11 +1,12 @@
 {
   "name": "@okds/agent-factory",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "type": "module",
   "exports": {
     ".": "./orquestrador/src/index.js",
     "./prompt-builder": "./orquestrador/src/prompt-builder.js",
     "./capacidades": "./orquestrador/src/capacidades.js",
+    "./conhecimento": "./orquestrador/src/conhecimento/declaracao.js",
     "./calibracao": "./orquestrador/src/calibracao.js",
     "./cache-exemplos": "./orquestrador/src/cache-exemplos.js",
     "./indice-de-capacidades": "./orquestrador/src/indice-de-capacidades.js",

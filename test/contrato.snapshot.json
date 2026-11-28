@@ -33,6 +33,14 @@
     "toolsExpostas",
     "tudoPiso"
   ],
+  "./conhecimento": [
+    "ehConhecimento",
+    "itemParaTool",
+    "recusaDeItem",
+    "refsDeConhecimento",
+    "validarConhecimento",
+    "validarNomesDeConhecimento"
+  ],
   "./calibracao": [
     "MIN_PROVIDERS_PARA_Z",
     "PARAMETROS_PADRAO",

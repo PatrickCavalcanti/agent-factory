@@ -4,6 +4,9 @@ Este guia diz ao Igris o que apagar da cola dele, o que configurar no lugar e o 
 subir de `@okds/agent-factory` `0.1.1` para `0.3.0`. O Igris é dono da execução (plano próprio lá); este
 documento é o insumo. O que não foi possível confirmar está marcado **(conferir)**.
 
+A **§9** continua o guia da `0.3.0` para a `0.4.0` (capacidade de conhecimento): o que é opt-in, o que o Igris pode mover
+para conhecimento e o que ele precisa decidir antes de adotar.
+
 O guia anterior (`0.1.0`, a primeira troca da fábrica própria pela biblioteca: subpaths, parâmetros
 `prefixoDoEnvelope`, `criarProvedorDeCliente`, trava M-1 etc.) já foi executado: o Igris está na `0.1.1`
 (`pnpm-workspace.yaml:67` e `:87` do Igris). Ele continua no histórico: `git show 4bfbc9e:MIGRACAO-IGRIS.md`.
@@ -215,12 +218,12 @@ Estes não têm cópia no Igris; ligar é decisão do Igris (nenhum é necessár
   `fabrica/treino-continuo.js`; dá para trocar a montagem pela da fábrica e manter a gravação dele.
 - `cargaPorChave` + `chaves` + `catalogoDeChaves` (0.3.0 e 0.2.5): o Igris não usa chaves de trabalho hoje.
 
-**Capacidade de conhecimento (0.4.0, em construção) não vale para o Igris ainda.** A `0.4.0` traz
-`tipo: 'conhecimento'` e `itens` (`orquestrador/CAPACIDADES.md` §13). Esse tipo só funciona no layout `agrupado`: com
-`layoutDasCapacidades` `diario` ou `lista-fixa`, a fábrica **recusa** a montagem (`conhecimento só é suportado no layout
-'agrupado'`). O Igris usa `lista-fixa` (`fabrica/perfil.js:349`), então **não deve declarar capacidade de
-conhecimento** até a fábrica tratar esse layout. Quem não declara o tipo não é afetado: o turno é byte a byte o de antes
-(`test/compat-sem-conhecimento.test.js`).
+**Capacidade de conhecimento (0.4.0) ainda não vale para o Igris.** A `0.4.0` traz `tipo: 'conhecimento'` e `itens`
+(`orquestrador/CAPACIDADES.md` §13). Esse tipo só funciona no layout `agrupado`: com `layoutDasCapacidades` `diario` ou
+`lista-fixa`, a fábrica **recusa** a montagem (`conhecimento só é suportado no layout 'agrupado'`). O Igris usa
+`lista-fixa` (`fabrica/perfil.js:349`), então **não pode declarar capacidade de conhecimento** enquanto isso não mudar.
+Quem não declara o tipo não é afetado: o turno é byte a byte o de antes (`test/compat-sem-conhecimento.test.js`). O que
+decidir, e como adotar, está na §9.
 
 ## 4. O que muda no comportamento
 
@@ -276,6 +279,7 @@ Esses o Igris já roda. O resto (`git log v0.1.1..HEAD --oneline`):
 | `0.2.4` | 2026-11-25 | Leva a `0.1.1` (cartão sugerido, uso declarado) à linha `0.2.x`. | Não: já roda pela `0.1.1` |
 | `0.2.5` | 2026-11-27 | Contribuição por chave (`chaves`, `catalogoDeChaves`, `semanticaSemChave`, `limiaresDeConversa`). | Não (opt-in) |
 | `0.3.0` | 2026-11-27 | Índice, carga por chave, corte de função, fiação do decisor e da seleção local, teto do system, registro de casos. | **Sim**: este guia |
+| `0.4.0` | 2026-11-28 | Capacidade de conhecimento (itens, carga por chave e por fato, tetos, despejo por item). | Não (opt-in): §9 |
 
 Detalhe de cada versão em `CHANGELOG.md`. Os commits de documentação (`e599c8b`, `042d8ad`, `a505950`) não mudam código.
 
@@ -336,3 +340,104 @@ Detalhe de cada versão em `CHANGELOG.md`. Os commits de documentação (`e599c8
 Índice → cartão → corte → refinadores → seleção, um commit cada. O corte depende do refinador do anel `tool` estar
 estável; refinadores e seleção são a troca mais ampla (`turno.js`, `perfil.js`, `treino-continuo.js` e
 `packages/executor/src/index.js`) e vão por último, com a prova 3 da §7.
+
+## 9. De `0.3.0` para `0.4.0`: capacidade de conhecimento
+
+A `0.4.0` acrescenta à fábrica um **tipo de capacidade**: a de **conhecimento**, que carrega texto que o modelo lê (não
+função que ele executa). O que é, por que existe e como funciona está em `orquestrador/CAPACIDADES.md` §13 e em
+`orquestrador/ARCHITECTURE.md` §3 e §4; aqui está só o que o Igris precisa decidir e fazer. O que depende de código do
+Igris que este guia não leu está marcado **(conferir)**.
+
+### 9.1 O que é opt-in, e o que muda sem pedir
+
+- **Tudo é opt-in.** Sem `tipo: 'conhecimento'` na declaração de nenhuma capacidade, e sem `cargaPorFato`/`conhecimento`
+  na config, o turno é o da `0.3.0`, byte a byte (`test/compat-sem-conhecimento.test.js`, três protocolos, cinco
+  variantes de configuração, valores gravados na `0.3.0`).
+- **Uma única mudança sem pedir (DA2):** o que `cargaPorChave` carrega conta como "no system" **no mesmo turno**, também
+  para capacidade de ação. Antes, com `despejo.cauda`, a capacidade carregada pela chave ia para a cauda da mensagem e só
+  entrava no system no turno seguinte. **O Igris não é afetado hoje:** ele não declara `cargaPorChave` nem `chaves`
+  (§3). Se um dia ligar a carga por chave junto com a cauda, o texto da capacidade carregada passa a estar no system do
+  próprio turno. Como conferir na bancada: rodar o mesmo turno antes e depois e comparar onde o texto da capacidade
+  aparece (`payload.system` × `payload.mensagemDoTurno`).
+- **Quatro exports novos no contrato público** (`LEGENDA_CAUDA_COM_ITENS`, `perguntaDeItem`, `exemplosDosItens` e o
+  subpath `@okds/agent-factory/conhecimento`): quem tem teste que lista os exports da fábrica vê a diferença **(conferir)**.
+- Peers: `@okds/kairos` `>=0.840.261021 <0.842.0` e `genos-orchestrator` `^0.3.12`. Não mudaram; o Igris já atende.
+
+### 9.2 O que o Igris precisa decidir antes de adotar: o layout
+
+A capacidade de conhecimento só é tratada no layout `agrupado`. O Igris usa `lista-fixa` (`fabrica/perfil.js:349`: lista fixa
+de funções, manual junto da capacidade, decisão do dono na spec de estabilização do cache, `2026-10-15`, §7). Com
+`lista-fixa`, **a fábrica recusa a montagem** se houver capacidade de conhecimento, em vez de deixar o texto sumir do
+prompt. Há dois caminhos, e **nenhum é desta versão**:
+
+1. **A fábrica passa a tratar o conhecimento no layout `lista-fixa`** (versão futura). Mantém o prompt do Igris como é.
+   Custa trabalho na fábrica (o bloco de conhecimento no lugar certo da lista fixa) e uma nova medida de cache.
+2. **O Igris muda para `agrupado`.** Já funciona, mas muda o prompt inteiro dele (e a decisão do dono da lista fixa).
+
+A escolha é do Igris e do dono. Até lá, **não declare capacidade de conhecimento**.
+
+### 9.3 O que o Igris pode mover para conhecimento
+
+O candidato natural é o `prompt.md` longo de um poder: `whatsapp` (24 mil caracteres), `visual_board` (29 mil),
+`gestao_pessoal` (32 mil), `async-shadows` (34 mil), `skill-system` (16 mil). Hoje o adaptador
+`packages/powers/src/fabrica/capacidade.js` compila `power.json` + `prompt.md` numa `CapacidadeDeclarada` **de ação**; o
+`prompt.md` vira o texto da capacidade **(conferir** em que campo: `instrucoes`, `awareness` ou `descricao`**)**. O desenho
+possível, por poder:
+
+- a capacidade de **ação** continua com as funções e com um `instrucoes` curto;
+- uma capacidade de **conhecimento** do poder (id com hífen, como `idDeCapacidade` já faz; o `id` do **item** é o
+  contrário: `[a-z0-9_]`, sem hífen) leva o texto-base curto e um item por seção do `prompt.md`, cada um com `resumo`
+  de uma linha (é a linha do índice), `semanticText` e `exemplos`.
+
+Duas regras de partida:
+
+- **Item `fixo` só quando é usado quase sempre.** O padrão é `false` (também em capacidade de piso). Fixo custa o texto em
+  todo turno; não fixo custa um turno a mais de pedir. A conta está em `CAPACIDADES.md` §13 e, para o Ariadne, na spec
+  da frente (item usado em 90% dos trabalhos é fixo; abaixo disso só se for pequeno).
+- **O Igris não usa chave de trabalho**, então o item chega **pelo pedido do modelo** (o índice de conhecimento lista o
+  nome) ou **pela semântica** (por isso o item precisa de `semanticText` e `exemplos` bons). `cargaPorChave` e
+  `cargaPorFato` ficam para quando o Igris tiver um fato para declarar.
+
+**O que NÃO muda para conhecimento: habilidades e memória.** Continuam **fontes** (`fonte`, `aoSemear`,
+`aoPrepararHabilidade`, o ciclo de aceite de contribuição). Elas têm vida na memória de trabalho do Igris, não só no
+prompt, e a capacidade de conhecimento não substitui isso.
+
+### 9.4 Passo a passo (quando o Igris decidir)
+
+1. **Resolver o layout** (§9.2). Sem isso o passo 3 recusa na montagem.
+2. **Subir a versão.** No `pnpm-workspace.yaml` do Igris, as duas linhas: o catálogo para `#semver:^0.4.0` e o
+   `overrides` pelo commit da tag `v0.4.0` (`git rev-parse v0.4.0` neste repositório, depois que a tag existir), com o
+   comentário `# 0.4.0`. Em `0.x` o `^` não atravessa minor. `pnpm install` e uma cópia só de `genos-orchestrator` e de
+   `@okds/kairos`. **Suba a versão e prove o turno igual (§9.1) antes de declarar qualquer conhecimento.**
+3. **Declarar a capacidade de conhecimento** no adaptador: `tipo: 'conhecimento'`, `instrucoes`, `itens`. As recusas R12,
+   R13 e R17 dizem o que está errado, nomeando a capacidade e o item (`orquestrador/REGRAS.md`).
+4. **Exemplos e calibração.** Os `exemplos` dos itens entram no calibrador à parte: `resumo.exemplosDeItens` e
+   `resumo.itensSemExemplos`. Item sem exemplo não é erro nem trava os limiares.
+5. **O decisor.** O refinador do anel `tool` de `decisoes/` já pergunta "o texto vai ser necessário?" para item: nada a
+   fazer. Se o Igris tem um refinador de `tool` próprio **(conferir)**, ele lê `meta.conhecimento` para fazer a pergunta certa.
+6. **O teto.** `conhecimento.tetoSemantico` limita, em caracteres, o que a semântica traz por turno (padrão 8000). Comece
+   no padrão e meça.
+7. **As legendas.** As legendas do Igris (`LEGENDAS` em `fabrica/perfil.js`, inclusive `candidatosFuncoesSugeridas` e
+   `capacidadesListaFixa`) falam de funções, não de itens. Com `cartaoSugerido: 'funcoesSugeridas'` e conhecimento no
+   catálogo a fábrica usa a legenda própria dos candidatos, mas **só se o Igris não passar a dele**: o Igris passa
+   `legendas.candidatos` (`fabrica/perfil.js:337-339`), que vence **(conferir)** e precisaria falar de itens.
+
+### 9.5 Lista de conferência
+
+- **Antes de declarar nada:** o turno da `0.4.0` é igual ao da `0.3.0` na mesma sessão (system, mensagens, retornos,
+  eventos, estado).
+- **Com uma capacidade de conhecimento:** `<knowledge_index>` aparece uma vez e é idêntico em todos os turnos da sessão;
+  `<knowledge>` (guias carregados) fica **depois** do corte do system se o Igris usar `separarSystemVolatil` **(conferir)**;
+  o item que o modelo pede chega no retorno da ferramenta e, no turno seguinte, no system.
+- **O item chamado como função:** se o modelo tentar executar um item, o retorno é `{ erro: 'item_de_conhecimento' }`. Esse
+  retorno passa por `decorarTool` e `aoChamada` do Igris como qualquer chamada, e a fábrica o registra como recusa
+  (`aoChamada` com `ok: false` e `desfecho: 'recusa'`, como já faz com a recusa devolvida sem lançar, §4 item 6): o card e o
+  registro de uso do Igris devem tratar isso **(conferir)**.
+- **`search_capabilities`** mostra o item como se fosse função (nome e resumo). A orientação "isto é texto para ler" fica no
+  índice de conhecimento, no cabeçalho dele e na recusa acima; se a mistura confundir o modelo, a saída é uma marca do
+  Kairos no resultado, não uma regra da fábrica.
+- **Despejo:** com `despejo.despejo`, o item sem uso sai sozinho e o `<descartadas>` cita o que já foi usado e saiu
+  (`CAPACIDADES.md` §13.6). Confira que o aviso do Igris ainda fala certo de item.
+- **Cache:** medir o system por papel e a razão de cache antes e depois; o prefixo estável não deve mudar quando um item
+  é carregado ou sai (teste de integração `orquestrador/test/conhecimento-integracao.test.js`).
+- Suíte do Igris inteira contra a mesma baseline de antes da subida.
