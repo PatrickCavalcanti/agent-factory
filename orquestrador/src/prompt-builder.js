@@ -787,6 +787,13 @@ function legendasPadrao(n, { mecanicaNoCatalogo = false, estrategia } = {}) {
  *   capacidade: os itens saem nela (não na ordem em que chegaram); o que não está na lista vai depois, na ordem em que
  *   chegou. Ausente, ou com `ids` vazio, nada muda. Só o layout `agrupado` trata conhecimento: os outros recusam na
  *   criação do construtor.
+ * @property {{ piso: ReadonlySet<string>, prioridade: number, classe?: 'estavel' | 'volatil' }} [capacidadesCarregadas]
+ *   Capacidades de AÇÃO carregadas numa seção própria (0.4.1, `capacidades-carregadas.js`). `piso` são os ids das capacidades
+ *   de ação de piso: só elas ficam no `<capabilities>` estável. Com `classe: 'volatil'`, as demais capacidades de ação
+ *   acumuladas (carregadas por chave, fato, ranking ou pedido do modelo) saem desse bloco e vão para uma seção própria na
+ *   `prioridade`, volátil (com `separarSystemVolatil` o corte do system cai antes dela). A seção usa a mesma tag
+ *   (`nomes.capacidades`) e o mesmo `<capability name="…">` de sempre; só a posição e a classe mudam. Sem o campo, ou com
+ *   `classe` diferente de 'volatil', nada muda (byte a byte). Só o layout `agrupado`: os outros recusam na criação do construtor.
  * @property {boolean} [separarSystemVolatil] Default `false`. `true` = `montar` emite DUAS mensagens `developer` quando o
  *   system tem uma parte volátil: `id: 'sys'` com tudo até antes da primeira seção volátil e `id: 'sys-volatil'` dali em
  *   diante. A volátil é a primeira seção que vem de uma contribuição cuja ref está em `EntradaDaMontagem.refsVolateis`,
@@ -916,6 +923,11 @@ export function criarConstrutorDePrompt(config) {
   const conhecimento = config.conhecimento && config.conhecimento.ids.size > 0 ? config.conhecimento : null
   if (conhecimento && layoutDasCapacidades !== 'agrupado') {
     throw new Error(`conhecimento só é suportado no layout 'agrupado' (pedido: '${layoutDasCapacidades}')`)
+  }
+  // Capacidades carregadas numa seção volátil (0.4.1): mesma razão do conhecimento, só o layout agrupado tem onde pô-las.
+  const capacidadesCarregadas = config.capacidadesCarregadas?.classe === 'volatil' ? config.capacidadesCarregadas : null
+  if (capacidadesCarregadas && layoutDasCapacidades !== 'agrupado') {
+    throw new Error(`capacidadesCarregadas.classe 'volatil' só é suportada no layout 'agrupado' (pedido: '${layoutDasCapacidades}')`)
   }
   /** No nativo com a mecânica no catálogo, o manual é endereço (`ref`), não definição de tool (`name`). */
   const atributoDoManual = mecanicaNoCatalogo && config.estrategia?.registraCapacidades === false ? 'ref' : 'name'
@@ -1519,6 +1531,36 @@ export function criarConstrutorDePrompt(config) {
   }
 
   /**
+   * A seção das capacidades de ação CARREGADAS (as que não são de piso), volátil, quando o host pediu
+   * `capacidadesCarregadas.classe: 'volatil'`. Mesma tag do bloco estável e mesmo `<capability name="…">`; a ordem é a de
+   * `prioridade` da capacidade, como no bloco estável. Quando o bloco estável não existe (nenhuma capacidade de piso e
+   * nenhuma instrução), a legenda do catálogo vem nesta seção, para o modelo ainda lê-la uma vez.
+   * @param {CapacidadeAcumulada[]} capacidadesDeAcao as capacidades de ação acumuladas (já sem as de conhecimento)
+   * @param {boolean} haBlocoEstavel
+   * @returns {Array<{ prioridade: number, volatil: true, ref?: undefined, secao: SecaoDoPrompt }>}
+   */
+  function secaoDeCapacidadesCarregadas(capacidadesDeAcao, haBlocoEstavel) {
+    if (!capacidadesCarregadas) return []
+    const carregadas = capacidadesDeAcao.filter(c => !capacidadesCarregadas.piso.has(c.id))
+    if (carregadas.length === 0) return []
+    return [{
+      prioridade: capacidadesCarregadas.prioridade,
+      volatil: true,
+      secao: {
+        nome: 'capacidades-carregadas',
+        destino: 'system',
+        conteudo: tag(nomes.capacidades, {}, [
+          ...(!haBlocoEstavel && legendas.capacidades ? [legendas.capacidades, ''] : []),
+          [...carregadas]
+            .sort((a, b) => a.prioridade - b.prioridade)
+            .map(renderizarCapacidade)
+            .join('\n\n'),
+        ].join('\n')),
+      },
+    }]
+  }
+
+  /**
    * @param {TContexto} contexto
    * @param {SystemAcumulado} acumulado
    * @returns {SecaoDoPrompt[]}
@@ -1561,9 +1603,13 @@ export function criarConstrutorDePrompt(config) {
     const instrucoesDeCapacidades = mecanicaNoCatalogo ? (contexto.__instrucoesDeCapacidades || '') : ''
     // Conhecimento (0.4.0) tem bloco próprio: sai de `<capabilities>`. Sem a configuração, `capacidadesDeAcao` é o próprio
     // `acumulado.capacidades` e o bloco é o de sempre, byte a byte.
-    const capacidadesDeAcao = conhecimento
+    const capacidadesDeAcaoTodas = conhecimento
       ? acumulado.capacidades.filter(c => !conhecimento.ids.has(c.id))
       : acumulado.capacidades
+    // Capacidades carregadas voláteis (0.4.1): só as de piso ficam no bloco estável. Sem a opção, o filtro não roda e o bloco é o de sempre.
+    const capacidadesDeAcao = capacidadesCarregadas
+      ? capacidadesDeAcaoTodas.filter(c => capacidadesCarregadas.piso.has(c.id))
+      : capacidadesDeAcaoTodas
     const blocoDeCapacidades = capacidadesDeAcao.length > 0 || instrucoesDeCapacidades
       ? {
         prioridade: prioridadeDasCapacidades,
@@ -1625,6 +1671,7 @@ export function criarConstrutorDePrompt(config) {
       })),
       ...(blocoDeCapacidades ? [blocoDeCapacidades] : []),
       ...secoesDeConhecimento(acumulado),
+      ...secaoDeCapacidadesCarregadas(capacidadesDeAcaoTodas, blocoDeCapacidades !== null),
     ].sort((a, b) => a.prioridade - b.prioridade)
 
     // O corte estável é a primeira seção volátil da faixa: uma contribuição declarada volátil ou o bloco de guias

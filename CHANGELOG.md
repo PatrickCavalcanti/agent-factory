@@ -3,6 +3,35 @@
 Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versões por tag `vX.Y.Z`,
 consumidas por `git+https://github.com./PatrickCavalcanti/agent-factory.git#semver:^X.Y.Z`.
 
+## [0.4.1] — 2026-11-28
+
+**Capacidade de ação carregada na parte volátil.** Opt-in: host que não declara `capacidadesCarregadas` roda o turno da
+0.4.0, byte a byte (`test/compat-sem-conhecimento.test.js` continua passando). O porquê e o desenho estão em
+[`orquestrador/CAPACIDADES.md`](./orquestrador/CAPACIDADES.md) §14 e em
+[`orquestrador/ARCHITECTURE.md`](./orquestrador/ARCHITECTURE.md) §3 (linha `capacidadesCarregadas`); o que o Igris confere, em
+[`MIGRACAO-IGRIS.md`](./MIGRACAO-IGRIS.md) §10.
+
+### Adicionado
+
+- **`config.capacidadesCarregadas: { classe?: 'estavel' | 'volatil', prioridade?: number }`**, no molde do `conhecimento`.
+  Com `classe: 'volatil'`, o `<capabilities>` estável fica só com as capacidades de piso, e a capacidade de ação carregada
+  (por `cargaPorChave`, por `cargaPorFato`, por ranking semântico ou por `load_capability` do modelo) vai para uma seção
+  própria, depois do corte do system (`separarSystemVolatil`), com a mesma marcação `<capability name="…">`. Dois jobs com
+  chaves diferentes passam a ter a mensagem estável (`sys`) idêntica, e o cache de prompt entre eles volta a valer. Só a posição
+  e a classe mudam: funções, `can`, despejo, acumulado entre turnos (append-only), índice de capacidades e retornos de
+  `aoMontar` são os mesmos. Padrão `classe: 'estavel'` (o comportamento de antes); `prioridade` padrão
+  `prioridadeDasCapacidades + 0.75`, só vale com `'volatil'`.
+- **Módulo** `orquestrador/src/capacidades-carregadas.js` (`normalizarCapacidadesCarregadas`,
+  `validarConfigDeCapacidadesCarregadas`, `avisosDeClasseDasCapacidadesCarregadas`); o prompt-builder ganha a opção
+  `capacidadesCarregadas` (`{ piso, prioridade, classe }`).
+
+### Recusas novas de montagem (só para quem usa o campo)
+
+- **R18:** `capacidadesCarregadas` que não é objeto, classe fora de `'estavel'`/`'volatil'`, prioridade que não é número e,
+  com `'volatil'`, empate de prioridade com o bloco de capacidades, com os blocos do conhecimento ou com contribuição de piso
+  estável do host. `'volatil'` em layout que não é `agrupado` lança na criação do orquestrador.
+- **Aviso S-1** (`console.warn`): bloco declarado estável que fica depois da seção volátil vira volátil de fato.
+
 ## [0.4.0] — 2026-11-28
 
 **Capacidade de conhecimento.** Um terceiro tipo de capacidade, ao lado da de ação: texto que o modelo lê e não executa

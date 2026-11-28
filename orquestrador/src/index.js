@@ -30,6 +30,9 @@ import { aplicarTetosPorTipo, refinadorNeutroDeTool, ordemDoKairosSemRefinador }
 import { montarProviders, toolsExpostas, sinonimosCrus, tudoPiso, nomeExposto } from './capacidades.js';
 import { ehConhecimento, validarConhecimento, validarNomesDeConhecimento, recusaDeItem, refsDeConhecimento } from './conhecimento/declaracao.js';
 import { avisosDeClasseDoConhecimento, normalizarConhecimento, validarConfigDeConhecimento } from './conhecimento/config.js';
+import {
+  avisosDeClasseDasCapacidadesCarregadas, normalizarCapacidadesCarregadas, validarConfigDeCapacidadesCarregadas,
+} from './capacidades-carregadas.js';
 import { textoDoItem, textoDaCapacidade, semLinhaDeExecucao, textoNaoDisponivel, textoItemInexistente } from './conhecimento/pedido.js';
 import { contribuicaoDoIndiceDeCapacidades, foraDoPisoComFuncao } from './indice-de-capacidades.js';
 import { contribuicaoDoIndiceDeConhecimento } from './conhecimento/indice.js';
@@ -203,6 +206,16 @@ const ID_AVISO_DE_PRAZO = 'aviso-de-prazo';
  *   piso estáveis, carregados voláteis). `tetoSemantico` (padrão 8000 caracteres; 0 = nenhum) limita os itens que a
  *   SEMÂNTICA traz por turno; chave, fato, pedido e fixo não contam. Só vale com capacidade de conhecimento (R16);
  *   valor fora do domínio ou empate de prioridade: R15. Ver CAPACIDADES.md §13.
+ * @property {{ classe?: 'estavel'|'volatil', prioridade?: number }} [capacidadesCarregadas] CAPACIDADES DE AÇÃO CARREGADAS NA PARTE
+ *   VOLÁTIL (0.4.1). Capacidade de ação carregada (por chave, fato, ranking semântico ou pedido do modelo) era desenhada dentro
+ *   do `<capabilities>`, na parte estável do system; dois jobs com chaves diferentes tinham a mensagem estável diferente a
+ *   partir da primeira capacidade carregada e o cache entre eles perdia esse trecho. `classe: 'volatil'` deixa no
+ *   `<capabilities>` estável só as capacidades de piso e leva as demais para uma seção própria (mesma tag, mesmo
+ *   `<capability name="…">`), depois do corte do system (`separarSystemVolatil`). Só a posição e a classe mudam: as funções
+ *   disponíveis, o `can`, o despejo, o acumulado entre turnos e o índice de capacidades ficam iguais. Padrão `classe: 'estavel'`
+ *   = o comportamento de antes, byte a byte. `prioridade` (padrão `prioridadeDasCapacidades` + 0,75, depois dos blocos do
+ *   conhecimento) só vale com 'volatil'. Recusa R18 (valor fora do domínio ou empate de prioridade); aviso S-1 quando um bloco
+ *   estável fica depois da seção volátil. Só o layout `agrupado` aceita 'volatil'. Ver CAPACIDADES.md §14.
  * @property {{ chars: number }} [tetoDoSystem] TETO POR TAMANHO do system (0.3.0), em caracteres. `limiteDeTools` só
  *   conta tools; o system é append-only e pode crescer sem que nenhum limite de contagem dispare. Depois de montar o
  *   prompt, a fábrica mede `payload.system`; acima do teto acrescenta `{ ref: 'teto-do-system', error }` a
@@ -1506,6 +1519,20 @@ export function criarOrquestrador(config) {
       };
     })()
     : null;
+  // Capacidades de ação carregadas na parte volátil (0.4.1): só chega ao construtor com `classe: 'volatil'`; o padrão é o
+  // bloco de sempre. `piso` = as capacidades de ação de piso, as únicas que ficam no `<capabilities>` estável.
+  const capacidadesCarregadasDoConstrutor = (() => {
+    if (config.capacidadesCarregadas === null || typeof config.capacidadesCarregadas !== 'object') return null;
+    const { classe, prioridade } = normalizarCapacidadesCarregadas(config.capacidadesCarregadas, {
+      prioridadeDasCapacidades: config.prioridadeDasCapacidades,
+    });
+    if (classe !== 'volatil') return null;
+    return {
+      classe,
+      prioridade,
+      piso: new Set(config.capacidades.filter((c) => !ehConhecimento(c) && c.piso !== false).map((c) => c.id)),
+    };
+  })();
   const construtor = criarConstrutorDePrompt({
     base: (ctx) => [...(ctx.__secoesExtra || []), ...config.base(ctx)],
     ...(mecanicaNoCatalogo ? { mecanicaNoCatalogo: true, estrategia } : {}),
@@ -1518,6 +1545,7 @@ export function criarOrquestrador(config) {
     // Cache entre execuções: o system sai em duas mensagens (estável + volátil) para o provider marcar a fronteira.
     ...(config.separarSystemVolatil === true ? { separarSystemVolatil: true } : {}),
     ...(conhecimentoDoConstrutor ? { conhecimento: conhecimentoDoConstrutor } : {}),
+    ...(capacidadesCarregadasDoConstrutor ? { capacidadesCarregadas: capacidadesCarregadasDoConstrutor } : {}),
   });
   const decorar = config.decorarTool || IDENTIDADE;
   // Cauda efêmera / despejo (spec 2026-10-29): `config.despejo` ausente ou inválido = padrão (tudo desligado).
@@ -1885,6 +1913,53 @@ export function criarOrquestrador(config) {
       // da montagem (como o nome cru repetido): a combinação é escolha do host, mas ele precisa saber que perdeu o cache.
       if (conhecimentoPorId.size > 0) {
         for (const aviso of avisosDeClasseDoConhecimento(normalizarConhecimento(config.conhecimento, { prioridadeDasCapacidades: config.prioridadeDasCapacidades }))) {
+          console.warn(`[orquestrador] ${aviso}`);
+        }
+      }
+      // Capacidades de ação carregadas (0.4.1): R18 (valor fora do domínio e empate de prioridade) e o aviso S-1. Só roda para
+      // quem declara o campo; sem ele não há o que conferir.
+      if (config.capacidadesCarregadas !== undefined) {
+        const normalizadoCarregadas = normalizarCapacidadesCarregadas(config.capacidadesCarregadas, { prioridadeDasCapacidades: config.prioridadeDasCapacidades });
+        const conhecimentoNormalizado = conhecimentoPorId.size > 0
+          ? normalizarConhecimento(config.conhecimento, { prioridadeDasCapacidades: config.prioridadeDasCapacidades })
+          : null;
+        const errosDeCarregadas = validarConfigDeCapacidadesCarregadas({
+          bruto: config.capacidadesCarregadas,
+          normalizado: normalizadoCarregadas,
+          prioridadeDasCapacidades: config.prioridadeDasCapacidades,
+          prioridadesDoConhecimento: conhecimentoNormalizado
+            ? [
+              ['conhecimento.prioridadeDoIndice (índice de conhecimento)', conhecimentoNormalizado.prioridadeDoIndice],
+              ['conhecimento.prioridadeDoPiso (guias de piso)', conhecimentoNormalizado.prioridadeDoPiso],
+              ['conhecimento.prioridade (guias carregados)', conhecimentoNormalizado.prioridade],
+            ]
+            : [],
+          prioridadesEstaveisDoHost: [
+            ...(config.indiceDeCapacidades
+              ? [{
+                ref: 'indiceDeCapacidades',
+                priority: (typeof config.indiceDeCapacidades === 'object' ? config.indiceDeCapacidades.prioridade : undefined)
+                  ?? (config.prioridadeDasCapacidades ?? 50) - 0.5,
+              }]
+              : []),
+            ...[...(config.contribuicoes ?? []), ...config.capacidades.flatMap((c) => c.fonte?.piso ?? [])]
+              .filter((c) => c?.floor === true && nivelDoPiso(c) === 'estaveis' && typeof c.priority === 'number')
+              .map((c) => ({ ref: c.ref, priority: c.priority })),
+          ],
+        });
+        if (errosDeCarregadas.length) {
+          throw new Error(
+            `capacidadesCarregadas inválida: ${errosDeCarregadas.join(' ')} A classe e a posição das capacidades carregadas são `
+            + 'escolha do host, e um valor fora do domínio ou um empate de prioridade só apareceria no meio da sessão, '
+            + 'quando o segundo bloco ganhasse conteúdo.',
+          );
+        }
+        for (const aviso of avisosDeClasseDasCapacidadesCarregadas({
+          declarou: true,
+          normalizado: normalizadoCarregadas,
+          prioridadeDasCapacidades: config.prioridadeDasCapacidades,
+          conhecimento: conhecimentoNormalizado,
+        })) {
           console.warn(`[orquestrador] ${aviso}`);
         }
       }
