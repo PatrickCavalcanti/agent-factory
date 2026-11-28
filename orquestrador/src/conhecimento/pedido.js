@@ -41,6 +41,21 @@ export function textoDaCapacidade({ id, instrucoes, fixos, itensPediveis }) {
 export const textoNaoDisponivel = (ref) => `"${ref}" não está disponível para você neste momento.`;
 
 /**
+ * O que o modelo recebe ao pedir um item que NÃO existe numa capacidade de conhecimento: diz que não existe e mostra os
+ * itens da capacidade (o que o host permite), para ele corrigir o nome na volta seguinte.
+ * @param {{ ref: string, capId: string, itens: Array<{ nome: string, titulo: string, resumo: string }> }} entrada
+ */
+export function textoItemInexistente({ ref, capId, itens }) {
+  const cabeca = `"${ref}" não existe na capacidade de conhecimento "${capId}".`;
+  if (!itens.length) return cabeca;
+  return [
+    cabeca,
+    'Itens desta capacidade (peça pelo nome exato):',
+    ...itens.map((i) => `- ${i.nome} — ${i.titulo}: ${i.resumo}`),
+  ].join('\n');
+}
+
+/**
  * Tira a linha "Para executar: call_capability…" que o Kairos põe no fim do retorno de `load_capability`.
  * Vale quando TODO o carregado é item: item não se executa, e a linha mandaria o modelo tentar.
  */

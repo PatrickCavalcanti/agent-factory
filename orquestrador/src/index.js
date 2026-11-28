@@ -29,7 +29,7 @@ import { formatoDoCartao, funcoesSugeridasDaCapacidade, conteudoComFuncoesSugeri
 import { montarProviders, toolsExpostas, sinonimosCrus, tudoPiso, nomeExposto } from './capacidades.js';
 import { ehConhecimento, validarConhecimento, recusaDeItem, refsDeConhecimento } from './conhecimento/declaracao.js';
 import { normalizarConhecimento, validarConfigDeConhecimento } from './conhecimento/config.js';
-import { textoDaCapacidade, semLinhaDeExecucao, textoNaoDisponivel } from './conhecimento/pedido.js';
+import { textoDoItem, textoDaCapacidade, semLinhaDeExecucao, textoNaoDisponivel, textoItemInexistente } from './conhecimento/pedido.js';
 import { contribuicaoDoIndiceDeCapacidades, foraDoPisoComFuncao } from './indice-de-capacidades.js';
 import { contribuicaoDoIndiceDeConhecimento } from './conhecimento/indice.js';
 import { validarCargaPorChave, capacidadesDaCarga } from './carga-por-chave.js';
@@ -1549,6 +1549,19 @@ export function criarOrquestrador(config) {
       }
     }
   }
+  /**
+   * A ref tem a forma de um item de capacidade de conhecimento (`<id>__<item>` ou `<id>/tool/<item>`), mas o item não
+   * existe? Devolve a capacidade, ou `null` (a ref é de um item que existe, ou não é de conhecimento: segue como antes).
+   * Capacidade com `prefixarTools: false` não tem prefixo no nome do item, então não entra aqui.
+   */
+  const capDoItemInexistente = (ref) => {
+    if (typeof ref !== 'string' || itensPorForma.has(ref) || conhecimentoPorId.has(ref)) return null;
+    for (const cap of conhecimentoPorId.values()) {
+      if (cap.prefixarTools === false) continue;
+      if (ref.startsWith(`${cap.id}__`) || ref.startsWith(`${cap.id}/tool/`)) return cap;
+    }
+    return null;
+  };
   /** A ref pedida é conhecimento (capacidade ou item) que o host nega? Ref que não é de conhecimento: `false`. */
   const conhecimentoNegado = (ref, ctxDoTurno) => {
     if (typeof ref !== 'string') return false;
@@ -2537,6 +2550,30 @@ export function criarOrquestrador(config) {
     ]);
   }
 
+  /**
+   * Os itens FIXOS que acompanham os itens pedidos pelo nome (K10: carregar um item carrega a capacidade dele). Lê do
+   * retorno do Kairos de quais capacidades de conhecimento veio item e devolve o texto dos fixos delas que o host
+   * permite e que ainda não estão ao alcance do modelo (no system, pedidos neste turno ou já entregues), no formato do
+   * item (`## <nome exposto>`). `''` quando não falta nenhum. As capacidades pedidas pelo id (`idsDoPedido`) já
+   * entregaram os fixos no bloco próprio.
+   */
+  async function fixosQueFaltam(saidaDoKairos, idsDoPedido, contexto, jaTemTexto, entregues) {
+    const donos = [...new Set([...saidaDoKairos.matchAll(/^## (\S+?)__\S+$/gm)].map((m) => m[1]))]
+      .filter((id) => conhecimentoPorId.has(id) && !idsDoPedido.includes(id));
+    const blocos = [];
+    for (const id of donos) {
+      const cap = conhecimentoPorId.get(id);
+      for (const item of itensDe(cap)) {
+        if (item.fixo !== true || !itemPodeParaOHost(cap, item, contexto)) continue;
+        const nomeDoFixo = nomeDoItem(cap, item);
+        if (jaTemTexto(nomeDoFixo)) continue;
+        entregues.add(nomeDoFixo);
+        blocos.push(textoDoItem({ nome: nomeDoFixo, texto: await textoDoItemDeConhecimento(item) }));
+      }
+    }
+    return blocos.join('\n\n');
+  }
+
   /** O retorno do Kairos traz só cabeçalhos `## <capacidade de conhecimento>__<item>`? (então só há item, nenhuma função) */
   function soTemItensDeConhecimento(texto) {
     const donos = [...texto.matchAll(/^## (\S+?)__\S+$/gm)].map((m) => m[1]);
@@ -2651,6 +2688,30 @@ export function criarOrquestrador(config) {
     } : definicao);
     // Instruções de capacidade já entregues NESTE turno pelo `load_capability` (uma vez por capacidade).
     const instrucoesEntregues = new Set(idsComInstrucoes);
+    // Conhecimento: nomes de item fixo cujo texto o `load_capability` já entregou NESTE turno (o fixo acompanha o item
+    // pedido pelo nome, uma vez), e a pergunta "o texto deste item já está ao alcance do modelo?" — no system (manual
+    // hidratado), pedido neste turno ou entregue acima. É a mesma conta do `temManual` das funções (`handlerSob`).
+    const nomesEntreguesNoTurno = new Set();
+    const itemJaTemTexto = (nomeDoItemPedido) => nomesComManual.has(nomeDoItemPedido)
+      || nomesEntreguesNoTurno.has(nomeDoItemPedido)
+      || (carregadasNoTurno && carregadasNoTurno.size > 0
+        && nomesExpostosCarregadosNoTurno(carregadasNoTurno, manager).has(nomeDoItemPedido));
+    /**
+     * O modelo tentou EXECUTAR um item. Item é texto para ler: a recusa orienta conforme o texto já esteja ao alcance
+     * dele ("já está no retorno ou no bloco") ou nunca tenha sido carregado (peça com `load_capability`), e a tentativa
+     * sem texto não conta como uso (entra em `recusadas`, como a função sem manual). Vale nos três protocolos: pelo nome
+     * (envelope e fence) e por `call_capability` (nativo, pelo handler do Kairos via `ctx.recusarItemDeConhecimento`).
+     */
+    const recusarItemDeConhecimento = (capId, itemId, nomeDaChamada) => {
+      const cap = conhecimentoPorId.get(capId);
+      const nomeDoItemRecusado = cap ? nomeDoItem(cap, { id: itemId }) : `${capId}__${itemId}`;
+      const temTexto = itemJaTemTexto(nomeDoItemRecusado);
+      if (!temTexto) {
+        recusadas?.add(nomeDoItemRecusado);
+        if (nomeDaChamada) recusadas?.add(nomeDaChamada);
+      }
+      return recusaDeItem(capId, itemId, { nome: nomeDoItemRecusado, temTexto });
+    };
     // As meta-tools do bridge (`load_capability`, `search_capabilities`,
     // `call_capability`) NUNCA são guardadas — são a saída de emergência do
     // modelo (é `load_capability` que resolve a recusa abaixo), e uma saída
@@ -2664,7 +2725,10 @@ export function criarOrquestrador(config) {
           // Mesma precedência do caminho direto (`handlerReal`): `achatarCtx` para não perder `emit`/`signal` herdados por
           // protótipo (chamada interna de roteiro) e `toolsDoTurno` = ESTE registry, para que um poder com `recebeCallTool`
           // (roteiros) chamado via `call_capability` alcance as tools — sem ele, `sem_call_tool`.
-          const contexto = { ...achatarCtx(ctxDoGenos), ...ctx, toolsDoTurno: registry };
+          const contexto = {
+            ...achatarCtx(ctxDoGenos), ...ctx, toolsDoTurno: registry,
+            ...(conhecimentoPorId.size > 0 ? { recusarItemDeConhecimento } : {}),
+          };
           // A identidade da chamada, transportada pela meta-tool (revisão do
           // bloco A, item 2). `call_capability` NÃO é uma tool como as outras: o
           // que o modelo chama é a meta-tool, e é a meta-tool que abre o
@@ -2686,32 +2750,60 @@ export function criarOrquestrador(config) {
           if (nome === 'call_capability') {
             contexto.metaToolDaChamada = { nome, ref: typeof args?.ref === 'string' ? args.ref : null };
           }
-          // Capacidade de conhecimento pedida pelo ID: o Kairos não a conhece (`load_capability` recebe ref de função),
-          // então a fábrica monta o retorno — texto-base, itens fixos e a lista dos outros — e entrega ao Kairos só o
-          // resto dos refs. A capacidade vai para `instrucoesEntregues`: o item pedido junto não repete o texto-base.
-          // Tudo o que a fábrica monta aqui passa pelo `can` do host (B1): capacidade negada some inteira, e o item
-          // negado sai do texto e da lista. O que o host nega nunca vira texto de retorno.
-          let blocosDeConhecimento = [];
+          // Conhecimento pedido pelo `load_capability`. O Kairos só conhece ref de FUNÇÃO (e o item é uma função sem
+          // execução): o que ele não conhece, ou o que a fábrica monta por conta própria, trata-se aqui, antes dele.
+          //  - o ID de uma capacidade: texto-base, itens fixos e a lista dos outros (montada pela fábrica);
+          //  - conhecimento que o host nega (`can`): "não está disponível", sem texto nem lista (B1);
+          //  - item que não existe numa capacidade de conhecimento: diz que não existe e mostra os itens (M4).
+          // O resto segue ao Kairos. A capacidade pedida pelo id vai para `instrucoesEntregues` (o item pedido junto não
+          // repete o texto-base) e seus fixos para `nomesEntreguesNoTurno`.
+          const blocosDeConhecimento = [];
+          const idsDoPedido = [];
           let argsParaOKairos = args;
           if (nome === 'load_capability' && conhecimentoPorId.size > 0 && Array.isArray(args?.refs)) {
-            const negadas = args.refs.filter((r) => conhecimentoNegado(r, contexto));
-            const ids = [...new Set(args.refs.filter((r) => typeof r === 'string' && conhecimentoPorId.has(r) && !negadas.includes(r)))];
-            for (const ref of new Set(negadas)) blocosDeConhecimento.push(textoNaoDisponivel(ref));
-            for (const id of ids) {
+            const restantes = [];
+            const tratadas = new Set();
+            for (const r of args.refs) {
+              if (typeof r !== 'string') { restantes.push(r); continue; }
+              if (conhecimentoNegado(r, contexto)) {
+                if (!tratadas.has(r)) blocosDeConhecimento.push(textoNaoDisponivel(r));
+                tratadas.add(r);
+                continue;
+              }
+              if (conhecimentoPorId.has(r)) { if (!idsDoPedido.includes(r)) idsDoPedido.push(r); continue; }
+              const donoDoInexistente = capDoItemInexistente(r);
+              if (donoDoInexistente) {
+                if (!tratadas.has(r)) {
+                  blocosDeConhecimento.push(capPodeParaOHost(donoDoInexistente, contexto)
+                    ? textoItemInexistente({
+                      ref: r,
+                      capId: donoDoInexistente.id,
+                      itens: itensDe(donoDoInexistente)
+                        .filter((item) => itemPodeParaOHost(donoDoInexistente, item, contexto))
+                        .map((item) => ({ nome: nomeDoItem(donoDoInexistente, item), titulo: item.titulo ?? item.id, resumo: item.resumo })),
+                    })
+                    : textoNaoDisponivel(r));
+                }
+                tratadas.add(r);
+                continue;
+              }
+              restantes.push(r);
+            }
+            for (const id of idsDoPedido) {
               const cap = conhecimentoPorId.get(id);
               instrucoesEntregues.add(id);
               const fixos = [];
               const itensPediveis = [];
               for (const item of itensDe(cap)) {
                 if (!itemPodeParaOHost(cap, item, contexto)) continue;
-                if (item.fixo === true) fixos.push({ nome: nomeDoItem(cap, item), texto: await textoDoItemDeConhecimento(item) });
-                else itensPediveis.push({ nome: nomeDoItem(cap, item), titulo: item.titulo ?? item.id, resumo: item.resumo });
+                if (item.fixo === true) {
+                  fixos.push({ nome: nomeDoItem(cap, item), texto: await textoDoItemDeConhecimento(item) });
+                  nomesEntreguesNoTurno.add(nomeDoItem(cap, item));
+                } else itensPediveis.push({ nome: nomeDoItem(cap, item), titulo: item.titulo ?? item.id, resumo: item.resumo });
               }
               blocosDeConhecimento.push(textoDaCapacidade({ id, instrucoes: cap.instrucoes || cap.descricao, fixos, itensPediveis }));
             }
-            if (negadas.length || ids.length) {
-              argsParaOKairos = { ...args, refs: args.refs.filter((r) => !ids.includes(r) && !negadas.includes(r)) };
-            }
+            if (restantes.length !== args.refs.length) argsParaOKairos = { ...args, refs: restantes };
           }
           if (blocosDeConhecimento.length && argsParaOKairos.refs.length === 0) return blocosDeConhecimento.join('\n\n');
           const saida = await original(argsParaOKairos, contexto);
@@ -2735,8 +2827,16 @@ export function criarOrquestrador(config) {
             // Só item carregado: item não se executa, então a linha "Para executar: call_capability…" do Kairos sai.
             // Com função junto ela vale para a função e fica.
             const soItens = conhecimentoPorId.size > 0 && typeof saida === 'string' && soTemItensDeConhecimento(saida);
-            const manual = comInstrucoesDaCapacidade(manualComNomeExposto(soItens ? semLinhaDeExecucao(saida) : saida), instrucoesEntregues);
-            return blocosDeConhecimento.length && typeof manual === 'string' ? `${blocosDeConhecimento.join('\n\n')}\n\n${manual}` : manual;
+            let corpo = manualComNomeExposto(soItens ? semLinhaDeExecucao(saida) : saida);
+            // Pedir um item carrega a capacidade dele: o texto-base (abaixo, `comInstrucoesDaCapacidade`) e os itens FIXOS
+            // que ainda não estão ao alcance do modelo, antes do item pedido. O que o id pedido já entregou, o system já
+            // tem ou um pedido anterior do turno já trouxe não se repete.
+            if (conhecimentoPorId.size > 0 && typeof saida === 'string') {
+              const fixos = await fixosQueFaltam(saida, idsDoPedido, contexto, itemJaTemTexto, nomesEntreguesNoTurno);
+              if (fixos) corpo = typeof corpo === 'string' && corpo ? `${fixos}\n\n${corpo}` : fixos;
+            }
+            const manual = comInstrucoesDaCapacidade(corpo, instrucoesEntregues);
+            return [...blocosDeConhecimento, ...(typeof manual === 'string' ? (manual ? [manual] : []) : [])].join('\n\n') || manual;
           }
           return saida;
         },
@@ -2826,7 +2926,7 @@ export function criarOrquestrador(config) {
           description: `${item.titulo ?? item.id}: ${item.resumo}`,
           argsSchema: z.object({}).passthrough(),
           effect: 'read',
-          handler: async () => recusaDeItem(cap.id, item.id),
+          handler: async () => recusarItemDeConhecimento(cap.id, item.id, nomeDoItemChamado),
         })));
       }
     }

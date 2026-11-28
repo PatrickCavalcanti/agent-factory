@@ -641,9 +641,17 @@ que são daqui. O host só entrega o conteúdo (o que é cada item e quando vale
 O modelo usa o `load_capability` de sempre, de dois jeitos:
 
 - **Um item, pelo nome** (`guia-cadastro__form_date_input`, a key, ou a ref interna): o retorno é o texto do
-  item, com o cabeçalho no nome exposto. O texto-base da capacidade vem junto **uma vez** (é o mesmo
-  mecanismo das instruções das capacidades de ação), e a linha "Para executar: call_capability…" do Kairos
-  sai, porque item não se executa. Se na mesma chamada vier uma função, a linha fica (vale para a função).
+  item, com o cabeçalho no nome exposto. Carregar um item carrega a capacidade dele: o texto-base vem junto
+  **uma vez** (é o mesmo mecanismo das instruções das capacidades de ação) e também os **itens fixos** da
+  capacidade que ainda não estão ao alcance do modelo, antes do item pedido (ordem: texto-base, fixos, item). Um
+  fixo já está ao alcance quando o system o tem (capacidade de piso, ou carregada em turno anterior), quando o
+  `load_capability` já o trouxe neste turno ou quando o pedido foi pelo id; nesses casos não se repete. A linha
+  "Para executar: call_capability…" do Kairos sai, porque item não se executa; se na mesma chamada vier uma
+  função, a linha fica (vale para a função).
+- **Um item que não existe** (`guia-cadastro__nao_existe`, a forma interna `guia-cadastro/tool/nao_existe`): se o
+  prefixo é o de uma capacidade de conhecimento, o retorno diz que o item não existe e lista os itens dela
+  (`- <nome exposto> — <título>: <resumo>`, só os que o host permite), para o modelo corrigir o nome. Ref que não tem
+  prefixo de capacidade de conhecimento segue como antes (o Kairos a rejeita sem texto).
 - **A capacidade, pelo id** (`guia-cadastro`): o Kairos não conhece id de capacidade (`load_capability` recebe
   ref de função), então a fábrica monta o retorno: `## Conhecimento <id>`, o texto-base, os itens fixos com o
   texto completo e a lista dos outros (`- <nome exposto> — <título>: <resumo>`). É o jeito de "abrir" o guia sem
@@ -654,9 +662,25 @@ sessão os guarda, como uma função pedida. Pedir o id carrega a capacidade e *
 item fixo não tem nenhuma função para a política de sessão guardar, então a fábrica a promove no fecho do turno
 (`comProvidersNoTurno`), o mesmo caminho da capacidade pedida pelo id sem função fixa.
 
-**Executar um item** devolve `{ erro: 'item_de_conhecimento', mensagem }` — "é texto para ler, não uma função; o
-texto já está no retorno do carregamento". Vale por `call_capability` (nativo) e pelo nome direto (envelope e
-fence, onde a fábrica registra uma recusa por item). Item não é anunciado em protocolo nenhum.
+**Executar um item** devolve `{ erro: 'item_de_conhecimento', mensagem }` e a mensagem depende de o texto já estar
+ao alcance do modelo (a mesma conta do guarda de manual das funções): com o texto no system, pedido neste turno ou
+entregue no retorno de um carregamento, "é texto para ler, não uma função; o texto já está no retorno do
+carregamento ou no bloco de conhecimento"; **sem** ele (o item nunca foi carregado, só estava no índice), a
+mensagem manda carregar com `load_capability`, e a tentativa não conta como uso (entra em `recusadas`, como a função
+sem manual). Os três protocolos dizem o mesmo: por `call_capability` (nativo, o handler do item no Kairos recebe a
+recusa pelo contexto da chamada) e pelo nome direto (envelope e fence, onde a fábrica registra uma recusa por item).
+Item não é anunciado em protocolo nenhum.
+
+**O item chamado passa pelo gancho do host.** Como o item é registrado no registry do turno sob o nome exposto, a
+tentativa de executá-lo passa por `decorarTool` e por `aoChamada` do host como qualquer chamada de ferramenta (o
+rastro, o orçamento e os comportamentos do host a veem, e o retorno é a recusa). O host que contabiliza chamadas
+de função por esses ganchos vai ver essas tentativas como chamadas que devolveram `item_de_conhecimento`; o que as
+distingue é o campo `erro` do retorno.
+
+**`search_capabilities` e o item.** O Kairos devolve o hit do item como o de qualquer função (nome, descrição = título
+e resumo), e a fábrica não tem como marcá-lo como "texto, não função" sem mudar o Kairos, que não muda nesta frente.
+A orientação fica no que o modelo já lê: o índice de conhecimento, o cabeçalho dele e a recusa acima. Se a mistura
+se mostrar um problema real, a saída é uma marca do Kairos no hit do item, não uma regra da fábrica.
 
 **Permissão (`requires` e `can`).** O `requires` vale na capacidade e no item, e os dois são conferidos por
 `config.can(requires, ctx)` com o contexto do turno (o mesmo gate das funções). Pedir o **id** de uma capacidade que

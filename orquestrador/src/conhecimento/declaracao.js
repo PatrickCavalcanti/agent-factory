@@ -101,11 +101,21 @@ export function validarConhecimento(capacidades) {
   return erros;
 }
 
-/** O que o modelo recebe se tentar EXECUTAR um item (não é função: o texto já veio no carregamento). */
-export function recusaDeItem(capId, itemId) {
+/**
+ * O que o modelo recebe se tentar EXECUTAR um item (não é função). A orientação depende de o texto já estar ao alcance
+ * dele: com `temTexto`, "já está no retorno do carregamento ou no bloco de conhecimento"; sem ele (o item nunca foi
+ * carregado), manda carregar com `load_capability`. O padrão é `temTexto: true` (a mensagem de antes).
+ * @param {string} capId
+ * @param {string} itemId
+ * @param {{ nome?: string, temTexto?: boolean }} [opcoes] `nome` = o nome exposto, como o modelo o escreve
+ */
+export function recusaDeItem(capId, itemId, { nome, temTexto = true } = {}) {
+  const n = nome ?? `${capId}__${itemId}`;
   return {
     erro: 'item_de_conhecimento',
-    mensagem: `"${capId}__${itemId}" é texto para ler, não uma função. O texto já está no retorno do carregamento ou no bloco de conhecimento.`,
+    mensagem: temTexto
+      ? `"${n}" é texto para ler, não uma função. O texto já está no retorno do carregamento ou no bloco de conhecimento.`
+      : `"${n}" é texto para ler, não uma função, e o texto ainda não foi carregado. Peça-o com load_capability (refs: ["${n}"]) e leia o retorno; não há nada para executar.`,
   };
 }
 
@@ -125,7 +135,11 @@ export function itemParaTool(item, cap) {
     ...(item.requires ? { requires: item.requires } : {}),
     contract: item.texto,
     ...(item.fixo === true ? { pinned: true } : {}),
-    handler: async () => recusaDeItem(cap.id, item.id),
+    // Chamado por `call_capability` (nativo). O host que injeta `recusarItemDeConhecimento` no contexto (a fábrica faz, em
+    // `registryDoTurno`) sabe se o texto já está ao alcance do modelo; sem ele vale a mensagem padrão.
+    handler: async (_args, ctx) => (typeof ctx?.recusarItemDeConhecimento === 'function'
+      ? ctx.recusarItemDeConhecimento(cap.id, item.id)
+      : recusaDeItem(cap.id, item.id)),
   };
 }
 
