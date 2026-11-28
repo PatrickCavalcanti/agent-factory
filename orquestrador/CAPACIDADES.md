@@ -852,7 +852,10 @@ continua sendo palpite e continua na cauda.
 
 **Permissão.** `requires` do item e da capacidade é conferido por `config.can` também aqui: o item ou a capacidade que o
 host nega não é promovido, não entra no system, não aparece em `cargaPorChave`/`cargaPorFato` no rastro (o rastro conta
-só o que carregou) e o fixo negado não sobe junto.
+só o que carregou) e o fixo negado não sobe junto. **Vale também para capacidade de ação:** o `requires` da capacidade
+barra a carga por chave e por fato, e o `requires` da capacidade ou da função barra o "sobe junto" (do turno e do estado de
+sessão) e o contrato que o estado traz de um turno anterior. Antes a carga por chave de uma capacidade de ação ignorava o
+`can`, e o manual da função fixa que o host nega chegava ao system com a cauda ligada.
 
 **Rastro.** `aoMontar` e o retorno de `executarTurno` trazem `cargaPorChave: { chave: [referências] }` (só com o campo) e,
 com `cargaPorFato`, `cargaPorFato: [referências]`. As referências são as que o host escreveu.

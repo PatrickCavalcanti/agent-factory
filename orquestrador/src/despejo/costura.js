@@ -146,11 +146,13 @@ const comManual = (system) => new Set(system.capacidades.flatMap((c) => c.funcoe
  * @param {boolean} e.caudaLigada cauda ligada (`config.despejo.cauda`): só então há "sobe junto"
  * @param {number} e.m limiar de cauda sem uso
  * @param {number} e.turno número do turno
+ * @param {(ref: string) => boolean} [e.refNegada] o `can` do host nega a função? O que ele nega não sobe junto: o manual
+ *   dela não pode entrar no estado de sessão (e dali no system do turno seguinte). Sem ele, nada é negado (como era).
  * @returns {{ kairos: any, estadoDoDespejo: any, sobeJunto: string[] }}
  */
 export function fecharTurnoDoDespejo({
   kairos, estadoDoDespejo, system, systemEnviado, cauda: propria, caudaDoTurno, cortadasPorSinal = [],
-  despejadas, usadas, providersDoModelo = new Set(), capacidades, caudaLigada, m, turno,
+  despejadas, usadas, providersDoModelo = new Set(), capacidades, caudaLigada, m, turno, refNegada = () => false,
 }) {
   const usadasRefs = new Set(usadas.map((u) => u.ref));
   const usadasCaps = new Set(usadas.map((u) => u.capId));
@@ -178,13 +180,14 @@ export function fecharTurnoDoDespejo({
   const aPromover = usadasComRef.filter((u) => !jaComManual.has(u.ref));
   // "Sobe junto" (§4.2): com a capacidade no system (já estava, ou o modelo a promoveu agora), as fixas dela e as
   // acompanhantes — de fixa ou de função usada/carregada — sobem junto. Não transitivo, e nunca traz capacidade.
-  const sobeJunto = caudaLigada
+  let sobeJunto = caudaLigada
     ? refsQueSobemJunto({
       capacidades,
       noSystem: new Set([...(novoKairos.loadedProviders ?? []), ...aPromover.map((u) => u.capId)]),
       usadas: usadasComRef.map((u) => u.ref),
     })
     : { refs: [] };
+  sobeJunto = { ...sobeJunto, refs: sobeJunto.refs.filter((ref) => !refNegada(ref)) };
   novoKairos = promoverNoKairos(novoKairos, {
     providers: aPromover.map((u) => u.capId),
     refs: [...aPromover.map((u) => u.ref), ...sobeJunto.refs],

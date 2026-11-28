@@ -69,6 +69,17 @@ de cada peça está em [`orquestrador/CAPACIDADES.md`](./orquestrador/CAPACIDADE
   retornos de ferramenta, erros e eventos não). `test/compat-sem-conhecimento.test.js` guarda os dois valores
   (`v030` e `v040`) dessas variantes e prova que os demais 45 casos ficaram iguais à 0.3.0.
 
+### Corrigido (revisão da Fase 2)
+
+- **Segurança: o `can` do host vale na carga por chave e no "sobe junto", também para capacidade de ação.** A carga por
+  chave de uma capacidade de ação não conferia `requires`, e o "sobe junto" da cauda só filtrava conhecimento: o manual da
+  função `fixa` que o `can` negava (pelo `requires` da capacidade ou da função) chegava ao system, e dali ao estado de
+  sessão e ao turno seguinte. Agora a capacidade negada não é promovida, o que o host nega não sobe junto (turno e estado)
+  e o contrato que o estado traz de um turno anterior passa pelo mesmo gate (`funcaoNegadaPeloHost`). **Muda os bytes só
+  de quem tem `can` negando algo que estava carregado**; o host que não nega nada fica igual (o snapshot
+  `compat-sem-conhecimento` não mudou). A mesma fuga existia na 0.3.0 quando o estado de sessão já trazia a capacidade
+  carregada; fechou junto.
+
 ### Atenção
 
 - Em `0.x` o `^` não atravessa minor: o host que estava em `^0.3.0` precisa trocar para `^0.4.0`.

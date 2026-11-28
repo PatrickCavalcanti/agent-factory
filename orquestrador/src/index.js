@@ -1601,6 +1601,25 @@ export function criarOrquestrador(config) {
     if (cap) return !capPodeParaOHost(cap, ctxDoTurno);
     return (itensPorForma.get(ref) ?? []).some((par) => !itemPodeParaOHost(par.cap, par.item, ctxDoTurno));
   };
+  const capacidadePorId = new Map(config.capacidades.map((cap) => [cap.id, cap]));
+  /**
+   * A ref de FUNÇÃO (`<cap>/tool/<chave>`) é negada pelo `can` do host, pelo `requires` da capacidade ou pelo da função?
+   * É o mesmo gate que o Kairos aplica ao que ele hidrata; o que a fábrica monta por conta própria (a carga por chave e
+   * por fato, o "sobe junto" da cauda) passa por aqui, senão o manual que o host nega chegaria ao system (B1 da revisão
+   * da Fase 2). Ref de conhecimento segue a regra do conhecimento (`conhecimentoNegado`); ref desconhecida não é negada.
+   */
+  const funcaoNegadaPeloHost = (ref, ctxDoTurno) => {
+    if (typeof ref !== 'string') return false;
+    if (conhecimentoNegado(ref, ctxDoTurno)) return true;
+    const [capId, tipo, ...resto] = ref.split('/');
+    const cap = capacidadePorId.get(capId);
+    if (!cap) return false;
+    if (!capPodeParaOHost(cap, ctxDoTurno)) return true;
+    if (tipo !== 'tool' || resto.length === 0) return false;
+    const chave = resto.join('/');
+    const funcao = (cap.tools ?? []).find((t) => t.name === chave);
+    return funcao ? !canDoHost(funcao.requires, ctxDoTurno) : false;
+  };
 
   // Nome cru repetido entre capacidades (ou igual a um nome exposto) não vira sinônimo: o prefixado continua valendo.
   // Avisa na criação, dizendo quem colidiu — sem isto, um power novo com nome repetido só apareceria como "Unknown tool".
@@ -2211,7 +2230,12 @@ export function criarOrquestrador(config) {
     }
     const pode = (capId, itemId) => {
       const cap = conhecimentoPorId.get(capId);
-      if (!cap) return true;
+      // Capacidade de ação: o `requires` dela vale como o do conhecimento (B1 da revisão da Fase 2). Capacidade negada não
+      // é promovida, não entra em `carregadosNoSystem` e o que ela tem de fixo não sobe junto.
+      if (!cap) {
+        const acao = capacidadePorId.get(capId);
+        return acao ? capPodeParaOHost(acao, ctx) : true;
+      }
       if (itemId === null) return capPodeParaOHost(cap, ctx);
       const item = itensDe(cap).find((i) => i.id === itemId);
       return item ? itemPodeParaOHost(cap, item, ctx) : false;
@@ -4476,14 +4500,14 @@ export function criarOrquestrador(config) {
     const refino = derivarRefino(prepared.discoverResult?.explain ?? [], eventosDoKairos);
 
     const nomeDaFuncao = (providerId, key) => nomeExposto(providerId, key, { prefixar: prefixarPorCapacidade.get(providerId) ?? true });
-    // R-1 (revisão 2): conhecimento que o `can` do host nega AGORA não volta pelo estado salvo (o contrato é lido do
-    // registro, sem passar pelo `can`). Só conhecimento: ref de função de ação não é tocada (`conhecimentoNegado` dá `false`).
+    // R-1 (revisão 2): o que o `can` do host nega AGORA não volta pelo estado salvo (o contrato é lido do registro, sem
+    // passar pelo `can`). Vale para conhecimento e, desde o B1 da revisão da Fase 2, para função de ação (`funcaoNegadaPeloHost`).
     // Os itens que a chave e o fato trazem neste turno entram na MESMA lista (o contrato deles chega ao turno sem depender
     // de nota do ranking: item determinado não disputa o orçamento da semântica).
     const hidratadasDoEstado = refsDeItemDaCargaDoTurno.length
       ? [...new Set([...(estadoAnterior?.kairos?.hydratedTools ?? []), ...refsDeItemDaCargaDoTurno])]
       : (estadoAnterior?.kairos?.hydratedTools ?? []);
-    const estadoSemNegados = { kairos: { hydratedTools: hidratadasDoEstado.filter((r) => !conhecimentoNegado(r, ctx)) } };
+    const estadoSemNegados = { kairos: { hydratedTools: hidratadasDoEstado.filter((r) => !funcaoNegadaPeloHost(r, ctx)) } };
     const contratosExtras = await contratosDeCarregadas(manager, estadoSemNegados, blocks.turn, nomeDaFuncao);
     // Correção B (fluxo de bug, spec 2026-09-22 §6.4): contrato das funções que o loop do Jev
     // executou com sucesso NESTE turno, e das que ele escolheu e não executou (`paraOModelo`,
@@ -4511,9 +4535,10 @@ export function criarOrquestrador(config) {
     const carregadosNoSystem = capacidadesDaCargaDoTurno.length
       ? [...new Set([...(estadoAnterior.kairos?.loadedProviders ?? []), ...capacidadesDaCargaDoTurno])]
       : (estadoAnterior.kairos?.loadedProviders ?? []);
-    // Fixo que o host nega (`requires` do item) não sobe: o contrato dele não pode chegar ao system por este caminho.
+    // O que o host nega não sobe: o contrato não pode chegar ao system por este caminho. Vale para toda ref — o `requires`
+    // do item de conhecimento, o da função e o da capacidade (B1 da revisão da Fase 2; antes só o conhecimento era conferido).
     const sobeJuntoDoTurno = sobeJuntoNaEntrada({ cauda: despejoCfg.cauda, capacidades: config.capacidades, carregados: carregadosNoSystem })
-      .filter((ref) => !conhecimentoNegado(ref, ctx));
+      .filter((ref) => !funcaoNegadaPeloHost(ref, ctx));
     const contratosDoLoopNesteTurno = await contratosDoLoop(manager, [...refsComManualDoLoop, ...refsAcompanhantesDoTurno, ...sobeJuntoDoTurno], [...blocks.turn, ...contratosExtras], nomeDaFuncao);
 
     // Cauda efêmera (spec 2026-10-29 §4.1): o que a seleção trouxe e o modelo ainda não usou vai para a mensagem do
@@ -5295,6 +5320,8 @@ export function criarOrquestrador(config) {
           caudaLigada: despejoCfg.cauda,
           m: despejoCfg.m,
           turno: estadoAnterior.turno,
+          // O que o host nega não sobe junto para o estado: o manual não volta ao system no turno seguinte (B1).
+          refNegada: (ref) => funcaoNegadaPeloHost(ref, ctx),
         });
         kairosFinal = fecho.kairos;
         estadoDoDespejoNovo = fecho.estadoDoDespejo;
