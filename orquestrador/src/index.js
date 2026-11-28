@@ -29,7 +29,7 @@ import { formatoDoCartao, funcoesSugeridasDaCapacidade, conteudoComFuncoesSugeri
 import { montarProviders, toolsExpostas, sinonimosCrus, tudoPiso, nomeExposto } from './capacidades.js';
 import { ehConhecimento, validarConhecimento, recusaDeItem, refsDeConhecimento } from './conhecimento/declaracao.js';
 import { normalizarConhecimento, validarConfigDeConhecimento } from './conhecimento/config.js';
-import { textoDaCapacidade, semLinhaDeExecucao } from './conhecimento/pedido.js';
+import { textoDaCapacidade, semLinhaDeExecucao, textoNaoDisponivel } from './conhecimento/pedido.js';
 import { contribuicaoDoIndiceDeCapacidades, foraDoPisoComFuncao } from './indice-de-capacidades.js';
 import { contribuicaoDoIndiceDeConhecimento } from './conhecimento/indice.js';
 import { validarCargaPorChave, capacidadesDaCarga } from './carga-por-chave.js';
@@ -1526,6 +1526,29 @@ export function criarOrquestrador(config) {
   const itensDe = (cap) => (Array.isArray(cap?.itens) ? cap.itens : []);
   const nomeDoItem = (cap, item) => nomeExposto(cap.id, item.id, { prefixar: cap.prefixarTools !== false });
   const textoDoItemDeConhecimento = async (item) => (typeof item.texto === 'function' ? item.texto() : item.texto);
+  // Permissão do conhecimento. O `requires` da capacidade e o do item valem os DOIS, cada um conferido por `config.can`
+  // com o contexto do turno (o mesmo gate que o Kairos aplica às funções). O Kairos só confere o `requires` do item
+  // quando o modelo o pede pelo nome; o que a fábrica monta por conta própria (o retorno do id da capacidade, a lista
+  // dos itens, a carga do fecho) passa por aqui, senão o texto que o host nega chegaria ao modelo (B1).
+  const canDoHost = config.can ?? (() => true);
+  const capPodeParaOHost = (cap, ctxDoTurno) => canDoHost(cap.requires, ctxDoTurno);
+  const itemPodeParaOHost = (cap, item, ctxDoTurno) => capPodeParaOHost(cap, ctxDoTurno) && canDoHost(item.requires, ctxDoTurno);
+  /** forma de pedir (key crua, ref interna, nome exposto) → [{ cap, item }]; a key crua pode servir a mais de um item. */
+  const itensPorForma = new Map();
+  for (const cap of conhecimentoPorId.values()) {
+    for (const item of itensDe(cap)) {
+      for (const forma of new Set([item.id, `${cap.id}/tool/${item.id}`, nomeDoItem(cap, item), `${cap.id}__${item.id}`])) {
+        itensPorForma.set(forma, [...(itensPorForma.get(forma) ?? []), { cap, item }]);
+      }
+    }
+  }
+  /** A ref pedida é conhecimento (capacidade ou item) que o host nega? Ref que não é de conhecimento: `false`. */
+  const conhecimentoNegado = (ref, ctxDoTurno) => {
+    if (typeof ref !== 'string') return false;
+    const cap = conhecimentoPorId.get(ref);
+    if (cap) return !capPodeParaOHost(cap, ctxDoTurno);
+    return (itensPorForma.get(ref) ?? []).some((par) => !itemPodeParaOHost(par.cap, par.item, ctxDoTurno));
+  };
 
   // Nome cru repetido entre capacidades (ou igual a um nome exposto) não vira sinônimo: o prefixado continua valendo.
   // Avisa na criação, dizendo quem colidiu — sem isto, um power novo com nome repetido só apareceria como "Unknown tool".
@@ -2657,23 +2680,28 @@ export function criarOrquestrador(config) {
           // Capacidade de conhecimento pedida pelo ID: o Kairos não a conhece (`load_capability` recebe ref de função),
           // então a fábrica monta o retorno — texto-base, itens fixos e a lista dos outros — e entrega ao Kairos só o
           // resto dos refs. A capacidade vai para `instrucoesEntregues`: o item pedido junto não repete o texto-base.
+          // Tudo o que a fábrica monta aqui passa pelo `can` do host (B1): capacidade negada some inteira, e o item
+          // negado sai do texto e da lista. O que o host nega nunca vira texto de retorno.
           let blocosDeConhecimento = [];
           let argsParaOKairos = args;
           if (nome === 'load_capability' && conhecimentoPorId.size > 0 && Array.isArray(args?.refs)) {
-            const ids = [...new Set(args.refs.filter((r) => typeof r === 'string' && conhecimentoPorId.has(r)))];
-            if (ids.length) {
-              for (const id of ids) {
-                const cap = conhecimentoPorId.get(id);
-                instrucoesEntregues.add(id);
-                const fixos = [];
-                const itensPediveis = [];
-                for (const item of itensDe(cap)) {
-                  if (item.fixo === true) fixos.push({ nome: nomeDoItem(cap, item), texto: await textoDoItemDeConhecimento(item) });
-                  else itensPediveis.push({ nome: nomeDoItem(cap, item), titulo: item.titulo ?? item.id, resumo: item.resumo });
-                }
-                blocosDeConhecimento.push(textoDaCapacidade({ id, instrucoes: cap.instrucoes || cap.descricao, fixos, itensPediveis }));
+            const negadas = args.refs.filter((r) => conhecimentoNegado(r, contexto));
+            const ids = [...new Set(args.refs.filter((r) => typeof r === 'string' && conhecimentoPorId.has(r) && !negadas.includes(r)))];
+            for (const ref of new Set(negadas)) blocosDeConhecimento.push(textoNaoDisponivel(ref));
+            for (const id of ids) {
+              const cap = conhecimentoPorId.get(id);
+              instrucoesEntregues.add(id);
+              const fixos = [];
+              const itensPediveis = [];
+              for (const item of itensDe(cap)) {
+                if (!itemPodeParaOHost(cap, item, contexto)) continue;
+                if (item.fixo === true) fixos.push({ nome: nomeDoItem(cap, item), texto: await textoDoItemDeConhecimento(item) });
+                else itensPediveis.push({ nome: nomeDoItem(cap, item), titulo: item.titulo ?? item.id, resumo: item.resumo });
               }
-              argsParaOKairos = { ...args, refs: args.refs.filter((r) => !ids.includes(r)) };
+              blocosDeConhecimento.push(textoDaCapacidade({ id, instrucoes: cap.instrucoes || cap.descricao, fixos, itensPediveis }));
+            }
+            if (negadas.length || ids.length) {
+              argsParaOKairos = { ...args, refs: args.refs.filter((r) => !ids.includes(r) && !negadas.includes(r)) };
             }
           }
           if (blocosDeConhecimento.length && argsParaOKairos.refs.length === 0) return blocosDeConhecimento.join('\n\n');
@@ -4725,12 +4753,15 @@ export function criarOrquestrador(config) {
           if (evento.toolName === 'load_capability') {
             const refs = evento.args?.refs ?? evento.args?.args?.refs;
             for (const r of Array.isArray(refs) ? refs : []) {
+              // Conhecimento que o host nega não é promovido nem hidratado: a ref pedida entraria aqui sem ter carregado,
+              // e o fecho renderizaria o texto no system (B1).
+              if (conhecimentoNegado(r, ctx)) continue;
               const capDeConhecimento = typeof r === 'string' ? conhecimentoPorId.get(r) : undefined;
               if (!capDeConhecimento) { carregadasNoTurno.add(r); continue; }
               // O id traz a capacidade e os itens fixos dela (K10): os fixos entram pela ref, como pedido de função.
               conhecimentoPedidoNoTurno.add(r);
               for (const item of itensDe(capDeConhecimento)) {
-                if (item.fixo === true) carregadasNoTurno.add(`${r}/tool/${item.id}`);
+                if (item.fixo === true && itemPodeParaOHost(capDeConhecimento, item, ctx)) carregadasNoTurno.add(`${r}/tool/${item.id}`);
               }
             }
           }

@@ -34,6 +34,13 @@ export function textoDaCapacidade({ id, instrucoes, fixos, itensPediveis }) {
 }
 
 /**
+ * O que o modelo recebe ao pedir conhecimento que o host nega (`can`). A mesma frase serve ao id e ao item, e não
+ * distingue "negado" de "não existe para você": o índice já lista o nome, mas o texto nunca sai.
+ * @param {string} ref a ref como o modelo a escreveu
+ */
+export const textoNaoDisponivel = (ref) => `"${ref}" não está disponível para você neste momento.`;
+
+/**
  * Tira a linha "Para executar: call_capability…" que o Kairos põe no fim do retorno de `load_capability`.
  * Vale quando TODO o carregado é item: item não se executa, e a linha mandaria o modelo tentar.
  */

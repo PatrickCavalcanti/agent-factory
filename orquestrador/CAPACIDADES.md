@@ -658,6 +658,16 @@ item fixo não tem nenhuma função para a política de sessão guardar, então 
 texto já está no retorno do carregamento". Vale por `call_capability` (nativo) e pelo nome direto (envelope e
 fence, onde a fábrica registra uma recusa por item). Item não é anunciado em protocolo nenhum.
 
+**Permissão (`requires` e `can`).** O `requires` vale na capacidade e no item, e os dois são conferidos por
+`config.can(requires, ctx)` com o contexto do turno (o mesmo gate das funções). Pedir o **id** de uma capacidade que
+o host nega devolve só "não está disponível" (sem texto-base, sem item, sem a lista); numa capacidade liberada, o
+item que o host nega sai do texto dos fixos e da lista dos pedíveis. Pedir o **item** de capacidade ou de item
+negado devolve a mesma frase. O fecho do turno também não promove o que o host nega: nada negado vai para o
+`<knowledge>` do system, nem na volta do mesmo turno nem no turno seguinte. A frase é a mesma para "negado" e para
+"não existe para você"; o índice de conhecimento (§13.3) lista o nome e o resumo do item de qualquer forma, como o
+índice de capacidades lista a capacidade que o host nega, e `search_capabilities` mostra o nome e o resumo de item
+de capacidade negada; o **texto** do item nunca sai.
+
 **A posição de cada bloco no prompt é do host (K20).** `config.conhecimento` aceita `prioridadeDoIndice`,
 `prioridadeDoPiso` e `prioridade` (guias carregados), em relação à posição do bloco de capacidades de ação
 (`prioridadeDasCapacidades`, padrão 50): índice 49,6, guias de piso 50,25, guias carregados 50,5. O que é
