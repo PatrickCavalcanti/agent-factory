@@ -877,7 +877,7 @@ fábrica separa os dois tipos, cada um com o seu teto (`src/conhecimento/tetos.j
 
 **Como funciona.** Com capacidade de conhecimento no catálogo, a fábrica pede ao Kairos `limiteDeTools` mais o número de
 itens não fixos (o Kairos corta o menos possível) e, depois do `discover`, reaplica cada teto sobre o que hidratou:
-funções pela maior nota até `limiteDeTools`; itens pela maior nota enquanto a soma dos tamanhos couber em
+funções na ordem do Kairos (a da nota) até `limiteDeTools`; itens na mesma ordem enquanto a soma dos tamanhos couber em
 `tetoSemantico`. **O primeiro item que estoura o teto corta ele e todos os de nota menor**: um item grande de nota alta
 não abre vaga para um pequeno de nota baixa (a ordem é a da relevância). `tetoSemantico: 0` não deixa nenhum item
 entrar pela semântica. Sem capacidade de conhecimento o valor que o Kairos recebe é o de sempre.
@@ -886,16 +886,33 @@ entrar pela semântica. Sem capacidade de conhecimento o valor que o Kairos rece
 fato ou um pedido anterior do modelo trouxe, ou que já está no system) ficam fora dos dois tetos. É por isso que o teto
 é "da semântica": limita o palpite, não o que o host decidiu.
 
-**Sem nota.** O anel `tool` do Kairos só estampa nota (`scores.final`) quando há refinador registrado nele. Sem
-refinador, a ordem em que o discover entregou as refs (que já é a da relevância) é o desempate: todos valem o mesmo e a
-ordem de chegada decide.
+**A fábrica nunca reordena pela nota.** Ela corta **na ordem em que o Kairos entregou** `tools.hydrate`, nunca por
+`scores.final`. Por quê: sem refinador de `tool` o Kairos não estampa nota no `explain` (contrato dele) e entrega por
+provider; com refinador, a ordem que vale é a do refinador, e reordenar pela nota a desfaria. Duas consequências:
+
+- **Refinador de `tool` neutro.** Havendo item de conhecimento não fixo e o host **sem** refinador de `tool` (nem
+  `corteDeFuncao`, que já embrulha um), a fábrica registra no Kairos um refinador que devolve a proposta dele sem mudar
+  nada (`refinadorNeutroDeTool`). Isso faz o Kairos seguir o ramo com refinador: `tools.hydrate` sai na ordem da nota e o
+  `explain` traz `scores`. Depois do corte a fábrica devolve a lista na ordem que o Kairos daria sem refinador, então o
+  conjunto **e a ordem** das funções hidratadas são os do mesmo host sem conhecimento. O neutro não aparece no `refino`
+  (que é o do refinador do host). **Custo:** o Kairos passa a pontuar também as funções das capacidades candidatas (até
+  8) a cada turno.
+- **Refinador do host.** Ele vê das funções o mesmo que veria sem conhecimento (as `limiteDeTools` de maior nota como
+  propostas, as demais como candidatas): o orçamento ampliado é só da fábrica. O item vai inteiro. O resultado: o mesmo
+  host escolhe as mesmas funções com e sem conhecimento no catálogo, para o refinador que escolhe por ref (inclusive
+  um que inverte a lista). A exceção são refinadores que decidem pela **posição** na lista (por exemplo, "só os dois
+  primeiros"): se um item de nota maior passa à frente de uma função, a posição dela muda.
+
+Itens com mais de uma capacidade de conhecimento seguem a mesma ordem: o teto de tamanho mantém o de maior nota, e não o
+da capacidade declarada primeiro. Empate de nota segue a ordem do Kairos.
 
 **Tamanho.** É o `texto` do item quando é string; quando é função (resolvida só ao ler), o tamanho do contrato que o
 turno hidratou.
 
 **O que acontece com o cortado.** Sai do que o turno carrega: o contrato some do prompt e o estado de sessão não o marca
-como hidratado. Continua no índice de conhecimento (§13.3) e, se a capacidade ainda é candidata, no cartão como sugestão
-pelo nome. `aoMontar` traz `conhecimento: { itensCortados, funcoesCortadas }` (só com capacidade de conhecimento) para o
+como hidratado. Continua no índice de conhecimento (§13.3); o cartão não o sugere (item hidratado é de capacidade já
+carregada, e o cartão é só de capacidade candidata). O `explain` do turno ganha `reason: 'orçamento'` na função cortada
+(o mesmo motivo que o Kairos estampa) e `reason: 'teto semântico'` no item cortado por tamanho. `aoMontar` traz `conhecimento: { itensCortados, funcoesCortadas }` (só com capacidade de conhecimento) para o
 host medir.
 
 **A cauda.** Com a cauda ligada, o item trazido pela semântica vai para `<manuais_do_turno>` (palpite), dentro do teto.

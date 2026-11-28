@@ -26,7 +26,7 @@ import { horizonte, decidirDespejo } from './despejo/conta.js';
 import { avisoDeDescartadas } from './despejo/aviso.js';
 import { separarPreparadas, conteudoDaHabilidadeSugerida, ofertaDoTurno, saidaDoComportamento, notaDeNaoFixadas, funcoesDoJevDoTurno, funcoesDoJevDeclaradas, itensDeclarados } from './despejo/comportamento.js';
 import { formatoDoCartao, funcoesSugeridasDaCapacidade, conteudoComFuncoesSugeridas, conteudoComItensSugeridos, legendaDoCartao } from './cartao-sugerido.js';
-import { aplicarTetosPorTipo } from './conhecimento/tetos.js';
+import { aplicarTetosPorTipo, refinadorNeutroDeTool, ordemDoKairosSemRefinador } from './conhecimento/tetos.js';
 import { montarProviders, toolsExpostas, sinonimosCrus, tudoPiso, nomeExposto } from './capacidades.js';
 import { ehConhecimento, validarConhecimento, validarNomesDeConhecimento, recusaDeItem, refsDeConhecimento } from './conhecimento/declaracao.js';
 import { avisosDeClasseDoConhecimento, normalizarConhecimento, validarConfigDeConhecimento } from './conhecimento/config.js';
@@ -1558,6 +1558,11 @@ export function criarOrquestrador(config) {
   // teto depois (`aplicarTetosPorTipo`). Sem capacidade de conhecimento o valor é o de sempre.
   const itensNaoFixos = [...refsDoConhecimento.refs].filter((ref) => !refsDoConhecimento.fixos.has(ref)).length;
   const limiteDeToolsDoKairos = limiteDeTools + itensNaoFixos;
+  // O host não tem refinador de `tool` (nem corte de função, que embrulha um) e há item não fixo: a fábrica registra o neutro.
+  const refinadorNeutroInstalado = itensNaoFixos > 0 && typeof config.refinadores?.tool !== 'function' && !config.corteDeFuncao;
+  /** Posição de cada função/item na declaração da capacidade (a ordem do registro do Kairos): desempate dos fixos na ordem do Kairos sem refinador. */
+  const posicaoDeclarada = new Map(config.capacidades.flatMap((cap) => (ehConhecimento(cap) ? itensDe(cap).map((it) => it.id) : (cap.tools ?? []).map((t) => t.name))
+    .map((nome, i) => [`${cap.id}/tool/${nome}`, i])));
   const tetoSemantico = normalizarConhecimento(config.conhecimento, { prioridadeDasCapacidades: config.prioridadeDasCapacidades }).tetoSemantico;
   const catalogoDeCarga = {
     idsDeAcao: new Set(config.capacidades.filter((cap) => !ehConhecimento(cap)).map((cap) => cap.id)),
@@ -1911,15 +1916,45 @@ export function criarOrquestrador(config) {
       // Item de conhecimento no anel `tool` (0.4.0): o Kairos o trata como função e o refinador do host o vê como item de
       // `tool`. A fábrica o MARCA (`meta.conhecimento`) para o decisor perguntar "o texto vai ser necessário?" em vez de "a
       // função vai ser chamada?". Só com capacidade de conhecimento e refinador de `tool`; sem eles o objeto é o de antes.
+      // O refinador do host vê das FUNÇÕES o mesmo que veria sem conhecimento no catálogo (B2 da revisão da Fase 2): as
+      // `limiteDeTools` de maior nota como propostas e as demais como candidatas. O orçamento ampliado (soma dos dois
+      // tipos) é só da fábrica; sem isto o refinador veria funções a mais e a escolha das funções mudaria só porque o
+      // catálogo ganhou conhecimento. Item vai inteiro (o refinador decide o que é dele).
+      const comOrcamentoDeFuncao = (input) => {
+        const itens = input?.items ?? [];
+        const cheias = input?.proposal?.full ?? [];
+        const fixas = new Set(itens.filter((it) => it?.meta?.pinned).map((it) => it.ref));
+        const fora = new Set(cheias.filter((ref) => !ehItemDeConhecimento(ref) && !fixas.has(ref)).slice(Math.max(0, limiteDeTools)));
+        if (fora.size === 0) return input;
+        const candidatas = new Set([...fora, ...(input.proposal.candidates ?? [])]);
+        return {
+          ...input,
+          items: itens.map((it) => (fora.has(it.ref) ? { ...it, proposedTier: 'candidate' } : it)),
+          proposal: {
+            ...input.proposal,
+            full: cheias.filter((ref) => !fora.has(ref)),
+            // na ordem do anel (nota decrescente), como o Kairos monta a lista de candidatas
+            candidates: itens.filter((it) => candidatas.has(it.ref)).map((it) => it.ref),
+          },
+        };
+      };
       const refinadoresComMarcaDeItem = conhecimentoPorId.size > 0 && typeof refinadoresDoManager?.tool === 'function'
         ? {
           ...refinadoresDoManager,
-          tool: (input) => refinadoresDoManager.tool({
+          tool: (input) => refinadoresDoManager.tool(comOrcamentoDeFuncao({
             ...input,
             items: (input?.items ?? []).map((it) => (ehItemDeConhecimento(it?.ref) ? { ...it, meta: { ...it.meta, conhecimento: true } } : it)),
-          }),
+          })),
         }
         : refinadoresDoManager;
+      // Refinador de `tool` NEUTRO (B2 da revisão da Fase 2). Com item de conhecimento não fixo o Kairos recebe a SOMA dos
+      // orçamentos e a fábrica reaplica o teto de função depois, na ORDEM em que ele entregou. Sem refinador de `tool` o
+      // Kairos entrega na ordem do provider e sem nota, então "os primeiros L" não seriam os de maior nota: o conjunto de
+      // funções diferiria do do mesmo host sem conhecimento. O neutro devolve a proposta do próprio Kairos, que passa a
+      // entregar na ordem da nota. Host com refinador de `tool` (ou `corteDeFuncao`) já tem a ordem do refinador.
+      const refinadoresDoKairos = refinadorNeutroInstalado
+        ? { ...(refinadoresComMarcaDeItem ?? {}), tool: refinadorNeutroDeTool }
+        : refinadoresComMarcaDeItem;
       const manager = createManager({
         embedder,
         can,
@@ -1931,7 +1966,7 @@ export function criarOrquestrador(config) {
         // saída idêntica à de antes do refino, R1). `refinerBudgetMs`/`refinersBudgetMs` só
         // entram quando `config.refino` os declara — omitidos, o kairos usa os próprios defaults
         // (`DEFAULT_REFINER_BUDGET_MS`=600, `DEFAULT_REFINERS_BUDGET_MS`=800).
-        ...(refinadoresComMarcaDeItem ? { refiners: refinadoresComMarcaDeItem } : {}),
+        ...(refinadoresDoKairos ? { refiners: refinadoresDoKairos } : {}),
         ...(config.refino?.prazoMs !== undefined ? { refinerBudgetMs: config.refino.prazoMs } : {}),
         ...(config.refino?.prazoGeralMs !== undefined ? { refinersBudgetMs: config.refino.prazoGeralMs } : {}),
         // R6: ativação de skill pelo HOST, sempre `'host'` — não é opcional aqui (ver
@@ -4460,11 +4495,8 @@ export function criarOrquestrador(config) {
     let tetosDoTurno = null;
     if (conhecimentoPorId.size > 0) {
       const hidratadasDoDiscover = prepared.discoverResult?.tools?.hydrate ?? [];
-      const notaPorRef = new Map();
-      for (const e of prepared.discoverResult?.explain ?? []) {
-        if (e?.ring === 'tool' && typeof e.ref === 'string' && Number.isFinite(e.scores?.final)) notaPorRef.set(e.ref, e.scores.final);
-      }
-      // Sem nota (nenhum refinador no anel `tool`), vale a ordem em que o discover entregou, que já é a da relevância.
+      // A fábrica NUNCA reordena pela nota crua: corta na ordem em que o Kairos entregou `tools.hydrate` (a do refinador do
+      // host, ou a da nota quando o refinador é o neutro da fábrica). Ver `conhecimento/tetos.js`.
       const tamanhoDoContrato = new Map(blocks.turn.filter((b) => typeof b.content === 'string').map((b) => [b.ref, b.content.length]));
       const tamanhos = new Map([...refsDoConhecimento.refs].map((ref) => [ref, refsDoConhecimento.tamanhos.get(ref) ?? tamanhoDoContrato.get(ref) ?? 0]));
       const semManual = new Set(estadoAnterior.system.capacidades.flatMap((c) => c.funcoes.filter((f) => f.manual).map((f) => f.ref)));
@@ -4475,7 +4507,6 @@ export function criarOrquestrador(config) {
       ]);
       const r = aplicarTetosPorTipo({
         hidratadas: hidratadasDoDiscover,
-        notaPorRef,
         ehItem: ehItemDeConhecimento,
         ehFixa: (ref) => refsDoConhecimento.fixos.has(ref) || refEhFixa(ref, config.capacidades),
         determinadas,
@@ -4485,19 +4516,45 @@ export function criarOrquestrador(config) {
       });
       tetosDoTurno = { itensCortados: r.itensCortados, funcoesCortadas: r.funcoesCortadas };
       const cortadas = new Set([...r.itensCortados, ...r.funcoesCortadas]);
-      if (cortadas.size) {
+      // Com o refinador neutro da fábrica, o Kairos entregou na ordem da nota (o que o corte acima precisa). O host sem
+      // refinador de `tool` espera a ordem do Kairos sem refinador, a do host sem conhecimento: restaurada DEPOIS do corte.
+      const mantidas = hidratadasDoDiscover.filter((ref) => !cortadas.has(ref));
+      const mantidasNaOrdem = refinadorNeutroInstalado
+        ? ordemDoKairosSemRefinador({
+          hidratadas: mantidas,
+          providersLoad: prepared.discoverResult?.providers?.load ?? [],
+          ehFixa: (ref) => refsDoConhecimento.fixos.has(ref) || refEhFixa(ref, config.capacidades),
+          posicaoDeclarada: (ref) => posicaoDeclarada.get(ref) ?? 0,
+        })
+        : null;
+      const reordenou = mantidasNaOrdem !== null && mantidasNaOrdem.some((ref, i) => ref !== mantidas[i]);
+      if (cortadas.size || reordenou) {
         blocks = { ...blocks, turn: blocks.turn.filter((b) => !cortadas.has(b.ref)) };
+        // O corte vira motivo no `explain` do turno, como o Kairos faria ao cortar pelo orçamento (I1 da revisão da Fase 2):
+        // `orçamento` na função, `teto semântico` no item. A entrada que já existe ganha o motivo; a que não existe é criada.
+        const motivoDoCorte = new Map([...r.funcoesCortadas.map((ref) => [ref, 'orçamento']), ...r.itensCortados.map((ref) => [ref, 'teto semântico'])]);
+        const explainDoTurno = (prepared.discoverResult.explain ?? []).map((e) => (e?.ring === 'tool' && motivoDoCorte.has(e.ref) ? { ...e, reason: motivoDoCorte.get(e.ref) } : e));
+        for (const [ref, reason] of motivoDoCorte) {
+          if (!explainDoTurno.some((e) => e?.ring === 'tool' && e.ref === ref)) explainDoTurno.push({ ref, ring: 'tool', reason });
+        }
         prepared = {
           ...prepared,
           discoverResult: {
             ...prepared.discoverResult,
-            tools: { ...prepared.discoverResult.tools, hydrate: hidratadasDoDiscover.filter((ref) => !cortadas.has(ref)) },
+            explain: explainDoTurno,
+            tools: { ...prepared.discoverResult.tools, hydrate: mantidasNaOrdem ?? mantidas },
           },
         };
       }
     }
 
-    const refino = derivarRefino(prepared.discoverResult?.explain ?? [], eventosDoKairos);
+    // O refinador neutro é da fábrica, não do host: o `refino` (que o host lê como "o que o refinador dele fez") não o conta.
+    const refino = refinadorNeutroInstalado
+      ? derivarRefino(
+        (prepared.discoverResult?.explain ?? []).map((e) => (e?.ring === 'tool' ? { ref: e.ref, ring: e.ring, ...(e.reason !== undefined ? { reason: e.reason } : {}) } : e)),
+        (eventosDoKairos ?? []).filter((ev) => ev?.ring !== 'tool'),
+      )
+      : derivarRefino(prepared.discoverResult?.explain ?? [], eventosDoKairos);
 
     const nomeDaFuncao = (providerId, key) => nomeExposto(providerId, key, { prefixar: prefixarPorCapacidade.get(providerId) ?? true });
     // R-1 (revisão 2): o que o `can` do host nega AGORA não volta pelo estado salvo (o contrato é lido do registro, sem

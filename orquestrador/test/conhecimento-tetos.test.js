@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { z } from 'zod';
-import { aplicarTetosPorTipo } from '../src/conhecimento/tetos.js';
+import { aplicarTetosPorTipo, refinadorNeutroDeTool } from '../src/conhecimento/tetos.js';
 import { renderizarCauda, LEGENDA_CAUDA_PADRAO, LEGENDA_CAUDA_COM_ITENS } from '../src/despejo/cauda.js';
 import { legendaDoCartao, conteudoComItensSugeridos, SEM_ITENS_SUGERIDOS } from '../src/cartao-sugerido.js';
 import { montarConhecimento, ESTADO_INICIAL } from './helpers-conhecimento.js';
@@ -17,25 +17,24 @@ import { montarConhecimento, ESTADO_INICIAL } from './helpers-conhecimento.js';
 
 const ehItem = (ref) => ref.startsWith('g/');
 const base = (extra = {}) => ({
-  hidratadas: [], notaPorRef: new Map(), ehItem, ehFixa: () => false, determinadas: new Set(), tamanhos: new Map(),
+  hidratadas: [], ehItem, ehFixa: () => false, determinadas: new Set(), tamanhos: new Map(),
   limiteDeTools: 2, tetoSemantico: 100, ...extra,
 });
 
-test('item: entra pela maior nota enquanto a soma dos tamanhos couber; o resto é cortado', () => {
+// A fábrica não tem nota: corta na ORDEM em que o Kairos entregou `tools.hydrate` (revisão da Fase 2, B2).
+test('item: entra na ordem do Kairos enquanto a soma dos tamanhos couber; o resto é cortado', () => {
   const r = aplicarTetosPorTipo(base({
-    hidratadas: ['g/tool/a', 'g/tool/b', 'g/tool/c'],
-    notaPorRef: new Map([['g/tool/a', 0.2], ['g/tool/b', 0.9], ['g/tool/c', 0.5]]),
+    hidratadas: ['g/tool/b', 'g/tool/c', 'g/tool/a'],
     tamanhos: new Map([['g/tool/a', 30], ['g/tool/b', 60], ['g/tool/c', 60]]),
   }));
   assert.deepEqual([...r.manter], ['g/tool/b']);
-  assert.deepEqual(r.itensCortados, ['g/tool/c', 'g/tool/a'], 'em ordem de nota: o c estoura (60+60>100) e o a, de nota menor, vai junto');
+  assert.deepEqual(r.itensCortados, ['g/tool/c', 'g/tool/a'], 'o c estoura (60+60>100) e o a, que vem depois, vai junto');
   assert.deepEqual(r.funcoesCortadas, []);
 });
 
-test('item: um grande de nota alta não abre vaga para um pequeno de nota baixa (a ordem é a da relevância)', () => {
+test('item: um grande que vem antes não abre vaga para um pequeno que vem depois (a ordem é a da relevância)', () => {
   const r = aplicarTetosPorTipo(base({
     hidratadas: ['g/tool/grande', 'g/tool/pequeno'],
-    notaPorRef: new Map([['g/tool/grande', 0.9], ['g/tool/pequeno', 0.2]]),
     tamanhos: new Map([['g/tool/grande', 500], ['g/tool/pequeno', 10]]),
   }));
   assert.deepEqual([...r.manter], []);
@@ -45,11 +44,10 @@ test('item: um grande de nota alta não abre vaga para um pequeno de nota baixa 
 test('função não perde vaga para item: cada tipo tem o seu teto', () => {
   const r = aplicarTetosPorTipo(base({
     limiteDeTools: 1,
-    hidratadas: ['g/tool/a', 'g/tool/b', 'agenda/tool/criar', 'agenda/tool/listar'],
-    notaPorRef: new Map([['g/tool/a', 0.9], ['g/tool/b', 0.8], ['agenda/tool/criar', 0.2], ['agenda/tool/listar', 0.3]]),
+    hidratadas: ['g/tool/a', 'g/tool/b', 'agenda/tool/listar', 'agenda/tool/criar'],
     tamanhos: new Map([['g/tool/a', 10], ['g/tool/b', 10]]),
   }));
-  assert.deepEqual([...r.manter].sort(), ['agenda/tool/listar', 'g/tool/a', 'g/tool/b'], 'dois itens de nota alta e a função de maior nota entre as funções');
+  assert.deepEqual([...r.manter].sort(), ['agenda/tool/listar', 'g/tool/a', 'g/tool/b'], 'dois itens e a primeira função, na ordem do Kairos');
   assert.deepEqual(r.funcoesCortadas, ['agenda/tool/criar']);
   assert.deepEqual(r.itensCortados, []);
 });
@@ -58,7 +56,6 @@ test('fixo e determinado nunca são cortados e não contam em nenhum teto', () =
   const r = aplicarTetosPorTipo(base({
     limiteDeTools: 0, tetoSemantico: 10,
     hidratadas: ['g/tool/fixo', 'g/tool/chave', 'g/tool/palpite', 'agenda/tool/fixa', 'agenda/tool/palpite'],
-    notaPorRef: new Map([['g/tool/palpite', 0.9]]),
     ehFixa: (ref) => ref === 'g/tool/fixo' || ref === 'agenda/tool/fixa',
     determinadas: new Set(['g/tool/chave']),
     tamanhos: new Map([['g/tool/fixo', 9999], ['g/tool/chave', 9999], ['g/tool/palpite', 50]]),
@@ -70,19 +67,25 @@ test('fixo e determinado nunca são cortados e não contam em nenhum teto', () =
 
 test('tetoSemantico 0: nenhum item vem pela semântica, nem o de tamanho 0', () => {
   const r = aplicarTetosPorTipo(base({
-    tetoSemantico: 0, hidratadas: ['g/tool/a'], notaPorRef: new Map([['g/tool/a', 0.9]]), tamanhos: new Map([['g/tool/a', 0]]),
+    tetoSemantico: 0, hidratadas: ['g/tool/a'], tamanhos: new Map([['g/tool/a', 0]]),
   }));
   assert.deepEqual(r.itensCortados, ['g/tool/a']);
 });
 
-test('sem nota vai para o fim; tamanho desconhecido vale 0; empate mantém a ordem do discover; refs repetidas contam uma vez', () => {
-  const r = aplicarTetosPorTipo(base({
-    limiteDeTools: 1, hidratadas: ['agenda/tool/a', 'agenda/tool/b', 'agenda/tool/a'], notaPorRef: new Map([['agenda/tool/b', 0.1]]),
-  }));
-  assert.deepEqual([...r.manter], ['agenda/tool/b']);
-  assert.deepEqual(r.funcoesCortadas, ['agenda/tool/a']);
-  const empate = aplicarTetosPorTipo(base({ limiteDeTools: 1, hidratadas: ['agenda/tool/x', 'agenda/tool/y'], notaPorRef: new Map([['agenda/tool/x', 0.4], ['agenda/tool/y', 0.4]]) }));
-  assert.deepEqual([...empate.manter], ['agenda/tool/x']);
+test('a ordem do Kairos manda, mesmo com a função "melhor" depois; tamanho desconhecido vale 0; refs repetidas contam uma vez', () => {
+  const r = aplicarTetosPorTipo(base({ limiteDeTools: 1, hidratadas: ['agenda/tool/a', 'agenda/tool/b', 'agenda/tool/a'] }));
+  assert.deepEqual([...r.manter], ['agenda/tool/a']);
+  assert.deepEqual(r.funcoesCortadas, ['agenda/tool/b']);
+  const item = aplicarTetosPorTipo(base({ hidratadas: ['g/tool/sem-tamanho'] }));
+  assert.deepEqual([...item.manter], ['g/tool/sem-tamanho']);
+});
+
+test('refinador neutro: devolve a proposta do Kairos sem mudar nada, em cópias', () => {
+  const proposal = { full: ['a/tool/x', 'a/tool/y'], candidates: ['b/tool/z'] };
+  const r = refinadorNeutroDeTool({ proposal });
+  assert.deepEqual(r, proposal);
+  assert.notEqual(r.full, proposal.full);
+  assert.deepEqual(refinadorNeutroDeTool({}), { full: [], candidates: [] });
 });
 
 // ── cauda e cartão ───────────────────────────────────────────────────────────────────────────────

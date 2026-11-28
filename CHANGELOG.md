@@ -80,6 +80,17 @@ de cada peça está em [`orquestrador/CAPACIDADES.md`](./orquestrador/CAPACIDADE
   `compat-sem-conhecimento` não mudou). A mesma fuga existia na 0.3.0 quando o estado de sessão já trazia a capacidade
   carregada; fechou junto.
 
+- **Tetos por tipo: a fábrica não reordena mais as funções pela nota crua (B2).** Com conhecimento no catálogo, o teto de
+  função cortava pela nota do `explain`; sem refinador de `tool` o Kairos não estampa nota (contrato dele) e a ordem do
+  provider decidia, e com refinador a reordenação desfazia a escolha do refinador. Agora o corte é na ordem que o Kairos
+  entregou. Sem refinador do host e com item não fixo, a fábrica registra um refinador de `tool` **neutro** (devolve a
+  proposta do Kairos), o Kairos entrega na ordem da nota e a fábrica devolve a lista na ordem do host sem conhecimento.
+  O refinador do host vê das funções o mesmo que veria sem conhecimento. Resultado: o conjunto e a ordem das funções
+  hidratadas com `limiteDeTools = L` são os do mesmo host sem conhecimento, nos três protocolos, com e sem refinador do
+  host. **Custo:** com o neutro o Kairos pontua as funções das capacidades candidatas (até 8) a cada turno. O neutro não
+  aparece em `refino`. O item cortado e a função cortada ganham `reason` no `explain` (`teto semântico` e `orçamento`).
+  `aplicarTetosPorTipo` deixou de receber `notaPorRef`.
+
 ### Atenção
 
 - Em `0.x` o `^` não atravessa minor: o host que estava em `^0.3.0` precisa trocar para `^0.4.0`.
