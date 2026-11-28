@@ -1626,6 +1626,62 @@ export function criarOrquestrador(config) {
     return funcao ? !canDoHost(funcao.requires, ctxDoTurno) : false;
   };
 
+  // O que o modelo pede PELO NOME (`load_capability`, `call_capability` e a chamada direta dos protocolos envelope e fence)
+  // passa pelo mesmo gate. O Kairos só confere o `requires` da FUNÇÃO; o da CAPACIDADE ele aplica ao descobrir, não ao
+  // resolver um nome. Sem esta conferência o modelo lia o manual e executava a função de uma capacidade que o `can` nega
+  // (existia na 0.3.0). Resolve o nome como o Kairos (`resolveToolIdent`): ref `<cap>/tool/<chave>`, nome exposto
+  // `<cap>__<chave>` ou a chave sozinha quando é única entre as capacidades; item de conhecimento entra na conta só para a
+  // ambiguidade bater com a dele, e nunca é "função de ação".
+  const candidatasDoKairos = config.capacidades.flatMap((cap) => (ehConhecimento(cap)
+    ? itensDe(cap).map((item) => ({ cap, funcao: null, chave: item.id }))
+    : (cap.tools ?? []).map((funcao) => ({ cap, funcao, chave: funcao.name }))));
+  const funcaoDeAcaoDoNome = (nomePedido) => {
+    if (typeof nomePedido !== 'string' || !nomePedido) return null;
+    let alvo = null;
+    if (nomePedido.includes('/')) {
+      const [origem, tipo, ...resto] = nomePedido.split('/');
+      if (!origem || !tipo || resto.length === 0) return null;
+      alvo = candidatasDoKairos.find((c) => c.cap.id === origem && c.chave === resto.join('/')) ?? null;
+    } else {
+      const porNomeExposto = candidatasDoKairos.filter((c) => `${c.cap.id}__${c.chave}` === nomePedido);
+      if (porNomeExposto.length === 1) alvo = porNomeExposto[0];
+      else {
+        const porChave = candidatasDoKairos.filter((c) => c.chave === nomePedido);
+        if (porChave.length === 1) alvo = porChave[0];
+      }
+    }
+    return alvo?.funcao ? alvo : null;
+  };
+  /** O nome pedido é de função de ação que o `can` do host nega (pela capacidade ou pela função)? Nome que não é de função de ação: `false`. */
+  const funcaoDeAcaoNegadaPeloNome = (nomePedido, ctxDoTurno) => {
+    const alvo = funcaoDeAcaoDoNome(nomePedido);
+    return alvo ? (!capPodeParaOHost(alvo.cap, ctxDoTurno) || !canDoHost(alvo.funcao.requires, ctxDoTurno)) : false;
+  };
+  /**
+   * O system acumulado de turnos anteriores sem o que o `can` do host nega AGORA (permissão revogada no meio da sessão):
+   * capacidade negada sai inteira (cartão, instruções e funções), função negada sai da capacidade liberada. O acumulador só
+   * revalida quem o discover carregou neste turno, e a capacidade negada nem chega a ser carregada. Sem negação devolve o
+   * MESMO objeto: o `acumular` e os bytes do system não percebem diferença.
+   */
+  const systemSemNegadosDoHost = (system, ctxDoTurno) => {
+    if (!system || !Array.isArray(system.capacidades)) return system;
+    let mudou = false;
+    const capacidadesFora = new Set();
+    const capacidades = [];
+    for (const cap of system.capacidades) {
+      const declarada = capacidadePorId.get(cap.id);
+      if (declarada && !capPodeParaOHost(declarada, ctxDoTurno)) { mudou = true; capacidadesFora.add(cap.id); continue; }
+      const funcoes = (cap.funcoes ?? []).filter((f) => !funcaoNegadaPeloHost(f.ref, ctxDoTurno));
+      if (funcoes.length !== (cap.funcoes ?? []).length) { mudou = true; capacidades.push({ ...cap, funcoes }); } else capacidades.push(cap);
+    }
+    if (!mudou) return system;
+    return {
+      ...system,
+      capacidades,
+      ...(Array.isArray(system.diario) ? { diario: system.diario.filter((e) => !capacidadesFora.has(e.capId)) } : {}),
+    };
+  };
+
   // Nome cru repetido entre capacidades (ou igual a um nome exposto) não vira sinônimo: o prefixado continua valendo.
   // Avisa na criação, dizendo quem colidiu — sem isto, um power novo com nome repetido só apareceria como "Unknown tool".
   // Desde 2026-10-17: não avisa quando todos os nomes da colisão forem de capacidades MCP genéricas (spec §3.2).
@@ -2905,6 +2961,14 @@ export function criarOrquestrador(config) {
           // podem virar a chave de um registro alheio.
           if (nome === 'call_capability') {
             contexto.metaToolDaChamada = { nome, ref: typeof args?.ref === 'string' ? args.ref : null };
+            // Mesma recusa do dispatcher do Kairos para a função que o `requires` dela nega; aqui vale também para o
+            // `requires` da capacidade, que ele não confere ao resolver o nome. Não executa e não conta como uso.
+            if (funcaoDeAcaoNegadaPeloNome(args?.ref, contexto)) {
+              recusadas?.add(args.ref);
+              const alvoNegado = funcaoDeAcaoDoNome(args.ref);
+              if (alvoNegado) recusadas?.add(nomeExposto(alvoNegado.cap.id, alvoNegado.funcao.name, { prefixar: alvoNegado.cap.prefixarTools !== false }));
+              return { ok: false, error: `permissão negada para ${args.ref}` };
+            }
           }
           // Conhecimento pedido pelo `load_capability`. O Kairos só conhece ref de FUNÇÃO (e o item é uma função sem
           // execução): o que ele não conhece, ou o que a fábrica monta por conta própria, trata-se aqui, antes dele.
@@ -2916,10 +2980,16 @@ export function criarOrquestrador(config) {
           const blocosDeConhecimento = [];
           const idsDoPedido = [];
           let argsParaOKairos = args;
-          if (nome === 'load_capability' && conhecimentoPorId.size > 0 && Array.isArray(args?.refs)) {
+          // Função de ação que o `can` nega (pela capacidade ou pela função): não se carrega. O Kairos devolve texto vazio
+          // para o nome que recusa por permissão, e o mesmo vale para o desconhecido, então a ausência não diz se existe.
+          if (nome === 'load_capability' && Array.isArray(args?.refs)) {
+            const liberadas = args.refs.filter((r) => !funcaoDeAcaoNegadaPeloNome(r, contexto));
+            if (liberadas.length !== args.refs.length) argsParaOKairos = { ...args, refs: liberadas };
+          }
+          if (nome === 'load_capability' && conhecimentoPorId.size > 0 && Array.isArray(argsParaOKairos?.refs)) {
             const restantes = [];
             const tratadas = new Set();
-            for (const r of args.refs) {
+            for (const r of argsParaOKairos.refs) {
               if (typeof r !== 'string') { restantes.push(r); continue; }
               if (conhecimentoNegado(r, contexto)) {
                 if (!tratadas.has(r)) blocosDeConhecimento.push(textoNaoDisponivel(r));
@@ -2959,9 +3029,9 @@ export function criarOrquestrador(config) {
               }
               blocosDeConhecimento.push(textoDaCapacidade({ id, instrucoes: cap.instrucoes || cap.descricao, fixos, itensPediveis }));
             }
-            if (restantes.length !== args.refs.length) argsParaOKairos = { ...args, refs: restantes };
+            if (restantes.length !== argsParaOKairos.refs.length) argsParaOKairos = { ...argsParaOKairos, refs: restantes };
           }
-          if (blocosDeConhecimento.length && argsParaOKairos.refs.length === 0) return blocosDeConhecimento.join('\n\n');
+          if (nome === 'load_capability' && Array.isArray(argsParaOKairos?.refs) && argsParaOKairos.refs.length === 0) return blocosDeConhecimento.join('\n\n');
           const saida = await original(argsParaOKairos, contexto);
           // 🚨 UM NOME SÓ. O prompt anuncia `<function name="codigo__ler_codigo">`
           // (nome exposto), e o `search_capabilities` do kairos devolvia
@@ -3053,6 +3123,13 @@ export function criarOrquestrador(config) {
         ...achatarCtx(ctxDoGenos), ...ctx, nomeDaChamada, toolsDoTurno: registry,
       });
       const handlerSob = (nomeDaChamada) => (args, ctxDoGenos) => {
+        // O `can` do host vale também para a chamada direta pelo nome (envelope e fence): a função de capacidade ou com
+        // `requires` negado não executa, nem com o manual carregado (era a única porta de nome sem a conferência).
+        if (funcaoDeAcaoNegadaPeloNome(tool.nome, ctx)) {
+          recusadas?.add(tool.nome);
+          recusadas?.add(nomeDaChamada);
+          return { ok: false, error: `permissão negada para ${nomeDaChamada}` };
+        }
         const temManual = nomesComManual.has(tool.nome)
           || (carregadasNoTurno && carregadasNoTurno.size > 0
             && nomesExpostosCarregadosNoTurno(carregadasNoTurno, manager).has(tool.nome));
@@ -3194,6 +3271,8 @@ export function criarOrquestrador(config) {
     // — não um literal escrito à mão aqui: sem a chave, `discover()` desreferencia
     // `state.recentUse` de um `undefined` e crasha (ver report do review de Fase 3).
     const estadoAnterior = entrada.estado || { system: systemVazio(), turno: 0, kairos: initialSessionState() };
+    // O system acumulado sem o que o `can` do host nega AGORA (permissão revogada no meio da sessão). Sem negação, o mesmo objeto.
+    const systemAnteriorSemNegados = systemSemNegadosDoHost(estadoAnterior.system, ctx);
     // Corte de função: o que o refinador do anel `tool` precisa saber DESTE turno. A base de "já carregada" é o
     // estado ao FIM do turno anterior (mais o piso), tirada ANTES das promoções deste turno (fontes, carga por
     // chave, I3a): capacidade que só está carregada por causa delas é 1ª carga.
@@ -4499,7 +4578,7 @@ export function criarOrquestrador(config) {
       // host, ou a da nota quando o refinador é o neutro da fábrica). Ver `conhecimento/tetos.js`.
       const tamanhoDoContrato = new Map(blocks.turn.filter((b) => typeof b.content === 'string').map((b) => [b.ref, b.content.length]));
       const tamanhos = new Map([...refsDoConhecimento.refs].map((ref) => [ref, refsDoConhecimento.tamanhos.get(ref) ?? tamanhoDoContrato.get(ref) ?? 0]));
-      const semManual = new Set(estadoAnterior.system.capacidades.flatMap((c) => c.funcoes.filter((f) => f.manual).map((f) => f.ref)));
+      const semManual = new Set(systemAnteriorSemNegados.capacidades.flatMap((c) => c.funcoes.filter((f) => f.manual).map((f) => f.ref)));
       const determinadas = new Set([
         ...refsDeItemDaCargaDoTurno,
         ...(estadoAnterior.kairos?.hydratedTools ?? []).filter((ref) => ehItemDeConhecimento(ref)),
@@ -4645,7 +4724,7 @@ export function criarOrquestrador(config) {
       piso: pisoIds,
       carregados: new Set(carregadosNoSystem),
       hidratadas: new Set(hidratadasDoEstado),
-      comManual: new Set(estadoAnterior.system.capacidades.flatMap((c) => c.funcoes.filter((f) => f.manual).map((f) => f.ref))),
+      comManual: new Set(systemAnteriorSemNegados.capacidades.flatMap((c) => c.funcoes.filter((f) => f.manual).map((f) => f.ref))),
       exigeSinalForte: exigeSinalForte(estadoDoDespejo, { m: despejoCfg.m }),
       sinalForte: sinalForteAgora,
       cardsDeCarregadas,
@@ -4654,7 +4733,7 @@ export function criarOrquestrador(config) {
     });
 
     let acumulacao = construtor.acumular({
-      anterior: estadoAnterior.system,
+      anterior: systemAnteriorSemNegados,
       // Os contratos de quem foi carregado por `load_capability` em turnos
       // ANTERIORES. Sem isto a capacidade volta ao prompt (o provider persiste
       // em `loadedProviders`) mas volta como CARREGÁVEL: o discover re-decide
