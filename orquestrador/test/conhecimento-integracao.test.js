@@ -105,6 +105,41 @@ for (const protocolo of PROTOCOLOS) {
   });
 }
 
+// M5: o mesmo roteiro com o despejo LIGADO. No turno 3 o item da chave (sem chave e sem uso) sai sozinho; o pedido do
+// turno 2, usado há pouco, fica; a capacidade fica com o texto-base e o fixo.
+for (const protocolo of PROTOCOLOS) {
+  test(`${protocolo}: três turnos com o despejo ligado — no turno 3 o item parado sai e o resto fica`, async () => {
+    const { provider, visto } = provedorFalso(protocolo, [[], [{ tool: 'load_capability', args: { refs: ['guia__b'] } }], [], []]);
+    const infos = [];
+    const o = criarOrquestrador({
+      base: () => [{ nome: 'identidade', conteudo: '<identidade>Agente.</identidade>' }],
+      capacidades: CAPACIDADES, embedder: embedderPalavras(), protocolo,
+      ...(protocolo === 'envelope' ? { protocoloOpts: { headless: true } } : {}),
+      provider, decorarTool: (n, d) => d,
+      separarSystemVolatil: true,
+      catalogoDeChaves: ['cadastro'], chaves: (ctx) => ctx.chaves ?? [], cargaPorChave: { cadastro: ['guia/a'] },
+      despejo: { cauda: true, despejo: true, x: 1, pausaMin: 0 },
+      aoMontar: (i) => infos.push(i),
+    });
+    const medidasDoCache = { ultimaChamadaEm: Date.now() - 60_000 };
+    const t1 = await o.executarTurno({ texto: SEM_RELACAO, estado: ESTADO_INICIAL, ctx: { chaves: ['cadastro'] }, medidasDoCache });
+    assert.match(t1.payload.system, /DOC-A/, 'turno 1: a chave traz o item');
+    const t2 = await o.executarTurno({ texto: SEM_RELACAO, estado: t1.estado, historico: t1.historico, ctx: { chaves: [] }, medidasDoCache });
+    assert.match(t2.payload.system, /DOC-A/, 'turno 2: a chave saiu, o item fica (dentro de x)');
+    assert.match(visto.voltas[2] ?? '', /DOC-B/, 'turno 2: o modelo pediu o b e leu o texto');
+    const t3 = await o.executarTurno({ texto: SEM_RELACAO, estado: t2.estado, historico: t2.historico, ctx: { chaves: [] }, medidasDoCache });
+    await o.fechar();
+    const s3 = t3.payload.system;
+    assert.doesNotMatch(s3, /DOC-A/, 'turno 3: o item da chave, sem chave e sem uso, saiu');
+    assert.match(s3, /guia__a — a: resumo de a/, 'e continua como linha do índice, que pode ser pedida de novo');
+    assert.match(s3, /DOC-B/, 'o pedido do turno 2, usado há pouco, fica');
+    assert.match(s3, /BASE-DO-GUIA/, 'a capacidade fica com o texto-base');
+    assert.match(s3, /DOC-FIXO/, 'e com o fixo');
+    assert.doesNotMatch(t3.payload.mensagemDoTurno ?? '', /DOC-A/, 'a cauda não o traz de volta');
+    assert.equal(infos.length, 3);
+  });
+}
+
 // ── o decisor ────────────────────────────────────────────────────────────────────────────────────
 
 test('o refinador de tool do host recebe o item marcado em meta.conhecimento; a função, não', async () => {
