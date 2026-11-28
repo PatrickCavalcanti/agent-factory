@@ -3791,7 +3791,12 @@ export function criarOrquestrador(config) {
         // proposta dele mesmo nesses casos, nunca derruba o turno).
         || evento?.type === 'refiner.applied'
         || evento?.type === 'refiner.fallback'
-      ) eventosDoKairos.push(evento);
+      ) {
+        // O refinador de `tool` NEUTRO é da fábrica, não do host (D da revisão 2): o host que não declarou refinador não vê
+        // o `refiner.*` dele, como não via sem conhecimento. Os dos outros anéis seguem.
+        if (refinadorNeutroInstalado && evento.ring === 'tool' && String(evento.type).startsWith('refiner.')) return;
+        eventosDoKairos.push(evento);
+      }
     });
 
     // `let`, não `const`: a promoção de `carregar` das fontes (`promoverNoTurno`, mais abaixo)
