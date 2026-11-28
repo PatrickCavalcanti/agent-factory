@@ -10,6 +10,10 @@
 // tira o que o score já decidiu. Se o teto de `full` do turno rebaixar um desses de volta a
 // `candidate`, é o comportamento esperado do construtor (mesma regra dos outros anéis): uma
 // função "consciente, mas sem manual" vai como candidate mesmo assim.
+//
+// ITEM de conhecimento (fábrica 0.4.0): o Kairos o trata como uma função sem execução e o põe neste mesmo anel. A
+// fábrica marca o item em `meta.conhecimento` (embrulha o refinador do host, `orquestrador/src/index.js`), e a pergunta
+// ao Jev passa a ser "o texto vai ser necessário?" em vez de "a função vai ser chamada?": item não se chama, se lê.
 import { criarRefinadorJev } from './criar-refinador-jev.js';
 
 export const PADRAO_TOOL = { corteFull: 0.7, maxFull: 4, enviar: 30 };
@@ -22,6 +26,19 @@ export function perguntaDeFuncao(ref, descricao) {
   return {
     chave: `fn_${ref}`,
     texto: `A função ${ref}${descricao ? ` (${descricao})` : ''} vai ser chamada neste turno? Verdadeiro só se for.`,
+  };
+}
+
+/**
+ * Pergunta do ITEM de conhecimento (texto que o modelo lê, não função que ele chama). Chave própria (`it_<ref>`): a
+ * resposta de um item não se confunde com a de uma função de mesmo nome no cache do turno.
+ * @param {string} ref
+ * @param {string} [descricao]
+ */
+export function perguntaDeItem(ref, descricao) {
+  return {
+    chave: `it_${ref}`,
+    texto: `O texto ${ref}${descricao ? ` (${descricao})` : ''} vai ser necessário neste turno? Verdadeiro só se for.`,
   };
 }
 
@@ -59,7 +76,9 @@ export function refinadorDeFuncoes({ cliente, config = {}, prazoMs, estadoDoHost
     cache,
     aoResponder,
     seletor: (items) => items.filter((it) => !it.meta?.hasManual && !it.meta?.pinned).slice(0, c.enviar),
-    pergunta: (it) => perguntaDeFuncao(it.ref, it.meta?.description),
+    pergunta: (it) => (it.meta?.conhecimento === true
+      ? perguntaDeItem(it.ref, it.meta?.description)
+      : perguntaDeFuncao(it.ref, it.meta?.description)),
     // abaixo do corte MANTÉM o proposto: quem decide manual por score é o motor; o Jev só acrescenta
     classificar: ({ noul, item }) => (noul >= c.corteFull ? 'full' : item.proposedTier),
     tetos: { full: c.maxFull },

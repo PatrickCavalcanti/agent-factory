@@ -6,7 +6,7 @@
 // para `criarOrquestrador({ refinadores })`.
 export { criarRefinadorJev } from './criar-refinador-jev.js';
 export { refinadorDeCapacidades, PADRAO_PROVIDER } from './provider.js';
-export { refinadorDeFuncoes, PADRAO_TOOL } from './tool.js';
+export { refinadorDeFuncoes, PADRAO_TOOL, perguntaDeItem } from './tool.js';
 export { refinadorDeHabilidades, PADRAO_SKILL } from './skill.js';
 
 // `export {...} from` acima só reexporta — não cria binding local; refinadoresDoChat precisa

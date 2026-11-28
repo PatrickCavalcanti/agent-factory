@@ -1874,6 +1874,18 @@ export function criarOrquestrador(config) {
           },
         }
         : config.refinadores;
+      // Item de conhecimento no anel `tool` (0.4.0): o Kairos o trata como função e o refinador do host o vê como item de
+      // `tool`. A fábrica o MARCA (`meta.conhecimento`) para o decisor perguntar "o texto vai ser necessário?" em vez de "a
+      // função vai ser chamada?". Só com capacidade de conhecimento e refinador de `tool`; sem eles o objeto é o de antes.
+      const refinadoresComMarcaDeItem = conhecimentoPorId.size > 0 && typeof refinadoresDoManager?.tool === 'function'
+        ? {
+          ...refinadoresDoManager,
+          tool: (input) => refinadoresDoManager.tool({
+            ...input,
+            items: (input?.items ?? []).map((it) => (ehItemDeConhecimento(it?.ref) ? { ...it, meta: { ...it.meta, conhecimento: true } } : it)),
+          }),
+        }
+        : refinadoresDoManager;
       const manager = createManager({
         embedder,
         can,
@@ -1885,7 +1897,7 @@ export function criarOrquestrador(config) {
         // saída idêntica à de antes do refino, R1). `refinerBudgetMs`/`refinersBudgetMs` só
         // entram quando `config.refino` os declara — omitidos, o kairos usa os próprios defaults
         // (`DEFAULT_REFINER_BUDGET_MS`=600, `DEFAULT_REFINERS_BUDGET_MS`=800).
-        ...(refinadoresDoManager ? { refiners: refinadoresDoManager } : {}),
+        ...(refinadoresComMarcaDeItem ? { refiners: refinadoresComMarcaDeItem } : {}),
         ...(config.refino?.prazoMs !== undefined ? { refinerBudgetMs: config.refino.prazoMs } : {}),
         ...(config.refino?.prazoGeralMs !== undefined ? { refinersBudgetMs: config.refino.prazoGeralMs } : {}),
         // R6: ativação de skill pelo HOST, sempre `'host'` — não é opcional aqui (ver

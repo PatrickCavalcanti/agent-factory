@@ -38,6 +38,7 @@
     "PARAMETROS_PADRAO",
     "calibrarLimiares",
     "exemplosDasCapacidades",
+    "exemplosDosItens",
     "percentil"
   ],
   "./cache-exemplos": [
@@ -406,6 +407,7 @@
     "PADRAO_SKILL",
     "PADRAO_TOOL",
     "criarRefinadorJev",
+    "perguntaDeItem",
     "refinadorDeCapacidades",
     "refinadorDeFuncoes",
     "refinadorDeHabilidades",

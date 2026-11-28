@@ -948,3 +948,28 @@ nome exposto; um que nunca foi usado sai sem aviso.
 
 **Por que mora na fábrica.** O registro de uso, a conta de cache e o lote do despejo são desta fábrica; o host só diz o
 que é fato e o que é fixo.
+
+### 13.7 O decisor e a calibração tratam o item como item
+
+**O decisor (anel `tool`).** O Kairos põe o item no mesmo anel das funções, e o decisor do host (o Jev, em
+`decisoes/src/refinadores/tool.js`) pergunta, para cada candidato, se ele vai ser usado. Para função a pergunta é "a
+função X vai ser chamada neste turno?". Para item essa pergunta estaria errada (item não se chama, se lê): vira "o
+texto X vai ser necessário neste turno?" (`perguntaDeItem`, chave `it_<ref>`, para a resposta de um item não se confundir
+com a de uma função no cache do turno). A **fábrica marca o item**: com capacidade de conhecimento no catálogo, ela
+embrulha o refinador de `tool` do host e entrega ao decisor `meta.conhecimento: true` nos itens de conhecimento (como já
+embrulha para o corte de função, §12). Sem capacidade de conhecimento, o refinador recebe os itens exatamente como o
+Kairos os fez. O resto do anel não muda: item com manual ou fixo (`pinned`) fica de fora da pergunta, e o item sobe a
+`full` pela resposta do Jev sob o mesmo teto. O host que monta o próprio refinador (sem o de `decisoes/`) lê
+`meta.conhecimento` do item para fazer a pergunta certa; a marca existe para isso.
+
+**A calibração.** `calibrarLimiares` calcula os limiares do Kairos a partir dos exemplos das funções (§3). Os exemplos
+(`exemplos`) de um **item não fixo** entram numa lista à parte do resumo: `resumo.exemplosDeItens` (quantas frases),
+`resumo.itensSemExemplos` (`<capacidade>/<item>` dos que não têm nenhuma, até 10) e `resumo.itensSemExemplosTotal`.
+**Item sem exemplo não é recusa e não trava o cálculo**, ao contrário da função não fixa sem exemplo (que mantém o
+`hydrate` no padrão): item é texto que o ranking traz como palpite, limitado pelo teto por tamanho (§13.5), e a nota dele
+não é o que decide o corte de função. Os exemplos de item também não entram nos percentis de capacidade nem de função.
+Item fixo não disputa o ranking e fica de fora; capacidade `calibravel: false`, também. Sem capacidade de conhecimento, o
+resumo é o de antes (sem esses campos).
+
+**Por que mora na fábrica.** A marca em `meta.conhecimento` só a fábrica pode pôr: o Kairos monta o `meta` do item
+sem saber que ele é conhecimento, e o decisor é do host. A calibração é a mesma função do calibrador de linha de comando.
