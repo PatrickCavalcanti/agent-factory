@@ -694,3 +694,40 @@ itens que **não** estão carregados mora no índice de conhecimento (estável, 
   criação do construtor, em vez de deixar o texto sumir do prompt sem erro.
 - **O texto de um item é o que o host entregou**, sem moldura. As tags são configuráveis (`nomes`), e o texto
   constante da fábrica (legendas, cabeçalho do índice) continua o dela.
+
+### 13.3 O índice de conhecimento
+
+Quem tem capacidade de conhecimento ganha, **sem ligar nada**, um bloco `<knowledge_index>` no system estável: uma
+linha por capacidade de conhecimento fora do piso e, embaixo, uma por item **não fixo** de qualquer capacidade de
+conhecimento (de piso ou não):
+
+```
+<knowledge_index>
+Conhecimento disponível que não está carregado — uma linha por item. As capacidades de conhecimento
+carregadas aparecem em <knowledge>. Se o trabalho precisa de um item desta lista, peça o texto com
+`load_capability` (nome exato, como aqui) antes de usar o que ele descreve. O id da capacidade também
+pode ser pedido: traz os padrões dela.
+
+- guia-cadastro — Padrões de tela de cadastro.
+  - guia-cadastro__form_date_input — FormDateInput: campo de data, civil ou instante
+  - guia-cadastro__pesquisa_de_registros — PesquisaDeRegistros: lupa com busca e criar dentro
+</knowledge_index>
+```
+
+**Por que existe (K13).** Item não fixo só entra no prompt se a chave, o fato, a semântica ou o pedido do modelo o
+trouxerem. Sem uma lista o modelo não tem como pedir o que não sabe que existe: é a rede de segurança contra o
+"não sei que não sei", o mesmo papel do índice de capacidades (§11) para as de ação. Ele não repete no bloco de
+conhecimento carregado: o bloco mostra só o que tem texto, e a linha de quem não tem mora aqui.
+
+- **Estável.** O texto é calculado uma vez, na montagem do catálogo, e vai num bloco `system:stable` dentro do
+  prefixo do cache. O cabeçalho **não muda um byte** depois da 0.4.0; o host que quer outro texto passa
+  `conhecimento.cabecalhoDoIndice`.
+- **Escopo.** Só conhecimento. O índice de capacidades (§11) continua só de ação, e a R9 só olha ação: ligar
+  `indiceDeCapacidades` sem capacidade de ação fora do piso segue recusado, mesmo com conhecimento. Os dois
+  índices convivem (49,5 e 49,6 com os padrões), cada um com o seu escopo.
+- **Capacidade de piso** só aparece quando tem item listável (a linha dela serve para agrupar os itens); a de
+  fora do piso aparece sempre, mesmo com todos os itens fixos, porque o id dela se pede e traz o texto-base e os
+  fixos.
+- **A posição é do host (K20):** `conhecimento.prioridadeDoIndice` (padrão `prioridadeDasCapacidades - 0.4`).
+  Entra na mesma validação de empate das demais contribuições estáveis (R15).
+- **Sem item listável e sem capacidade fora do piso, o bloco não existe.**

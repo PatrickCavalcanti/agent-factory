@@ -176,6 +176,10 @@ item.
   porquê: campo ligado sem efeito esconde esquecimento (a mesma lógica da R9): o host acharia que a carga de
   guias funciona sem existir guia nenhum.
 
+A R9 **não muda**: ela e o índice de capacidades olham só capacidade de ação (`foraDoPisoComFuncao` ignora a de
+conhecimento); o índice de conhecimento tem a condição dele (há item listável ou capacidade de conhecimento fora do piso)
+e não é recusado quando vazio, porque só existe quando há o que listar.
+
 R12 a R16 vêm juntas, num erro só (`capacidade de conhecimento inválida: …`), na montagem do catálogo, depois
 da R10. Capacidade de conhecimento **com** a configuração ausente (valem os padrões) também é conferida contra o
 empate de prioridade; host sem capacidade de conhecimento e sem os campos não passa por nenhuma delas.

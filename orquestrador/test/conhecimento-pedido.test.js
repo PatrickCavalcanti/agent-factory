@@ -255,7 +255,7 @@ test('com separarSystemVolatil o guia carregado cai na parte volátil e o prefix
   await o.fechar();
   const devs = t2.payload.mensagens.filter((m) => m.role === 'developer');
   assert.equal(devs.length, 2, 'o corte estável existe');
-  assert.doesNotMatch(devs[0].content, /guia-cadastro|DOC-FORM-DATE/);
+  assert.doesNotMatch(devs[0].content, /<capability name="guia-cadastro">|DOC-FORM-DATE/, 'o texto carregado não está no prefixo estável (só a linha do índice, que é estável)');
   assert.match(devs[1].content, /^<knowledge>\n<capability name="guia-cadastro">/);
   assert.equal(devs.map((m) => m.content).join('\n\n'), t2.payload.system);
 });

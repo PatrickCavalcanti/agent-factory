@@ -31,6 +31,7 @@ import { ehConhecimento, validarConhecimento, recusaDeItem, refsDeConhecimento }
 import { normalizarConhecimento, validarConfigDeConhecimento } from './conhecimento/config.js';
 import { textoDaCapacidade, semLinhaDeExecucao } from './conhecimento/pedido.js';
 import { contribuicaoDoIndiceDeCapacidades, foraDoPisoComFuncao } from './indice-de-capacidades.js';
+import { contribuicaoDoIndiceDeConhecimento } from './conhecimento/indice.js';
 import { validarCargaPorChave, capacidadesDaCarga } from './carga-por-chave.js';
 import { conferirTetoDoSystem, validarTetoDoSystem } from './teto-do-system.js';
 import { registrarCasoDoTurno, refsPorNomeChamado } from './registro-de-casos.js';
@@ -1596,6 +1597,18 @@ export function criarOrquestrador(config) {
     });
   }
 
+  /**
+   * Contribuição do índice de conhecimento, ou `null` sem nada a listar. Entra SEMPRE que há item listável (não depende
+   * de `indiceDeCapacidades`) e com a prioridade que o host escolheu (K20), padrão `prioridadeDasCapacidades - 0.4`.
+   */
+  function contribuicaoDoIndiceDeConhecimentoDoCatalogo() {
+    if (conhecimentoPorId.size === 0) return null;
+    const { prioridadeDoIndice, cabecalhoDoIndice } = normalizarConhecimento(config.conhecimento, {
+      prioridadeDasCapacidades: config.prioridadeDasCapacidades,
+    });
+    return contribuicaoDoIndiceDeConhecimento(config.capacidades, { prioridade: prioridadeDoIndice, cabecalho: cabecalhoDoIndice });
+  }
+
   function montarCatalogo() {
     if (catalogo) return catalogo;
     const promessa = (async () => {
@@ -1862,7 +1875,12 @@ export function criarOrquestrador(config) {
       // O índice de capacidades entra junto das contribuições do host ANTES das validações, para a
       // prioridade dele passar pela mesma checagem de empate.
       const doIndice = contribuicaoDoIndice();
-      const contribuicoesDoHost = [...(config.contribuicoes ?? []), ...(doIndice ? [doIndice] : [])];
+      const doIndiceDeConhecimento = contribuicaoDoIndiceDeConhecimentoDoCatalogo();
+      const contribuicoesDoHost = [
+        ...(config.contribuicoes ?? []),
+        ...(doIndice ? [doIndice] : []),
+        ...(doIndiceDeConhecimento ? [doIndiceDeConhecimento] : []),
+      ];
       if (contribuicoesDoHost.length || pisoDasFontes.length) {
         // União ANTES de validar — as fontes entram no MESMO catálogo que `config.contribuicoes`,
         // então a validação abaixo (floor booleano, `volatil` obrigatório em piso, formato de

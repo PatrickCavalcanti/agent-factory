@@ -10,6 +10,8 @@
 // do prefixo do cache. Capacidade que vira piso no meio da sessão continua listada até a próxima montagem
 // (duplicação aceita, nunca perda).
 import { nomeExposto } from './capacidades.js';
+import { ehConhecimento } from './conhecimento/declaracao.js';
+import { primeiraFraseDaDescricao } from './primeira-frase.js';
 
 // Os textos abaixo são bloco estável do system: NÃO mudar um byte (quebra o cache de quem já usa).
 // Os outros formatos só ajustam a frase dos cards, que depende do que o cartão sugerido entrega.
@@ -51,7 +53,9 @@ const porId = (a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
  * @param {{ piso?: boolean, tools?: unknown[] } | null | undefined} c
  */
 export function foraDoPisoComFuncao(c) {
-  return Boolean(c) && c.piso === false && Array.isArray(c.tools) && c.tools.length > 0;
+  // Capacidade de conhecimento não conta: este índice é só de capacidade de AÇÃO. O índice de conhecimento
+  // (`conhecimento/indice.js`) tem a sua própria condição, e a R9 continua olhando só a ação.
+  return Boolean(c) && !ehConhecimento(c) && c.piso === false && Array.isArray(c.tools) && c.tools.length > 0;
 }
 
 /**
@@ -66,8 +70,7 @@ export function renderizarIndiceDeCapacidades(capacidades = [], { formato = 'com
   const linhas = [...fora].sort(porId).map((c) => {
     const nomes = c.tools.map((t) => nomeExposto(c.id, t.name, { prefixar: c.prefixarTools !== false }));
     // Só a primeira frase: o índice diz o que a capacidade é; o detalhe vem no manual, quando carregada.
-    const descricao = String(c.descricao ?? '').replace(/\s+/g, ' ').trim().replace(/[.\s]+$/, '');
-    const primeira = descricao.split(/(?<=\.)\s+/)[0].replace(/[.\s]+$/, '');
+    const primeira = primeiraFraseDaDescricao(c.descricao);
     return `- ${c.id}${primeira ? ` — ${primeira}` : ''}. Funções: ${nomes.join(', ')}`;
   });
   return ['<capability_index>', cabecalho ?? cabecalhoDoIndice(formato), '', ...linhas, '</capability_index>'].join('\n');
