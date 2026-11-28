@@ -103,7 +103,7 @@ de cada peça está em [`orquestrador/CAPACIDADES.md`](./orquestrador/CAPACIDADE
 
 ### Corrigido (revisão 2 da Fase 2)
 
-- **Segurança: o `can` do host vale para o nome que o modelo pede e para o que já está no system (A).** O Kairos só confere o
+- **Segurança: o `can` do host vale para o nome que o modelo pede e para o que já está no system (A); o loop do Jev e o acompanhante estão no item seguinte.** O Kairos só confere o
   `requires` da **função**: com o `requires` da **capacidade** negado, `load_capability` devolvia as instruções e o manual e
   `call_capability` **executava** a função; nos protocolos envelope e fence a chamada direta pelo nome não conferia `requires`
   nenhum. Agora a capacidade ou a função que o `can` nega não se carrega (texto vazio, o mesmo que o Kairos devolve para o nome
@@ -112,6 +112,7 @@ de cada peça está em [`orquestrador/CAPACIDADES.md`](./orquestrador/CAPACIDADE
   chave). E o que o `can` nega **sai do system acumulado** no turno seguinte (permissão revogada no meio da sessão: cartão,
   instruções, índice e manual), em vez de ficar até o fim da sessão. A mesma fuga existia na `0.3.0`. **Muda os bytes só de
   quem tem `can` negando algo**; `compat-sem-conhecimento` não mudou.
+- **Segurança: o `can` do host vale no loop do Jev e no acompanhante.** O espaço do loop trazia a função e a capacidade que o `can` nega: o Jev executava a função negada (também pela `intencaoAnterior`, inclusive intenção de um turno em que o `can` liberava e agora está revogado) e o modelo lia o manual dela; e, sem loop, a função negada que entra como acompanhante (`acompanha` ou `view.exibir: 'auto'`) de uma função liberada hidratada tinha o manual completo no system. Agora o espaço do loop só tem o que o `can` permite, `executar` recusa a negada com `permissão negada` (segunda barreira), a intenção e o conjunto de manuais (loop, acompanhantes e "sobe junto") passam por `funcaoNegadaPeloHost`. Existia na `0.3.0`. **Muda os bytes só de quem tem `can` negando algo**; `compat-sem-conhecimento`, `contrato` e `pureza` seguem verdes e o snapshot não mudou. Fora do alcance desta correção: o array `tools` da requisição nos protocolos envelope e fence lista nome e descrição curta de toda tool registrada, inclusive a negada (a chamada é barrada na execução); isso vem da `0.3.0` e não é manual.
 - **O refinador de `tool` escolhe as mesmas funções com e sem conhecimento no catálogo (B).** O item ocupava posição e vaga no
   que o refinador via, e o `refinadorDeFuncoes` do Jev contava item e função juntos em `maxFull` e em `enviar`. Agora o
   refinador do host recebe as funções **primeiro**, com as posições contadas como se o item não existisse, `caps` sem a parte

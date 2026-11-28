@@ -4084,8 +4084,13 @@ export function criarOrquestrador(config) {
         try { autorizacoes = (await config.loop.autorizacoes?.({ ctx })) ?? []; } catch { autorizacoes = []; }
         // Spec 2026-10-14 §5.3: a intenção mantém o espaço disponível mesmo sem ativação no discover.
         const capacidadesDaIntencao = (entrada.intencaoAnterior ?? []).map((i) => i?.capacidade).filter((id) => typeof id === 'string');
+        // O `can` do host vale também aqui: o espaço do loop só tem as capacidades e as funções que ele permite (existia na
+        // 0.3.0: o Jev executava a função negada e o modelo lia o manual dela). Host que não nega nada: o mesmo espaço.
+        const capacidadesDoEspaco = config.capacidades
+          .filter((c) => capPodeParaOHost(c, ctx))
+          .map((c) => ((c.tools ?? []).some((t) => !canDoHost(t.requires, ctx)) ? { ...c, tools: (c.tools ?? []).filter((t) => canDoHost(t.requires, ctx)) } : c));
         const espaco = espacoDoLoop({
-          capacidades: config.capacidades,
+          capacidades: capacidadesDoEspaco,
           carregadas: capacidadesDoLoop({ explain: prepared.discoverResult.explain, promocoes: promocoesSkills, capacidades: config.capacidades, deFontes: [...promocoesDoTurno] }),
           candidatas: [...new Set([...idsCandidatos, ...capacidadesDaIntencao])],
           paramsDe,
@@ -4120,6 +4125,9 @@ export function criarOrquestrador(config) {
             // ...ctx })`, acima) — o `ctx` do turno sobrescreve o que tiver como propriedade
             // PRÓPRIA, sem apagar `emit` (que `ctx` nunca tem como própria).
             executar: async (fn, args, signal) => {
+              // Segunda barreira: mesmo que o espaço traga a função (host de teste, motor que guarda funções de outro turno),
+              // o que o `can` nega não executa.
+              if (funcaoNegadaPeloHost(`${fn.capacidade}/tool/${fn.tool.name}`, ctx)) throw new Error('permissão negada');
               const autorizada = fn.autorizada ?? null;
               const argsReais = autorizada ? autorizada.args : args;
               const nome = autorizada ? nomeExposto(fn.capacidade, fn.tool.name, { prefixar: config.capacidades.find((c) => c.id === fn.capacidade)?.prefixarTools !== false }) : fn.nome;
@@ -4264,7 +4272,7 @@ export function criarOrquestrador(config) {
         // Spec 2026-10-14 §5.3: intenção julgada válida pelo Jev → manuais de TODAS as funções declaradas
         // (e as acompanhantes delas, pelo `refsAcompanhantes` que já roda sobre este conjunto).
         const refsIntencao = saidaDoLoop.intencao?.vale === true
-          ? refsDaIntencao({ intencao: entrada.intencaoAnterior, capacidades: config.capacidades })
+          ? refsDaIntencao({ intencao: entrada.intencaoAnterior, capacidades: config.capacidades }).filter((r) => !funcaoNegadaPeloHost(r, ctx))
           : [];
         refsIntencaoHidratadas = [...refsIntencao];
         for (const ref of refsIntencao) refsComManualDoLoop.add(ref);
@@ -4719,7 +4727,7 @@ export function criarOrquestrador(config) {
     // do item de conhecimento, o da função e o da capacidade (B1 da revisão da Fase 2; antes só o conhecimento era conferido).
     const sobeJuntoDoTurno = sobeJuntoNaEntrada({ cauda: despejoCfg.cauda, capacidades: config.capacidades, carregados: carregadosNoSystem })
       .filter((ref) => !funcaoNegadaPeloHost(ref, ctx));
-    const contratosDoLoopNesteTurno = await contratosDoLoop(manager, [...refsComManualDoLoop, ...refsAcompanhantesDoTurno, ...sobeJuntoDoTurno], [...blocks.turn, ...contratosExtras], nomeDaFuncao);
+    const contratosDoLoopNesteTurno = await contratosDoLoop(manager, [...refsComManualDoLoop, ...refsAcompanhantesDoTurno, ...sobeJuntoDoTurno].filter((r) => !funcaoNegadaPeloHost(r, ctx)), [...blocks.turn, ...contratosExtras], nomeDaFuncao);
 
     // Cauda efêmera (spec 2026-10-29 §4.1): o que a seleção trouxe e o modelo ainda não usou vai para a mensagem do
     // turno em vez do system. `separarCauda` roda ANTES do `acumular` e só decide o que entra nele. Desligado

@@ -365,7 +365,7 @@ Igris que este guia não leu está marcado **(conferir)**.
   direta pelo nome (envelope e fence) também; vale para o `requires` da **capacidade** e para o da função (o Kairos só
   conferia o da função, e a chamada direta não conferia nenhum); (3) no **system acumulado**: a capacidade ou a função
   que o `can` nega num turno **sai** do system no turno seguinte (cartão, instruções, índice e manual), em vez de ficar
-  até o fim da sessão. **Só muda o turno de quem tem `can` negando algo**; o host que não nega nada roda o mesmo turno, byte a byte (o Igris
+  até o fim da sessão. (4) no **loop do Jev** e no **acompanhante**: o espaço do loop só tem o que o `can` permite (o Jev não executa a função negada, nem pela `intencaoAnterior`, e o modelo não lê o manual dela), e a função negada que acompanha uma função liberada (`acompanha` ou `view.exibir: 'auto'`) não leva o manual ao system. **O Igris usa o loop**, então esta é a que ele mais sente: quem tem `requires` em capacidade ou função e o `can` nega passa a ter o Jev sem essa função e sem o manual dela; existia na `0.3.0`. **Só muda o turno de quem tem `can` negando algo**; o host que não nega nada roda o mesmo turno, byte a byte (o Igris
   só é afetado se declara `requires` em capacidade ou função e o `can` o nega **(conferir)**). Como conferir na bancada: rodar um turno
   em que o `can` nega uma capacidade já carregada e olhar `payload.system` (não deve ter o texto dela).
 - **Quatro exports novos no contrato público** (`LEGENDA_CAUDA_COM_ITENS`, `perguntaDeItem`, `exemplosDosItens` e o
