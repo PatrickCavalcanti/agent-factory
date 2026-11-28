@@ -82,7 +82,7 @@ import { ehConhecimento, itemParaTool } from './conhecimento/declaracao.js';
 
 /**
  * @typedef {object} ItemDeConhecimento Unidade de uma capacidade de conhecimento (`tipo: 'conhecimento'`): um
- *   texto que o modelo LÊ — nunca executa. Entra no Kairos como uma função sem execução (spec 2026-11-28, K7).
+ *   texto que o modelo LÊ — nunca executa. Entra no Kairos como uma função sem execução.
  * @property {string} id chave do item: `/^[a-z0-9_]+$/`, sem `__` (regra do Kairos para função + o separador do
  *   nome exposto `<capacidade>__<item>`). Recusa R13.
  * @property {string} [titulo] nome que o modelo lê na linha do índice (ex.: "FormDateInput"). Padrão: o `id`.
@@ -91,7 +91,7 @@ import { ehConhecimento, itemParaTool } from './conhecimento/declaracao.js';
  * @property {string} [semanticText] texto de embedding (padrão do Kairos: título + resumo).
  * @property {string[]} [exemplos] frases de quem pede — calibração e vetores de consulta.
  * @property {boolean} [fixo] entra junto sempre que a capacidade carrega (`pinned`). Padrão **false**, também em
- *   capacidade de piso (K9): a função herda o piso, o item não.
+ *   capacidade de piso: a função herda o piso, o item não (senão "piso" voltaria a significar "tudo sempre").
  * @property {string[]} [requires] mesma regra de permissão das funções.
  */
 
@@ -119,7 +119,7 @@ import { ehConhecimento, itemParaTool } from './conhecimento/declaracao.js';
  *   SÓ quando a capacidade carrega (bloco `<cap>/instructions`). Ausente ou vazio: cai em
  *   `descricao`. Existe separado porque `descricao` é linha de índice/card (curta) e as
  *   instruções de uma capacidade real (o `prompt.md` de um power do Igris) são longas.
- * @property {'acao'|'conhecimento'} [tipo] default `'acao'`. Capacidade de **conhecimento** não tem `tools` (K8): tem o
+ * @property {'acao'|'conhecimento'} [tipo] default `'acao'`. Capacidade de **conhecimento** não tem `tools` (os tipos não se misturam): tem o
  *   texto-base (`instrucoes`, que entra sempre que ela carrega) e `itens`. Recusa R12 para o tipo desconhecido.
  * @property {ItemDeConhecimento[]} [itens] só com `tipo: 'conhecimento'`.
  * @property {ToolDeclarada[]} [tools] obrigatório e não vazio na capacidade de ação; ausente na de conhecimento.
@@ -284,7 +284,7 @@ export function toolEhFixa(tool, capacidade) {
 export function montarProviders(capacidades) {
   return capacidades.map((cap) => {
     if (!cap.id) throw new Error('capacidade sem id');
-    // Conhecimento (K7): cada item vira uma função SEM execução; o texto-base é `instrucoes`. Provedor sem
+    // Conhecimento: cada item vira uma função SEM execução no Kairos; o texto-base é `instrucoes`. Provedor sem
     // item (só texto-base) registra com `tools: []` — o Kairos aceita e emite as instruções (sonda 0.1).
     // Capacidade de ação: a exigência de `tools` não vazio continua.
     const conhecimento = ehConhecimento(cap);

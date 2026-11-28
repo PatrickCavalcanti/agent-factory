@@ -9,7 +9,7 @@ import { montarConhecimento, ESTADO_INICIAL, TEXTO_DO_TURNO } from './helpers-co
  * `piso.has(cap.id)`), e o prefixo cacheável mudava quando o modelo pedia um item. Agora a seção estável só leva
  * texto-base e itens fixos; o item carregado vai para a seção volátil, num <capability> só de itens.
  *
- * K20 (decisão do controlador depois da Fase 1): a CLASSE de cada bloco novo (estável ou volátil) é do host, com o
+ * Decisão de desenho: a CLASSE de cada bloco novo (estável ou volátil) é do host, com o
  * padrão de hoje. E os itens saem na ORDEM DECLARADA, não na de chegada.
  */
 
@@ -94,7 +94,7 @@ test('capacidade fora do piso: texto-base, fixos e carregados juntos na volátil
   assert.match(carregados, /<capability name="guia">\nBASE-GUIA\n\n<item name="guia__g1">\nDOC-G1\n<\/item>\n\n<item name="guia__g2">\nDOC-G2\n<\/item>\n<\/capability>/);
 });
 
-// ── K20: a classe de cada bloco é do host ────────────────────────────────────────────────────────
+// ── a classe de cada bloco é do host ────────────────────────────────────────────────────────
 
 test('classes padrão: índice e guia de piso estáveis, guia carregado volátil', () => {
   assert.deepEqual(configDoConhecimento.CLASSES_PADRAO, { classeDoIndice: 'estavel', classeDoPiso: 'estavel', classe: 'volatil' });

@@ -4,7 +4,7 @@
 // item NÃO fixo de qualquer capacidade de conhecimento, de piso ou não. O modelo fica sabendo o que existe e o que
 // cada item é, e pede o texto pelo nome exato (`load_capability`) antes de usar o que ele descreve.
 //
-// POR QUE EXISTE (K13). Item não fixo só entra no prompt se a chave, o fato, a semântica ou o pedido do modelo o
+// POR QUE EXISTE. Item não fixo só entra no prompt se a chave, o fato, a semântica ou o pedido do modelo o
 // trouxerem. Sem uma lista, o modelo não tem como pedir o que não sabe que existe: é a rede de segurança contra o
 // "não sei que não sei" — o mesmo papel do índice de capacidades (`indice-de-capacidades.js`) para as de ação.
 //

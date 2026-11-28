@@ -629,7 +629,7 @@ teto por tamanho e despejo por item (as partes seguintes desta seção).
 e emite as instruções quando ela carrega (medido em `test/conhecimento-sonda-kairos.test.js`). Quem recusava
 era a fábrica; a recusa de "sem tools" vale só para a capacidade de ação.
 
-**Por que `fixo` não herda o piso (K9).** A função herda o piso porque o mínimo de uma capacidade quase
+**Por que `fixo` não herda o piso.** A função herda o piso porque o mínimo de uma capacidade quase
 sempre é necessário junto. Item não: se herdasse, "piso" voltaria a significar "tudo sempre" e a capacidade de
 conhecimento de piso carregaria todos os itens em todo turno, que é exatamente o problema. Quem quer um item
 sempre presente marca `fixo: true`, uma decisão por item (e, no Ariadne, uma conta medida: o item é fixo quando
@@ -660,7 +660,7 @@ O modelo usa o `load_capability` de sempre, de dois jeitos:
   texto completo e a lista dos outros (`- <nome exposto> — <título>: <resumo>`). É o jeito de "abrir" o guia sem
   saber os nomes dos itens.
 
-**O que o pedido faz no turno seguinte.** Pedir o item carrega o item e a capacidade dele (K10) e o estado de
+**O que o pedido faz no turno seguinte.** Pedir o item carrega o item e a capacidade dele (o texto-base e os itens fixos vêm junto) e o estado de
 sessão os guarda, como uma função pedida. Pedir o id carrega a capacidade e **os itens fixos**; a capacidade sem
 item fixo não tem nenhuma função para a política de sessão guardar, então a fábrica a promove no fecho do turno
 (`comProvidersNoTurno`), o mesmo caminho da capacidade pedida pelo id sem função fixa.
@@ -704,7 +704,9 @@ depois dele. Os padrões seguem a regra "o mais estável vem antes": índice e g
 voláteis. Posição e classe são escolhas separadas, e o host paga o custo de cache da combinação que escolher (quem
 marca o guia carregado como estável reescreve o prefixo a cada item novo; quem põe um bloco volátil antes das
 capacidades de ação move o corte para cima delas). A fábrica só confere que o valor é um dos dois. `tetoSemantico`
-(padrão 8000 caracteres) limita o que a semântica traz. Valor inválido ou empate de prioridade: R15 (`REGRAS.md`).
+(padrão 8000 caracteres) e `cargaPorFato` são **reservados**: a fábrica os aceita e valida (R15 e R16), mas ainda
+não têm efeito; entram na Fase 2 da 0.4.0 (o teto limitará o que a semântica traz, e `cargaPorFato` dirá ao host que
+referências carregar no turno). Valor inválido ou empate de prioridade: R15 (`REGRAS.md`).
 
 ### 13.2 Onde o conhecimento aparece no prompt
 
@@ -719,7 +721,7 @@ itens que **não** estão carregados mora no índice de conhecimento (estável, 
 <knowledge> …guias carregados… </knowledge>                     prioridade P + 0.5   VOLÁTIL (classe)
 ```
 
-- **Por que o guia carregado é volátil (K12).** O conhecimento carregado varia com o trabalho. Se ficasse antes do
+- **Por que o guia carregado é volátil.** O conhecimento carregado varia com o trabalho. Se ficasse antes do
   corte estável, cada combinação de itens reescreveria o prefixo inteiro. Com `separarSystemVolatil`, o corte
   estável cai antes dele: o prefixo comum aos jobs do mesmo papel (base, pisos, capacidades de ação) continua
   igual seja qual for a combinação de guias.
@@ -734,8 +736,12 @@ itens que **não** estão carregados mora no índice de conhecimento (estável, 
 - **O lugar e a classe são do host.** `config.conhecimento.prioridade`/`.prioridadeDoPiso` mudam a posição das duas
   seções e `.classe`/`.classeDoPiso` mudam a classe (a fábrica só traz o padrão acima). Quem põe um guia carregado
   antes das capacidades de ação faz o corte estável cair antes delas, e o custo de cache disso está no `corte`.
-- **Só o layout `agrupado`.** Os layouts `diario` e `lista-fixa` não têm onde pôr o bloco: recusam conhecimento na
-  criação do construtor, em vez de deixar o texto sumir do prompt sem erro.
+- **Só o layout `agrupado`.** Com `layoutDasCapacidades` `diario` ou `lista-fixa`, **capacidade de conhecimento é
+  recusada**: `criarOrquestrador` lança na criação (`conhecimento só é suportado no layout 'agrupado'`), em vez de
+  deixar o texto sumir do prompt sem erro. Esses dois layouts não têm onde pôr o bloco de conhecimento, e a fábrica
+  ainda não os trata. **O Igris usa `lista-fixa`** (`packages/executor/src/orchestration/fabrica/perfil.js`), então
+  ele não pode declarar capacidade de conhecimento enquanto a fábrica não tratar esse layout (ou ele não passar a
+  `agrupado`, o que muda o prompt inteiro dele). Capacidade só de ação segue aceita nos três layouts.
 - **O texto de um item é o que o host entregou**, sem moldura. As tags são configuráveis (`nomes`), e o texto
   constante da fábrica (legendas, cabeçalho do índice) continua o dela.
 
@@ -758,7 +764,7 @@ pode ser pedido: traz os padrões dela.
 </knowledge_index>
 ```
 
-**Por que existe (K13).** Item não fixo só entra no prompt se a chave, o fato, a semântica ou o pedido do modelo o
+**Por que existe.** Item não fixo só entra no prompt se a chave, o fato, a semântica ou o pedido do modelo o
 trouxerem. Sem uma lista o modelo não tem como pedir o que não sabe que existe: é a rede de segurança contra o
 "não sei que não sei", o mesmo papel do índice de capacidades (§11) para as de ação. Ele não repete no bloco de
 conhecimento carregado: o bloco mostra só o que tem texto, e a linha de quem não tem mora aqui.

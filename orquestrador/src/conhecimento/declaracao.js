@@ -3,7 +3,7 @@
 // O QUE É. Uma capacidade de ação tem funções (o modelo as executa). Uma capacidade de conhecimento
 // tem um TEXTO-BASE (`instrucoes`, entra sempre que ela carrega) e ITENS (cada um, um texto que o modelo
 // só LÊ). O item é pedido pelo nome, carregado por chave ou por fato, ou trazido pela semântica, e sai
-// pelo despejo — a mesma lógica de carga das funções (spec 2026-11-28, K2 e K3).
+// pelo despejo — a mesma lógica de carga das funções.
 //
 // POR QUE MORA NA FÁBRICA. Regra de domínio ("como escrever um formulário", "como desenhar um gráfico") é
 // conteúdo do host, mas a MECÂNICA de carregar, pedir, indexar e despejar trecho de texto é a mesma que a
@@ -11,7 +11,7 @@
 // fábrica, e o texto escapava da conta de cache e do despejo (achado do chat do Ariadne: o que a chave
 // carregou foi para a cauda da mensagem, fora do prefixo cacheável).
 //
-// COMO. O item é registrado no Kairos COMO UMA FUNÇÃO SEM EXECUÇÃO (K7): ganha, sem mecanismo novo, nota
+// COMO. O item é registrado no Kairos COMO UMA FUNÇÃO SEM EXECUÇÃO: ganha, sem mecanismo novo, nota
 // própria no anel de funções, hidratação, pino (`pinned`), `load_capability` e estado de sessão. A fábrica
 // só trata o que difere (validação, bloco próprio no system, índice, carga por chave/fato, teto por
 // tamanho e despejo por item). O Kairos não muda — a sonda `conhecimento-sonda-kairos.test.js` mede as
@@ -35,7 +35,7 @@ const LIMITE_DO_NOME_EXPOSTO = 64;
  * ou `itens`: catálogo sem conhecimento não passa por nenhuma regra nova.
  *
  * R12 — capacidade de conhecimento mal formada: `tipo` fora de `acao|conhecimento`; conhecimento com
- *   `tools` não vazio (K8: os tipos não se misturam); `itens` em capacidade que não é de conhecimento;
+ *   `tools` não vazio (os tipos não se misturam); `itens` em capacidade que não é de conhecimento;
  *   conhecimento sem texto-base e sem item (o bloco ficaria vazio e o host acharia que entregou regra).
  * R13 — item inválido: `id` fora do padrão, com `__` ou repetido; `resumo` vazio ou com quebra de linha;
  *   `texto` que não é texto não vazio nem função; `fixo` que não é booleano; `titulo` vazio ou com quebra de linha;
@@ -201,8 +201,8 @@ export function recusaDeItem(capId, itemId, { nome, temTexto = true } = {}) {
 }
 
 /**
- * Item → `NativeToolSpec` do Kairos (K7). O contrato é o TEXTO do item, sem a seção de argumentos
- * (`contratoPadrao` não se aplica: item não tem parâmetros). `pinned` só com `fixo: true` — K9: o item
+ * Item → `NativeToolSpec` do Kairos (função sem execução). O contrato é o TEXTO do item, sem a seção de argumentos
+ * (`contratoPadrao` não se aplica: item não tem parâmetros). `pinned` só com `fixo: true` — o item
  * NÃO herda o piso da capacidade, senão "piso" voltaria a significar "tudo sempre".
  */
 export function itemParaTool(item, cap) {

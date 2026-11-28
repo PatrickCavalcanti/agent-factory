@@ -1,6 +1,6 @@
 // Configuração da capacidade de conhecimento (`config.conhecimento`) e recusas R15 e R16.
 //
-// O LUGAR de cada bloco no prompt é do HOST, não regra fixa da fábrica (K20): a fábrica traz um padrão e o host o
+// O LUGAR de cada bloco no prompt é do HOST, não regra fixa da fábrica: a fábrica traz um padrão e o host o
 // troca com um número. Regra de cache que orienta o padrão: o mais estável vem antes. Padrões, em relação à
 // posição do bloco de capacidades de ação (`P`, padrão 50):
 //

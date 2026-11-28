@@ -778,7 +778,7 @@ function legendasPadrao(n, { mecanicaNoCatalogo = false, estrategia } = {}) {
  *   `<capabilities>` e vão para o bloco próprio (`nomes.conhecimento`); `piso` é o subconjunto de piso. O bloco sai em
  *   duas seções com a mesma tag: a dos guias de PISO (posição `prioridadeDoPiso`, classe `classeDoPiso`, padrão
  *   'estavel') e a dos CARREGADOS (posição `prioridade`, classe `classe`, padrão 'volatil'). O LUGAR e a CLASSE de cada
- *   bloco são do host (K20): a fábrica (`conhecimento/config.js`) passa os valores já normalizados; 'volatil' faz o corte
+ *   bloco são do host: a fábrica (`conhecimento/config.js`) passa os valores já normalizados; 'volatil' faz o corte
  *   do system (`separarSystemVolatil`) cair antes da seção.
  *   `fixos` são as refs (`<capacidade>/tool/<item>`) dos itens FIXOS. Com ele, a seção do guia de piso leva só o
  *   texto-base e os fixos; o item não fixo carregado de capacidade de piso vai para a seção dos carregados, num
@@ -1496,7 +1496,7 @@ export function criarConstrutorDePrompt(config) {
   /**
    * As duas seções do bloco de conhecimento na faixa estável: a de PISO (`conhecimento-piso`, estável por padrão) e a
    * das capacidades CARREGADAS (`conhecimento`, volátil por padrão). Só entram com conteúdo. A posição e a classe de
-   * cada uma são as que o host declarou (K20); o `ref` não existe (não são contribuição), por isso o corte olha `volatil`.
+   * cada uma são as que o host declarou; o `ref` não existe (não são contribuição), por isso o corte olha `volatil`.
    * @param {SystemAcumulado} acumulado
    * @returns {Array<{ prioridade: number, volatil?: boolean, ref?: undefined, secao: SecaoDoPrompt }>}
    */

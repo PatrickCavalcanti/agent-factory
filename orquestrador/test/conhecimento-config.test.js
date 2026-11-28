@@ -4,7 +4,7 @@ import {
   normalizarConhecimento, validarConfigDeConhecimento, TETO_SEMANTICO_PADRAO,
 } from '../src/conhecimento/config.js';
 
-// `config.conhecimento` (spec §5.1) e recusas R15/R16 (§5.2). O LUGAR de cada bloco no prompt é do host (K20).
+// `config.conhecimento` (spec §5.1) e recusas R15/R16 (§5.2). O LUGAR de cada bloco no prompt é do host.
 
 test('normalizarConhecimento: padrões em relação à posição do bloco de capacidades', () => {
   const n = normalizarConhecimento(undefined, { prioridadeDasCapacidades: 50 });
@@ -23,7 +23,7 @@ test('normalizarConhecimento: o padrão acompanha prioridadeDasCapacidades do ho
   assert.equal(n.prioridadeDoIndice, 69.6);
 });
 
-test('normalizarConhecimento: o host troca o lugar de cada bloco (K20) e o teto; zero é valor válido', () => {
+test('normalizarConhecimento: o host troca o lugar de cada bloco e o teto; zero é valor válido', () => {
   const n = normalizarConhecimento({
     prioridade: 40, prioridadeDoPiso: 41, prioridadeDoIndice: 39, tetoSemantico: 0, cabecalhoDoIndice: 'X',
     classe: 'estavel', classeDoPiso: 'volatil', classeDoIndice: 'volatil',
@@ -118,7 +118,7 @@ test('R15: empate de prioridade com o bloco de capacidades, entre os blocos de c
   assert.match(comContribuicao[0], /host\/base\/regra/);
 });
 
-test('R15: a posição do host (K20) vale em relação à prioridadeDasCapacidades dele', () => {
+test('R15: a posição do host vale em relação à prioridadeDasCapacidades dele', () => {
   const n = normalizarConhecimento({ prioridade: 70 }, { prioridadeDasCapacidades: 70 });
   const msgs = validarConfigDeConhecimento({ ...entrada(), bruto: { prioridade: 70 }, normalizado: n, prioridadeDasCapacidades: 70 });
   assert.equal(msgs.length, 1);

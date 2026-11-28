@@ -45,7 +45,7 @@ test('validarConhecimento: capacidade de conhecimento bem formada passa; só tex
   assert.deepEqual(validarConhecimento([{ ...acao('agenda'), tipo: 'acao' }]), []);
 });
 
-test('validarConhecimento: tools vazio em capacidade de conhecimento é aceito (K8 recusa só o não vazio)', () => {
+test('validarConhecimento: tools vazio em capacidade de conhecimento é aceito (só o não vazio é recusado: os tipos não se misturam)', () => {
   assert.deepEqual(validarConhecimento([guia({ tools: [] })]), []);
 });
 
@@ -246,12 +246,12 @@ test('montarProviders: capacidade de conhecimento registra um provedor com uma f
   const fixo = p.tools.find((t) => t.key === 'ok_form_container');
   const solto = p.tools.find((t) => t.key === 'form_date_input');
   assert.equal(fixo.pinned, true);
-  assert.ok(!solto.pinned, 'K9: o item não herda o piso');
+  assert.ok(!solto.pinned, 'o item não herda o piso');
   assert.equal(await solto.contract(), 'Texto de form_date_input.');
   assert.equal(solto.effect, 'read');
 });
 
-test('K9: em capacidade de conhecimento de PISO o item continua não fixo por padrão', () => {
+test('em capacidade de conhecimento de PISO o item continua não fixo por padrão', () => {
   const [p] = montarProviders([guia()]);
   assert.deepEqual(p.provider.loading, { always: true });
   assert.equal(p.tools.find((t) => t.key === 'form_date_input').pinned, undefined);

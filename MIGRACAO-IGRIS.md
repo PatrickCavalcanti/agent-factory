@@ -215,6 +215,13 @@ Estes não têm cópia no Igris; ligar é decisão do Igris (nenhum é necessár
   `fabrica/treino-continuo.js`; dá para trocar a montagem pela da fábrica e manter a gravação dele.
 - `cargaPorChave` + `chaves` + `catalogoDeChaves` (0.3.0 e 0.2.5): o Igris não usa chaves de trabalho hoje.
 
+**Capacidade de conhecimento (0.4.0, em construção) não vale para o Igris ainda.** A `0.4.0` traz
+`tipo: 'conhecimento'` e `itens` (`orquestrador/CAPACIDADES.md` §13). Esse tipo só funciona no layout `agrupado`: com
+`layoutDasCapacidades` `diario` ou `lista-fixa`, a fábrica **recusa** a montagem (`conhecimento só é suportado no layout
+'agrupado'`). O Igris usa `lista-fixa` (`fabrica/perfil.js:349`), então **não deve declarar capacidade de
+conhecimento** até a fábrica tratar esse layout. Quem não declara o tipo não é afetado: o turno é byte a byte o de antes
+(`test/compat-sem-conhecimento.test.js`).
+
 ## 4. O que muda no comportamento
 
 1. **Linha do índice: só a 1ª frase da `descricao`.** O Igris punha a descrição inteira

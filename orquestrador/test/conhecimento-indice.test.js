@@ -9,7 +9,7 @@ import {
 import { foraDoPisoComFuncao, renderizarIndiceDeCapacidades } from '../src/indice-de-capacidades.js';
 
 /**
- * Índice de conhecimento (plano 1.4, spec §3.4 e K13): `<knowledge_index>` estável, uma linha por capacidade de
+ * Índice de conhecimento (plano 1.4, spec §3.4): `<knowledge_index>` estável, uma linha por capacidade de
  * conhecimento fora do piso e uma por item NÃO fixo de qualquer capacidade de conhecimento.
  */
 
@@ -165,7 +165,7 @@ test('catálogo sem capacidade de conhecimento: nenhum <knowledge_index>', async
   assert.doesNotMatch(r.payload.system, /knowledge_index/);
 });
 
-test('a posição do índice é do host (K20): conhecimento.prioridadeDoIndice', async () => {
+test('a posição do índice é do host: conhecimento.prioridadeDoIndice', async () => {
   const o = montar([acao('agenda'), guia('guia-cadastro')], { conhecimento: { prioridadeDoIndice: 60 } });
   const r = await o.executarTurno({ texto: 'preciso marcar uma reunião com o time', estado: ESTADO });
   await o.fechar();

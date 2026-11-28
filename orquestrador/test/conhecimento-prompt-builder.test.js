@@ -3,13 +3,13 @@ import assert from 'node:assert/strict';
 import { criarConstrutorDePrompt, systemVazio, NOMES_PADRAO } from '../src/prompt-builder.js';
 
 /**
- * Bloco próprio de conhecimento no system (plano 1.3, spec §3.4, §4 e K12/K20), no nível do prompt-builder puro.
+ * Bloco próprio de conhecimento no system (plano 1.3, spec §3.4 e §4), no nível do prompt-builder puro.
  *
  *   <capabilities> …ação… </capabilities>      prioridade P (50)
  *   <knowledge> …guias de PISO… </knowledge>   prioridade P + 0.25   estável
  *   <knowledge> …guias carregados… </knowledge> prioridade P + 0.5    VOLÁTIL: o corte estável cai antes dele
  *
- * A posição de cada um é do host (K20): o teste "o host troca" usa outras prioridades.
+ * A posição de cada um é do host: o teste "o host troca" usa outras prioridades.
  */
 
 const base = () => [{ nome: 'identidade', conteudo: '<identidade>Sou um agente.</identidade>' }];
@@ -156,7 +156,7 @@ test('posição padrão: capacidades de ação, depois os guias de piso, depois 
   );
 });
 
-test('o host troca o lugar de cada bloco (K20): guias antes das capacidades de ação', () => {
+test('o host troca o lugar de cada bloco: guias antes das capacidades de ação', () => {
   const c = construtorCom({ conhecimento: { ids: new Set(['guia', 'regras']), piso: new Set(['regras']), prioridade: 41, prioridadeDoPiso: 40 } });
   const { system } = c.montar(entrada(acumular(c)));
   assert.ok(system.indexOf('TEXTO-BASE-DAS-REGRAS') < system.indexOf('TEXTO-BASE-DO-GUIA'));
@@ -225,4 +225,21 @@ test('os nomes das tags são configuráveis', () => {
   assert.match(system, /<guias>/);
   assert.match(system, /<trecho name="guia__a">/);
   assert.doesNotMatch(system, /<knowledge>/);
+});
+
+test('fábrica: capacidade de conhecimento com layout diario ou lista-fixa é recusada na criação (o Igris usa lista-fixa)', async () => {
+  const { criarOrquestrador } = await import('../src/index.js');
+  const { embedderPalavras } = await import('./helpers-conhecimento.js');
+  const guia = { id: 'guia', tipo: 'conhecimento', piso: true, descricao: 'G.', instrucoes: 'B', itens: [{ id: 'a', resumo: 'r', texto: 't' }] };
+  const acao = {
+    id: 'agenda', descricao: 'A.', tools: [{ name: 'listar', description: 'L.', schema: { parse: (x) => x }, inputSchema: { type: 'object', properties: {} }, handler: async () => null }],
+  };
+  const montarFabrica = (layoutDasCapacidades, capacidades) => criarOrquestrador({
+    base, capacidades, embedder: embedderPalavras(), protocolo: 'envelope', provider: () => ({}), layoutDasCapacidades,
+  });
+  for (const layout of ['diario', 'lista-fixa']) {
+    assert.throws(() => montarFabrica(layout, [guia]), /conhecimento só é suportado no layout 'agrupado'/);
+    assert.doesNotThrow(() => montarFabrica(layout, [acao]), `${layout}: só de ação segue aceito`);
+  }
+  assert.doesNotThrow(() => montarFabrica('agrupado', [guia]));
 });

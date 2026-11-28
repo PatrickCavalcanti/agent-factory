@@ -151,7 +151,7 @@ item.
 - **R12 — capacidade de conhecimento mal formada** (`src/conhecimento/declaracao.js`, `validarConhecimento`).
   A montagem recusa: `tipo` fora de `acao | conhecimento`; capacidade de conhecimento com `tools` não vazio;
   `itens` em capacidade que não é de conhecimento; `itens` que não é lista; capacidade de conhecimento sem
-  texto-base (`instrucoes` com texto) **e** sem item. O porquê: os tipos não se misturam (K8) — função tem
+  texto-base (`instrucoes` com texto) **e** sem item. O porquê: os tipos não se misturam — função tem
   execução, item é só texto, e misturar os dois deixaria o modelo executar texto ou ler função; e uma
   capacidade sem texto-base nem item carregaria um bloco vazio, e o host acharia que entregou regra.
 
@@ -175,7 +175,7 @@ item.
   porquê: o empate de prioridade estoura no `acumular`, no meio da sessão, quando o segundo bloco ganha
   conteúdo (`chaves.js`, mesma razão da recusa de prioridade das contribuições por chave); aqui vira erro de
   montagem. Uma posição fora do domínio nunca seria "corrigida" em silêncio, porque o lugar de cada bloco é
-  escolha do host (K20).
+  escolha do host.
 
 - **R16 — `conhecimento` ou `cargaPorFato` sem nenhuma capacidade de conhecimento.** A montagem recusa. O
   porquê: campo ligado sem efeito esconde esquecimento (a mesma lógica da R9): o host acharia que a carga de
@@ -193,9 +193,12 @@ A R9 **não muda**: ela e o índice de capacidades olham só capacidade de açã
 conhecimento); o índice de conhecimento tem a condição dele (há item listável ou capacidade de conhecimento fora do piso)
 e não é recusado quando vazio, porque só existe quando há o que listar.
 
-R12 a R17 vêm juntas, num erro só (`capacidade de conhecimento inválida: …`), na montagem do catálogo, depois
+R12, R13, R15, R16 e R17 vêm juntas, num erro só (`capacidade de conhecimento inválida: …`), na montagem do catálogo, depois
 da R10. Capacidade de conhecimento **com** a configuração ausente (valem os padrões) também é conferida contra o
-empate de prioridade; host sem capacidade de conhecimento e sem os campos não passa por nenhuma delas.
+empate de prioridade; host sem capacidade de conhecimento e sem os campos não passa por nenhuma delas. Não existe
+R14 ainda: o número fica reservado para a recusa de `cargaPorChave` que aponta um item que não existe, que chega com a
+carga por chave de item (Fase 2 da 0.4.0). `cargaPorFato` e `tetoSemantico` são aceitos e validados (R15 e R16), mas ainda
+sem efeito.
 
 ## Outras garantias do motor (não são recusa)
 

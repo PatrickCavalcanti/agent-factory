@@ -1466,7 +1466,7 @@ export function criarOrquestrador(config) {
     ? { ...(config.legendas ?? {}), candidatos: legendaDoFormato }
     : config.legendas;
   // Conhecimento (0.4.0): as capacidades de conhecimento saem de `<capabilities>` e ganham bloco próprio. A posição de
-  // cada bloco é a do host (K20) ou o padrão da fábrica. Sem capacidade de conhecimento, o construtor não recebe nada.
+  // cada bloco é a do host ou o padrão da fábrica. Sem capacidade de conhecimento, o construtor não recebe nada.
   const { ids: idsDeConhecimento } = refsDeConhecimento(config.capacidades);
   const conhecimentoDoConstrutor = idsDeConhecimento.size > 0
     ? (() => {
@@ -1642,7 +1642,7 @@ export function criarOrquestrador(config) {
 
   /**
    * Contribuição do índice de conhecimento, ou `null` sem nada a listar. Entra SEMPRE que há item listável (não depende
-   * de `indiceDeCapacidades`) e com a prioridade que o host escolheu (K20), padrão `prioridadeDasCapacidades - 0.4`.
+   * de `indiceDeCapacidades`) e com a prioridade que o host escolheu, padrão `prioridadeDasCapacidades - 0.4`.
    */
   function contribuicaoDoIndiceDeConhecimentoDoCatalogo() {
     if (conhecimentoPorId.size === 0) return null;
@@ -2552,7 +2552,7 @@ export function criarOrquestrador(config) {
   }
 
   /**
-   * Os itens FIXOS que acompanham os itens pedidos pelo nome (K10: carregar um item carrega a capacidade dele). Lê do
+   * Os itens FIXOS que acompanham os itens pedidos pelo nome (carregar um item carrega a capacidade dele). Lê do
    * retorno do Kairos de quais capacidades de conhecimento veio item e devolve o texto dos fixos delas que o host
    * permite e que ainda não estão ao alcance do modelo (no system, pedidos neste turno ou já entregues), no formato do
    * item (`## <nome exposto>`). `''` quando não falta nenhum. As capacidades pedidas pelo id (`idsDoPedido`) já
@@ -4868,7 +4868,7 @@ export function criarOrquestrador(config) {
               if (conhecimentoNegado(r, ctx)) continue;
               const capDeConhecimento = typeof r === 'string' ? conhecimentoPorId.get(r) : undefined;
               if (!capDeConhecimento) { carregadasNoTurno.add(r); continue; }
-              // O id traz a capacidade e os itens fixos dela (K10): os fixos entram pela ref, como pedido de função.
+              // O id traz a capacidade e os itens fixos dela (carregar a capacidade traz os fixos): os fixos entram pela ref, como pedido de função.
               conhecimentoPedidoNoTurno.add(r);
               for (const item of itensDe(capDeConhecimento)) {
                 if (item.fixo === true && itemPodeParaOHost(capDeConhecimento, item, ctx)) carregadasNoTurno.add(`${r}/tool/${item.id}`);
