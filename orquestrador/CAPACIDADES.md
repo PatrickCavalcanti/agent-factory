@@ -436,8 +436,9 @@ cerca de 161 mil entraram sem nunca ser usadas (spec do Igris
   cache) **ou, sem fazer a conta, quando a pausa desde a última chamada ao modelo chega a `pausaMin` minutos (motivo `pausa`; `src/index.js:4211`;
   o cache provavelmente já esfriou) ou não há system anterior (motivo `sem-cache`)** (`src/despejo/conta.js:30-33`;
   `src/despejo/conta.js:1-38`; `src/despejo/registro-de-uso.js:60-78`). **Função não sai sozinha**:
-  enquanto a capacidade fica, nenhum manual dela é marcado, só a capacidade inteira ociosa
-  (`src/despejo/registro-de-uso.js:60-64`). `sticky: true` e `sessionBehavior.evictAfterIdleTurns: null`
+  enquanto a capacidade **de ação** fica, nenhum manual dela é marcado, só a capacidade inteira ociosa
+  (`src/despejo/registro-de-uso.js`, `descartaveis`). **O item de conhecimento sai sozinho**, item a item, em capacidade de
+  conhecimento que fica (§13.6). `sticky: true` e `sessionBehavior.evictAfterIdleTurns: null`
   impedem o despejo; um número em `evictAfterIdleTurns` troca o `x` daquela capacidade
   (`src/index.js:4181-4188`).
 - **Piso nunca sai** (`src/despejo/registro-de-uso.js:60-64`; `src/index.js:1472-1473`).
@@ -906,3 +907,44 @@ função antes de chamar; pedir item pelo nome e ler); sem conhecimento a legend
 
 **Por que mora na fábrica.** O orçamento do Kairos, o estado de sessão e o cartão do turno são desta fábrica; o host só
 escolhe os dois números.
+
+### 13.6 Uso e despejo por item
+
+**O que é.** Com `despejo.despejo` ligado, o **item** de conhecimento no system que não foi usado há mais de `x` mensagens
+sai sozinho, no mesmo lote e pela mesma conta de cache da capacidade ociosa (§10). A capacidade fica com o texto-base e os
+itens fixos. A linha do item continua no índice de conhecimento (§13.3), então ele pode ser pedido de novo.
+
+**Por que o item sai sozinho e a função não.** A função de uma capacidade de ação é curta (um manual de poucas linhas) e a
+capacidade a usa como um todo: tirar uma função e deixar as outras faria o modelo chamar o que não tem manual (R4 do
+despejo). O item é um texto de milhares de caracteres, independente dos outros, e deixá-lo parado é o custo que a
+capacidade de conhecimento existe para evitar.
+
+**O que conta como uso de um item** (K15):
+
+- o modelo o **pediu** pelo nome (`load_capability`);
+- a **chave** ou o **fato** do host o trouxe neste turno (`cargaPorChave`, `cargaPorFato`): o que o host determina não
+  envelhece enquanto ele o determinar; quando a chave sai, o relógio de `x` começa da última vez em que ela o segurou;
+- o modelo o **declarou** em `_contribuicoes_usadas` pelo nome exposto (só com `despejo.comportamento` e como na
+  habilidade: vale se o item estava ao alcance dele neste turno, no system ou na cauda). A saída do turno traz
+  `comportamento.itensDeclarados` (só quando há).
+
+A capacidade de conhecimento inteira também conta como em uso enquanto a chave ou o fato a carregarem, mesmo sem item.
+**Só conhecimento** entra nesta conta: a capacidade de ação carregada pela chave continua sem contar como uso para o
+despejo (a única mudança da chave sobre a ação é o lugar do texto, §9.1).
+
+**Quem não sai.** Piso nunca (nem o texto-base, nem os fixos); `sticky: true` e `evictAfterIdleTurns: null` valem para o
+item como para a capacidade; um número em `evictAfterIdleTurns` troca o `x` dos itens daquela capacidade; o item `fixo`
+nunca sai sozinho (sai só com a capacidade); o que a chave ou o fato trouxe **neste** turno não sai nele, mesmo parado há
+muito (o registro só vê o uso até o turno anterior: `protecaoDoDespejo`).
+
+**Capacidade de conhecimento sem uso sai inteira** (texto-base, fixos e itens), pela regra de sempre, quando nenhum item
+dela foi usado e nenhuma chave ou fato a segurou por `x` mensagens.
+
+**O aviso.** `<descartadas>` cita, como antes, só o que já tinha sido usado: um item usado e depois despejado aparece com o
+nome exposto; um que nunca foi usado sai sem aviso.
+
+**Na cauda.** O item trazido pela semântica e não usado vale o turno (e mais um, em continuação curta), como a função; depois de
+`m` turnos assim a capacidade só volta com sinal forte. É a regra de §10, sem mudança.
+
+**Por que mora na fábrica.** O registro de uso, a conta de cache e o lote do despejo são desta fábrica; o host só diz o
+que é fato e o que é fixo.

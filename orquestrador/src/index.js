@@ -24,7 +24,7 @@ import { criarSinalForte, sobeJuntoNaEntrada, protecaoDoDespejo, ehContinuacaoCu
 import { despejar } from './despejo/despejar.js';
 import { horizonte, decidirDespejo } from './despejo/conta.js';
 import { avisoDeDescartadas } from './despejo/aviso.js';
-import { separarPreparadas, conteudoDaHabilidadeSugerida, ofertaDoTurno, saidaDoComportamento, notaDeNaoFixadas, funcoesDoJevDoTurno, funcoesDoJevDeclaradas } from './despejo/comportamento.js';
+import { separarPreparadas, conteudoDaHabilidadeSugerida, ofertaDoTurno, saidaDoComportamento, notaDeNaoFixadas, funcoesDoJevDoTurno, funcoesDoJevDeclaradas, itensDeclarados } from './despejo/comportamento.js';
 import { formatoDoCartao, funcoesSugeridasDaCapacidade, conteudoComFuncoesSugeridas, conteudoComItensSugeridos, legendaDoCartao } from './cartao-sugerido.js';
 import { aplicarTetosPorTipo } from './conhecimento/tetos.js';
 import { montarProviders, toolsExpostas, sinonimosCrus, tudoPiso, nomeExposto } from './capacidades.js';
@@ -3143,6 +3143,12 @@ export function criarOrquestrador(config) {
       : null;
     const capacidadesDaCargaDoTurno = cargaDoTurno?.capacidades ?? [];
     const refsDeItemDaCargaDoTurno = cargaDoTurno?.refsDeItem ?? [];
+    // O que a chave e o fato seguraram neste turno conta como USO para o despejo (só conhecimento): o item e a capacidade
+    // que o host determina não envelhecem enquanto ele os determinar. Capacidade de ação fica como estava.
+    const emUsoPorCarga = [
+      ...capacidadesDaCargaDoTurno.filter((capId) => conhecimentoPorId.has(capId)).map((capId) => ({ ref: null, capId })),
+      ...refsDeItemDaCargaDoTurno.map((ref) => ({ ref, capId: ref.split('/')[0] })),
+    ];
     for (const c of contribuicoesSemanticas) {
       try {
         const content = await c.read(ctx);
@@ -4591,7 +4597,15 @@ export function criarOrquestrador(config) {
         x: c.sessionBehavior?.evictAfterIdleTurns === null ? 0 : (c.sessionBehavior?.evictAfterIdleTurns ?? undefined),
         sticky: c.sessionBehavior?.sticky === true,
       }]));
-      const marcadosBrutos = descartaveis(estadoDoDespejo, { mensagem: estadoAnterior.turno, system: acumulacao.system, x: despejoCfg.x, piso: pisoIds, porCapacidade });
+      const marcadosBrutos = descartaveis(estadoDoDespejo, {
+        mensagem: estadoAnterior.turno,
+        system: acumulacao.system,
+        x: despejoCfg.x,
+        piso: pisoIds,
+        porCapacidade,
+        // Item de conhecimento sem uso sai sozinho, em lote (só ele: função de ação continua saindo só com a capacidade).
+        ...(conhecimentoPorId.size ? { conhecimento: { ids: new Set(conhecimentoPorId.keys()), fixos: refsDoConhecimento.fixos } } : {}),
+      });
       // Proteção do despejo (costura.js): o que o loop do Jev trouxe NESTE turno e o que a seleção trouxe de volta com
       // sinal forte não saem. `refsAcompanhantesDoTurno` NÃO serve aqui (parte de `tools.hydrate`, que traz as `fixa`).
       const { marcados } = protecaoDoDespejo({
@@ -4600,6 +4614,7 @@ export function criarOrquestrador(config) {
         capacidades: config.capacidades,
         hidratadas: prepared.discoverResult?.tools?.hydrate ?? [],
         sinalForte: sinalForteAgora,
+        emUsoPorCarga,
       });
       if (marcados.capacidades.length || marcados.funcoes.length) {
         const medidas = entrada.medidasDoCache ?? {};
@@ -5166,6 +5181,7 @@ export function criarOrquestrador(config) {
       // discover deste turno e precisa entrar no estado por outro caminho.
       let usadas = [];
       let usadasDoJevDeclaradas = [];
+      let itensDeclaradosNoTurno = [];
       let usadasRefs = new Set();
       let usadasCaps = new Set();
       let providersDoModelo = new Set();
@@ -5197,7 +5213,24 @@ export function criarOrquestrador(config) {
           try { declaradasNoTurno = config.idsDeclaradosNoTurno(ctx) ?? []; } catch { declaradasNoTurno = []; }
         }
         usadasDoJevDeclaradas = funcoesDoJevDeclaradas(oferecidasDoTurno, declaradasNoTurno);
-        ({ usadas, usadasRefs, usadasCaps } = usadasDoTurno({ operacoes, recusadas: recusadasNoTurno, nomeParaRef, carregadasPeloModelo: [...carregadasPeloModelo, ...usadasDoJevDeclaradas] }));
+        // Item de conhecimento declarado pelo modelo (nome exposto, o do índice) conta como uso, se estava ao alcance dele:
+        // no system, na cauda ou pedido neste turno.
+        itensDeclaradosNoTurno = declaradasNoTurno.length && conhecimentoPorId.size
+          ? itensDeclarados(
+            [
+              ...acumulacao.system.capacidades.flatMap((c) => c.funcoes.filter((f) => f.manual)),
+              ...caudaDoTurno.flatMap((c) => c.funcoes.filter((f) => f.manual)),
+            ].filter((f) => ehItemDeConhecimento(f.ref)).map((f) => ({ nome: f.nome, ref: f.ref })),
+            declaradasNoTurno,
+          )
+          : [];
+        ({ usadas, usadasRefs, usadasCaps } = usadasDoTurno({
+          operacoes,
+          recusadas: recusadasNoTurno,
+          nomeParaRef,
+          carregadasPeloModelo: [...carregadasPeloModelo, ...usadasDoJevDeclaradas, ...itensDeclaradosNoTurno],
+          emUsoPorCarga,
+        }));
       }
       const fechadoPeloModelo = comProvidersNoTurno(
         comCarregadasNoTurno(prepared.discoverResult, carregadasNoTurno, manager),
@@ -5350,7 +5383,7 @@ export function criarOrquestrador(config) {
         // fecho do turno, junto do `_contribuicoes_usadas`). Desligado a saída não ganha a chave.
         // `funcoesDeclaradas` (só quando há): refs de consultas do Jev que o modelo declarou e que contaram como uso (spec Igris
         // 2026-11-25 §3.2). Sem declaração a saída é a de antes, byte a byte.
-        ...(comportamentoDoTurno ? { comportamento: { ...comportamentoDoTurno, ...(usadasDoJevDeclaradas.length ? { funcoesDeclaradas: usadasDoJevDeclaradas.map((u) => u.ref) } : {}) } } : {}),
+        ...(comportamentoDoTurno ? { comportamento: { ...comportamentoDoTurno, ...(usadasDoJevDeclaradas.length ? { funcoesDeclaradas: usadasDoJevDeclaradas.map((u) => u.ref) } : {}), ...(itensDeclaradosNoTurno.length ? { itensDeclarados: itensDeclaradosNoTurno.map((u) => u.ref) } : {}) } } : {}),
         // Task 11 (R11/§3.4): `{ msTotal, degradado, porAnel: { <ring>: { enviados, respondidos,
         // ms, degradado, mudancas } } }` — mesmo valor entregue a `config.aoMontar` (ver
         // comentário lá, e o bloco `const refino = (() => {...})()` mais acima, onde é

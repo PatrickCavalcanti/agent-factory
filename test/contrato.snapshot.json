@@ -103,6 +103,7 @@
     "despejar"
   ],
   "./despejo/cauda": [
+    "LEGENDA_CAUDA_COM_ITENS",
     "LEGENDA_CAUDA_PADRAO",
     "caudaParaOProximo",
     "herdarCauda",

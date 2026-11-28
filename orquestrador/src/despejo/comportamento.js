@@ -114,6 +114,22 @@ export function funcoesDoJevDeclaradas(oferecidas = [], declaradas = []) {
 }
 
 /**
+ * Itens de conhecimento que o modelo DECLAROU em `_contribuicoes_usadas` (0.4.0), na forma que `usadasDoTurno` aceita.
+ * O id declarado é o nome exposto do item (`<capacidade>__<item>`, o mesmo do índice de conhecimento), e só vale se o
+ * item estava ao alcance do modelo neste turno (no system ou na cauda): como na oferta das funções do Jev, o modelo só
+ * promove o que lhe foi oferecido.
+ * @param {Array<{ nome: string, ref: string }>} itensDoTurno itens com texto no prompt deste turno
+ * @param {unknown[]|undefined} declaradas ids crus declarados no turno
+ * @returns {Array<{ ref: string, capId: string }>}
+ */
+export function itensDeclarados(itensDoTurno = [], declaradas = []) {
+  const ids = new Set((Array.isArray(declaradas) ? declaradas : []).filter((d) => typeof d === 'string'));
+  return itensDoTurno
+    .filter((i) => i?.nome && i?.ref && ids.has(i.nome))
+    .map((i) => ({ ref: i.ref, capId: i.ref.split('/')[0] }));
+}
+
+/**
  * Saída do turno para o host: `{ oferecidas, herdadas, herdadasDescartadas }` com o interruptor ligado; `undefined`
  * desligado (a saída não ganha a chave). `herdadas` = ids da oferta que vieram do turno anterior (já estão em
  * `oferecidas`, com `herdada: true`); `herdadasDescartadas` = o que a herança tentou e não voltou, com o motivo.
