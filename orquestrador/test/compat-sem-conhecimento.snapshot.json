@@ -134,6 +134,126 @@
   "ev": "3c229d915b85",
   "estado": "b27ca8340502"
  },
+ "nativo/chavesCauda/nada": {
+  "v030": {
+   "system": "b002db7c287e",
+   "msgs": "1a5712bf652e",
+   "plog": "e69796bef3d2",
+   "res": "4f53cda18c2b",
+   "errs": "4f53cda18c2b",
+   "ev": "c2cc9dd62475",
+   "estado": "737504c769fd"
+  },
+  "v040": {
+   "system": "633fe22dd944",
+   "msgs": "6c589b621cf7",
+   "plog": "216074dd4d80",
+   "res": "4f53cda18c2b",
+   "errs": "4f53cda18c2b",
+   "ev": "c2cc9dd62475",
+   "estado": "1c45f6e7040d"
+  }
+ },
+ "nativo/chavesCauda/agenda__listar": {
+  "v030": {
+   "system": "b002db7c287e",
+   "msgs": "1a5712bf652e",
+   "plog": "9f17c0bc552d",
+   "res": "492f0b9a0d3a",
+   "errs": "4f53cda18c2b",
+   "ev": "3c229d915b85",
+   "estado": "f54765e945c9"
+  },
+  "v040": {
+   "system": "633fe22dd944",
+   "msgs": "6c589b621cf7",
+   "plog": "7c3630c96c5c",
+   "res": "492f0b9a0d3a",
+   "errs": "4f53cda18c2b",
+   "ev": "3c229d915b85",
+   "estado": "d304f2a49245"
+  }
+ },
+ "nativo/chavesCauda/agenda": {
+  "v030": {
+   "system": "b002db7c287e",
+   "msgs": "1a5712bf652e",
+   "plog": "98b65e978a3c",
+   "res": "055539df4a0b",
+   "errs": "4f53cda18c2b",
+   "ev": "3c229d915b85",
+   "estado": "737504c769fd"
+  },
+  "v040": {
+   "system": "633fe22dd944",
+   "msgs": "6c589b621cf7",
+   "plog": "696a5808d606",
+   "res": "055539df4a0b",
+   "errs": "4f53cda18c2b",
+   "ev": "3c229d915b85",
+   "estado": "1c45f6e7040d"
+  }
+ },
+ "nativo/chavesCaudaVolatil/nada": {
+  "v030": {
+   "system": "b002db7c287e",
+   "msgs": "1a5712bf652e",
+   "plog": "e69796bef3d2",
+   "res": "4f53cda18c2b",
+   "errs": "4f53cda18c2b",
+   "ev": "c2cc9dd62475",
+   "estado": "737504c769fd"
+  },
+  "v040": {
+   "system": "633fe22dd944",
+   "msgs": "6c589b621cf7",
+   "plog": "216074dd4d80",
+   "res": "4f53cda18c2b",
+   "errs": "4f53cda18c2b",
+   "ev": "c2cc9dd62475",
+   "estado": "1c45f6e7040d"
+  }
+ },
+ "nativo/chavesCaudaVolatil/agenda__listar": {
+  "v030": {
+   "system": "b002db7c287e",
+   "msgs": "1a5712bf652e",
+   "plog": "9f17c0bc552d",
+   "res": "492f0b9a0d3a",
+   "errs": "4f53cda18c2b",
+   "ev": "3c229d915b85",
+   "estado": "f54765e945c9"
+  },
+  "v040": {
+   "system": "633fe22dd944",
+   "msgs": "6c589b621cf7",
+   "plog": "7c3630c96c5c",
+   "res": "492f0b9a0d3a",
+   "errs": "4f53cda18c2b",
+   "ev": "3c229d915b85",
+   "estado": "d304f2a49245"
+  }
+ },
+ "nativo/chavesCaudaVolatil/agenda": {
+  "v030": {
+   "system": "b002db7c287e",
+   "msgs": "1a5712bf652e",
+   "plog": "98b65e978a3c",
+   "res": "055539df4a0b",
+   "errs": "4f53cda18c2b",
+   "ev": "3c229d915b85",
+   "estado": "737504c769fd"
+  },
+  "v040": {
+   "system": "633fe22dd944",
+   "msgs": "6c589b621cf7",
+   "plog": "696a5808d606",
+   "res": "055539df4a0b",
+   "errs": "4f53cda18c2b",
+   "ev": "3c229d915b85",
+   "estado": "1c45f6e7040d"
+  }
+ },
  "envelope/basico/nada": {
   "system": "e312837bbc8f",
   "msgs": "7b764f639156",
@@ -269,6 +389,126 @@
   "ev": "3c229d915b85",
   "estado": "52b5857ce691"
  },
+ "envelope/chavesCauda/nada": {
+  "v030": {
+   "system": "e312837bbc8f",
+   "msgs": "3991bbc87b00",
+   "plog": "29c50b9be255",
+   "res": "4f53cda18c2b",
+   "errs": "4f53cda18c2b",
+   "ev": "c2cc9dd62475",
+   "estado": "1cc3609e5615"
+  },
+  "v040": {
+   "system": "b5014393d999",
+   "msgs": "9697e5624355",
+   "plog": "acc20b4f8fef",
+   "res": "4f53cda18c2b",
+   "errs": "4f53cda18c2b",
+   "ev": "c2cc9dd62475",
+   "estado": "a1cfdaa251ec"
+  }
+ },
+ "envelope/chavesCauda/agenda__listar": {
+  "v030": {
+   "system": "e312837bbc8f",
+   "msgs": "3991bbc87b00",
+   "plog": "a56a9d65adfe",
+   "res": "6355e2ad4496",
+   "errs": "4f53cda18c2b",
+   "ev": "3c229d915b85",
+   "estado": "6465e8006aed"
+  },
+  "v040": {
+   "system": "b5014393d999",
+   "msgs": "9697e5624355",
+   "plog": "253ef785ff40",
+   "res": "6355e2ad4496",
+   "errs": "4f53cda18c2b",
+   "ev": "3c229d915b85",
+   "estado": "058a432b7067"
+  }
+ },
+ "envelope/chavesCauda/agenda": {
+  "v030": {
+   "system": "e312837bbc8f",
+   "msgs": "3991bbc87b00",
+   "plog": "052281ad3923",
+   "res": "055539df4a0b",
+   "errs": "4f53cda18c2b",
+   "ev": "3c229d915b85",
+   "estado": "1cc3609e5615"
+  },
+  "v040": {
+   "system": "b5014393d999",
+   "msgs": "9697e5624355",
+   "plog": "f9fc96a268df",
+   "res": "055539df4a0b",
+   "errs": "4f53cda18c2b",
+   "ev": "3c229d915b85",
+   "estado": "a1cfdaa251ec"
+  }
+ },
+ "envelope/chavesCaudaVolatil/nada": {
+  "v030": {
+   "system": "e312837bbc8f",
+   "msgs": "3991bbc87b00",
+   "plog": "29c50b9be255",
+   "res": "4f53cda18c2b",
+   "errs": "4f53cda18c2b",
+   "ev": "c2cc9dd62475",
+   "estado": "1cc3609e5615"
+  },
+  "v040": {
+   "system": "b5014393d999",
+   "msgs": "9697e5624355",
+   "plog": "acc20b4f8fef",
+   "res": "4f53cda18c2b",
+   "errs": "4f53cda18c2b",
+   "ev": "c2cc9dd62475",
+   "estado": "a1cfdaa251ec"
+  }
+ },
+ "envelope/chavesCaudaVolatil/agenda__listar": {
+  "v030": {
+   "system": "e312837bbc8f",
+   "msgs": "3991bbc87b00",
+   "plog": "a56a9d65adfe",
+   "res": "6355e2ad4496",
+   "errs": "4f53cda18c2b",
+   "ev": "3c229d915b85",
+   "estado": "6465e8006aed"
+  },
+  "v040": {
+   "system": "b5014393d999",
+   "msgs": "9697e5624355",
+   "plog": "253ef785ff40",
+   "res": "6355e2ad4496",
+   "errs": "4f53cda18c2b",
+   "ev": "3c229d915b85",
+   "estado": "058a432b7067"
+  }
+ },
+ "envelope/chavesCaudaVolatil/agenda": {
+  "v030": {
+   "system": "e312837bbc8f",
+   "msgs": "3991bbc87b00",
+   "plog": "052281ad3923",
+   "res": "055539df4a0b",
+   "errs": "4f53cda18c2b",
+   "ev": "3c229d915b85",
+   "estado": "1cc3609e5615"
+  },
+  "v040": {
+   "system": "b5014393d999",
+   "msgs": "9697e5624355",
+   "plog": "f9fc96a268df",
+   "res": "055539df4a0b",
+   "errs": "4f53cda18c2b",
+   "ev": "3c229d915b85",
+   "estado": "a1cfdaa251ec"
+  }
+ },
  "fence/basico/nada": {
   "system": "ddb67a41b8e9",
   "msgs": "7c209d9043f1",
@@ -403,5 +643,125 @@
   "errs": "4f53cda18c2b",
   "ev": "3c229d915b85",
   "estado": "f48140f9f4df"
+ },
+ "fence/chavesCauda/nada": {
+  "v030": {
+   "system": "ddb67a41b8e9",
+   "msgs": "5bff258ac381",
+   "plog": "e99cacb02733",
+   "res": "4f53cda18c2b",
+   "errs": "4f53cda18c2b",
+   "ev": "c2cc9dd62475",
+   "estado": "58677552be17"
+  },
+  "v040": {
+   "system": "8958812d84c5",
+   "msgs": "353f7b386c77",
+   "plog": "971c9844cc31",
+   "res": "4f53cda18c2b",
+   "errs": "4f53cda18c2b",
+   "ev": "c2cc9dd62475",
+   "estado": "c280c18714d9"
+  }
+ },
+ "fence/chavesCauda/agenda__listar": {
+  "v030": {
+   "system": "ddb67a41b8e9",
+   "msgs": "5bff258ac381",
+   "plog": "5ba05c672b0f",
+   "res": "6355e2ad4496",
+   "errs": "4f53cda18c2b",
+   "ev": "3c229d915b85",
+   "estado": "7ef4e98ee536"
+  },
+  "v040": {
+   "system": "8958812d84c5",
+   "msgs": "353f7b386c77",
+   "plog": "3f6dcb4c1d97",
+   "res": "6355e2ad4496",
+   "errs": "4f53cda18c2b",
+   "ev": "3c229d915b85",
+   "estado": "50d1723ddd90"
+  }
+ },
+ "fence/chavesCauda/agenda": {
+  "v030": {
+   "system": "ddb67a41b8e9",
+   "msgs": "5bff258ac381",
+   "plog": "e9fcfa7d7779",
+   "res": "055539df4a0b",
+   "errs": "4f53cda18c2b",
+   "ev": "3c229d915b85",
+   "estado": "58677552be17"
+  },
+  "v040": {
+   "system": "8958812d84c5",
+   "msgs": "353f7b386c77",
+   "plog": "73c099062af6",
+   "res": "055539df4a0b",
+   "errs": "4f53cda18c2b",
+   "ev": "3c229d915b85",
+   "estado": "c280c18714d9"
+  }
+ },
+ "fence/chavesCaudaVolatil/nada": {
+  "v030": {
+   "system": "ddb67a41b8e9",
+   "msgs": "5bff258ac381",
+   "plog": "e99cacb02733",
+   "res": "4f53cda18c2b",
+   "errs": "4f53cda18c2b",
+   "ev": "c2cc9dd62475",
+   "estado": "58677552be17"
+  },
+  "v040": {
+   "system": "8958812d84c5",
+   "msgs": "353f7b386c77",
+   "plog": "971c9844cc31",
+   "res": "4f53cda18c2b",
+   "errs": "4f53cda18c2b",
+   "ev": "c2cc9dd62475",
+   "estado": "c280c18714d9"
+  }
+ },
+ "fence/chavesCaudaVolatil/agenda__listar": {
+  "v030": {
+   "system": "ddb67a41b8e9",
+   "msgs": "5bff258ac381",
+   "plog": "5ba05c672b0f",
+   "res": "6355e2ad4496",
+   "errs": "4f53cda18c2b",
+   "ev": "3c229d915b85",
+   "estado": "7ef4e98ee536"
+  },
+  "v040": {
+   "system": "8958812d84c5",
+   "msgs": "353f7b386c77",
+   "plog": "3f6dcb4c1d97",
+   "res": "6355e2ad4496",
+   "errs": "4f53cda18c2b",
+   "ev": "3c229d915b85",
+   "estado": "50d1723ddd90"
+  }
+ },
+ "fence/chavesCaudaVolatil/agenda": {
+  "v030": {
+   "system": "ddb67a41b8e9",
+   "msgs": "5bff258ac381",
+   "plog": "e9fcfa7d7779",
+   "res": "055539df4a0b",
+   "errs": "4f53cda18c2b",
+   "ev": "3c229d915b85",
+   "estado": "58677552be17"
+  },
+  "v040": {
+   "system": "8958812d84c5",
+   "msgs": "353f7b386c77",
+   "plog": "73c099062af6",
+   "res": "055539df4a0b",
+   "errs": "4f53cda18c2b",
+   "ev": "3c229d915b85",
+   "estado": "c280c18714d9"
+  }
  }
 }

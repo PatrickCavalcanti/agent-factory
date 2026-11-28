@@ -22,6 +22,12 @@ import { systemVazio } from '../src/prompt-builder.js';
  * capacidade de conhecimento existir: o teste prova que o código novo produz os mesmos bytes. Mudança legítima de
  * prompt para quem não usa conhecimento é mudança de contrato (CHANGELOG); para regravar de forma explícita:
  *   ATUALIZAR_COMPAT=1 node --test orquestrador/test/compat-sem-conhecimento.test.js
+ *
+ * ÚNICA EXCEÇÃO (DA2, 0.4.0): o que a chave carrega vai para o system no mesmo turno em vez da cauda, também para
+ * capacidade de ação. Só muda para quem usa carga por chave COM a cauda ligada (`VARIANTES_DA2`). Essas variantes guardam
+ * DOIS valores: `v030` (medido na 0.3.0 e NUNCA regravado) e `v040` (o de hoje). O teste confere o `v040` e confere que a
+ * diferença para o `v030` está só no que a DA2 explica (system, mensagens, requisições e estado: o texto muda de lugar);
+ * retornos de ferramenta, erros e eventos não mudam.
  */
 
 const arquivoSnapshot = path.join(path.dirname(fileURLToPath(import.meta.url)), 'compat-sem-conhecimento.snapshot.json');
@@ -87,6 +93,20 @@ const VARIANTES = {
   },
   despejo: { despejo: { despejo: true, cauda: true } },
 };
+// DA2 (0.4.0): o que a chave carrega passa a ir para o system no mesmo turno — também capacidade de AÇÃO. Só muda para
+// quem usa carga por chave COM a cauda ligada; por isso estas variantes têm DOIS valores gravados (`v030`, medido na 0.3.0,
+// e `v040`, o de hoje) e o teste confere que o que mudou é o que a DA2 explica.
+const VARIANTES_DA2 = {
+  chavesCauda: {
+    catalogoDeChaves: ['grafico'], chaves: () => ['grafico'], cargaPorChave: { grafico: ['rel'] },
+    despejo: { despejo: true, cauda: true },
+  },
+  chavesCaudaVolatil: {
+    catalogoDeChaves: ['grafico'], chaves: () => ['grafico'], cargaPorChave: { grafico: ['rel'] },
+    despejo: { despejo: true, cauda: true }, separarSystemVolatil: true,
+  },
+};
+const TODAS = { ...VARIANTES, ...VARIANTES_DA2 };
 const PEDIDOS = [
   [],
   [{ tool: 'load_capability', args: { refs: ['agenda__listar'] } }],
@@ -95,7 +115,7 @@ const PEDIDOS = [
 
 async function medir(protocolo) {
   const saida = {};
-  for (const [nomeDaVariante, extra] of Object.entries(VARIANTES)) {
+  for (const [nomeDaVariante, extra] of Object.entries(TODAS)) {
     for (const cmds of PEDIDOS) {
       const log = [];
       const eventos = [];
@@ -127,6 +147,9 @@ async function medir(protocolo) {
 
 const gravado = () => (fs.existsSync(arquivoSnapshot) ? JSON.parse(fs.readFileSync(arquivoSnapshot, 'utf8')) : {});
 const atuais = {};
+const ehDA2 = (chave) => Object.keys(VARIANTES_DA2).includes(chave.split('/')[1]);
+/** O que a DA2 muda: o lugar do texto (system), o que o modelo lê (mensagens, requisições) e o estado de sessão. */
+const CAMPOS_QUE_A_DA2_MUDA = ['estado', 'msgs', 'plog', 'system'];
 
 for (const protocolo of ['nativo', 'envelope', 'fence']) {
   test(`${protocolo}: host sem capacidade de conhecimento gera os mesmos bytes da 0.3.0 (system, mensagens, requisições, retornos, erros, eventos, estado)`, async () => {
@@ -135,28 +158,43 @@ for (const protocolo of ['nativo', 'envelope', 'fence']) {
     if (atualizar) return;
     const esperado = gravado();
     const chaves = Object.keys(medido);
-    assert.equal(chaves.length, Object.keys(VARIANTES).length * PEDIDOS.length, 'a matriz toda rodou');
+    assert.equal(chaves.length, Object.keys(TODAS).length * PEDIDOS.length, 'a matriz toda rodou');
     const diferencas = [];
     for (const chave of chaves) {
       if (!(chave in esperado)) { diferencas.push(`+ ${chave} (sem valor gravado)`); continue; }
-      for (const campo of Object.keys(esperado[chave])) {
-        if (medido[chave][campo] !== esperado[chave][campo]) diferencas.push(`${chave} → ${campo}: gravado ${esperado[chave][campo]}, medido ${medido[chave][campo]}`);
+      const gravadoDaChave = ehDA2(chave) ? esperado[chave].v040 : esperado[chave];
+      for (const campo of Object.keys(gravadoDaChave)) {
+        if (medido[chave][campo] !== gravadoDaChave[campo]) diferencas.push(`${chave} → ${campo}: gravado ${gravadoDaChave[campo]}, medido ${medido[chave][campo]}`);
       }
       if (medido[chave].err !== undefined) diferencas.push(`${chave} → erro: ${medido[chave].err}`);
+      if (ehDA2(chave)) {
+        // Só a DA2 explica a diferença para a 0.3.0.
+        const v030 = esperado[chave].v030;
+        const mudou = Object.keys(v030).filter((campo) => v030[campo] !== gravadoDaChave[campo]);
+        const inesperado = mudou.filter((campo) => !CAMPOS_QUE_A_DA2_MUDA.includes(campo));
+        if (inesperado.length) diferencas.push(`${chave}: a diferença para a 0.3.0 passou do que a DA2 explica (${inesperado.join(', ')})`);
+        if (!mudou.length) diferencas.push(`${chave}: a variante DA2 não difere da 0.3.0 (o teste deixou de provar a mudança)`);
+      }
     }
     assert.deepEqual(diferencas, [], `o host sem conhecimento mudou:\n${diferencas.join('\n')}`);
   });
 }
 
-test('a matriz gravada cobre os três protocolos e as cinco variantes', () => {
+test('a matriz gravada cobre os três protocolos e as variantes', () => {
   if (atualizar) {
-    fs.writeFileSync(arquivoSnapshot, `${JSON.stringify(atuais, null, 1)}\n`);
+    // O `v030` é a medida da 0.3.0 e nunca se regrava; o `v040` é o de hoje.
+    const antes = gravado();
+    const saida = {};
+    for (const [chave, valor] of Object.entries(atuais)) {
+      saida[chave] = ehDA2(chave) ? { v030: antes[chave]?.v030 ?? valor, v040: valor } : valor;
+    }
+    fs.writeFileSync(arquivoSnapshot, `${JSON.stringify(saida, null, 1)}\n`);
     return;
   }
   const chaves = Object.keys(gravado());
-  assert.equal(chaves.length, 3 * Object.keys(VARIANTES).length * PEDIDOS.length);
+  assert.equal(chaves.length, 3 * Object.keys(TODAS).length * PEDIDOS.length);
   for (const protocolo of ['nativo', 'envelope', 'fence']) {
-    for (const variante of Object.keys(VARIANTES)) {
+    for (const variante of Object.keys(TODAS)) {
       assert.ok(chaves.some((c) => c.startsWith(`${protocolo}/${variante}/`)), `${protocolo}/${variante}`);
     }
   }

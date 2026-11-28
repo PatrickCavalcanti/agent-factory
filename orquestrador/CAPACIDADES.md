@@ -387,6 +387,15 @@ carregar, sem erro nenhum.
 **Exemplo (Ariadne).** `cargaPorChave: { 'tela-mudada': ['olho'], migracao: ['migracao'] }`: um trabalho que
 muda tela já tem o olho carregado; um que mexe em cadastro com dados já tem a capacidade de migração.
 
+**Item de conhecimento e o que a chave carrega (0.4.0).** O valor do mapa também aceita `<capacidade>/<item>`
+(`cadastro: ['guia-cadastro/form_date_input']`), para apontar a unidade menor de uma capacidade de conhecimento
+(§13.4). E o que a chave carrega passa a contar como "no system" **no mesmo turno**, também para capacidade de ação:
+antes, com a cauda ligada, a capacidade carregada pela chave ia para `<manuais_do_turno>` (fora do prefixo de
+cache) e só entrava no system a partir do turno seguinte. Agora as instruções, o índice e as funções `fixa` dela
+sobem direto; função que só a semântica hidratou continua indo para a cauda (palpite). É a **única** mudança de
+comportamento da 0.4.0 para quem não usa conhecimento (CHANGELOG, "Mudado"), e só vale com carga por chave **e**
+cauda ligadas; sem a cauda não havia diferença.
+
 **Por que mora na fábrica.** O estado do kairos antes do primeiro `prepareTurn` é da fábrica (§9); promover de
 fora custaria o segundo `discover()`.
 
@@ -578,7 +587,7 @@ números) é parâmetro.
 Isto vale para quem tem **texto de regra ou de manual que o modelo precisa ler, mas não executar**: padrões de
 tela, formato de relatório, documentação de componente. Sem `tipo: 'conhecimento'` e sem `itens`, nada muda: o
 prompt e os retornos são os de antes, byte a byte (`test/compat-sem-conhecimento.test.js` compara, com valores gravados
-na 0.3.0, o system, as mensagens, as requisições, os retornos, os erros, os eventos e o estado, nos três protocolos).
+na 0.3.0, o system, as mensagens, as requisições, os retornos, os erros, os eventos e o estado, nos três protocolos). A única exceção é a carga por chave com a cauda ligada, onde o que a chave carrega passa a ir direto ao system (§9.1, §13.4).
 
 **O problema.** Uma regra que não serve a TODO trabalho já entra por chave, pela semântica ou a pedido. Mas
 só a *capacidade inteira* sabia entrar assim, e só se tivesse função. O host que queria "carregar a regra do
@@ -718,10 +727,10 @@ capacidades de ação move o corte para cima delas). A fábrica só confere que 
 do corte e vira volátil de fato; a fábrica não recusa (a combinação é escolha do host), mas avisa uma vez na criação do
 orquestrador, por `console.warn` (`[orquestrador] conhecimento: o bloco … declarado 'estavel', fica depois de … e por
 isso é volátil de fato`), nomeando os dois blocos. Só olha os três blocos do conhecimento (índice, guias de piso, guias
-carregados), na função pura `avisosDeClasseDoConhecimento` (`src/conhecimento/config.js`). `tetoSemantico`
-(padrão 8000 caracteres) e `cargaPorFato` são **reservados**: a fábrica os aceita e valida (R15 e R16), mas ainda
-não têm efeito; entram na Fase 2 da 0.4.0 (o teto limitará o que a semântica traz, e `cargaPorFato` dirá ao host que
-referências carregar no turno). Valor inválido ou empate de prioridade: R15 (`REGRAS.md`).
+carregados), na função pura `avisosDeClasseDoConhecimento` (`src/conhecimento/config.js`). `cargaPorFato` carrega
+o que o host chamar de fato (§13.4). `tetoSemantico` (padrão 8000 caracteres) é **reservado**: a fábrica o aceita e
+valida (R15), mas ainda não tem efeito (limitará o que a semântica traz). Valor inválido ou empate de prioridade: R15
+(`REGRAS.md`).
 
 ### 13.2 Onde o conhecimento aparece no prompt
 
@@ -804,3 +813,49 @@ conhecimento carregado: o bloco mostra só o que tem texto, e a linha de quem n�
   o resumo também precisarem ficar escondidos de quem não pode, o host monta o catálogo por ator (uma fábrica por perfil
   de permissão) em vez de depender do `can`, e não põe nada sensível na `descricao` nem no `resumo`.
 - **Sem item listável e sem capacidade fora do piso, o bloco não existe.**
+
+### 13.4 Carga por chave e por fato: o que o host determina entra no system
+
+Um item não fixo só entra no prompt se algo o trouxer. Há cinco entradas, e quatro delas são do host ou do modelo, não
+do ranking:
+
+| Entrada | Quem decide | Onde o texto aparece |
+|---|---|---|
+| **Fixo** | o host, por item (`fixo: true`) | no system, sempre que a capacidade carrega |
+| **Chave** | o host, por mapa (`cargaPorChave`) | no system, **no mesmo turno** |
+| **Fato** | o host, por função (`cargaPorFato(ctx)`) | no system, **no mesmo turno** |
+| **Pedido** | o modelo, pelo nome (`load_capability`) | no retorno agora; no system a partir do turno seguinte |
+| **Semântica** | a nota do item no ranking | com cauda: na cauda; sem cauda: no system |
+
+**Chave.** O valor do mapa `cargaPorChave` aceita `<capacidade>` (a capacidade inteira) e `<capacidade>/<item>` (um item).
+Carregar um item carrega a capacidade dele: o texto-base e os itens fixos entram junto. É a R14 (`REGRAS.md`) que confere,
+na montagem, que o item existe e que a capacidade apontada é de conhecimento.
+
+**Fato.** `config.cargaPorFato(ctx)` devolve, a cada turno, uma lista de referências no mesmo formato. O que é "fato" é do
+host: no Ariadne, o componente que o código do trabalho importa ou que o Plano cita. Diferente da chave, o fato nasce a
+cada turno (pode vir de um banco de dados ou de um arquivo), então **não se confere na montagem**: função que lança,
+resultado que não é lista e referência que não existe vão para `renderErrors` (`ref: 'cargaPorFato'`) e o turno segue sem
+aquele item, a mesma garantia de `config.chaves`. As referências boas do mesmo turno carregam.
+
+**Por que a chave e o fato valem como "no system" no próprio turno (K11).** São fato, não palpite. Com a cauda ligada, a
+separação do que vai ao system e do que vai à mensagem do turno (`separarCauda`) só considerava "no system" o que estava
+carregado no FIM do turno anterior; o que a chave acabara de promover caía na cauda, fora do prefixo de cache, e o prompt
+do chat do Ariadne cresceu em vez de encolher. Agora a chave e o fato somam as capacidades e os itens que trazem ao que
+`separarCauda` já tinha como carregado e hidratado, e o item fixo da capacidade sobe junto (`sobe-junto.js`). A semântica
+continua sendo palpite e continua na cauda.
+
+**O que NÃO muda quando a chave sai.** A chave do turno seguinte pode não ser a mesma. O item já carregado fica no system
+(o acumulador nunca remove sozinho) até o despejo o tirar. Quem tira é o despejo (por uso), nunca a chave.
+
+**O item determinado não disputa o orçamento da semântica.** O contrato dele chega ao turno pelo estado de sessão
+(`contratosDeCarregadas`), e não pelo ranking: não conta no `limiteDeTools` e não pode ser cortado por nota.
+
+**Permissão.** `requires` do item e da capacidade é conferido por `config.can` também aqui: o item ou a capacidade que o
+host nega não é promovido, não entra no system, não aparece em `cargaPorChave`/`cargaPorFato` no rastro (o rastro conta
+só o que carregou) e o fixo negado não sobe junto.
+
+**Rastro.** `aoMontar` e o retorno de `executarTurno` trazem `cargaPorChave: { chave: [referências] }` (só com o campo) e,
+com `cargaPorFato`, `cargaPorFato: [referências]`. As referências são as que o host escreveu.
+
+**Por que mora na fábrica.** Promover no estado do Kairos antes do primeiro `prepareTurn`, separar system de cauda e somar
+o item determinado ao contrato do turno são desta fábrica; o host só diz o que é fato.

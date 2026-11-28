@@ -166,6 +166,13 @@ item.
   `requires: 'admin'` seriam lidos como lista de letras; e o nome acima de 64 caracteres só estouraria no
   registro do Kairos, sem dizer qual item é.
 
+- **R14 — `cargaPorChave` aponta item que não existe** (`src/conhecimento/carga.js`, `validarRefsDeCarga`; extensão
+  da R10). A montagem recusa o valor `<capacidade>/<item>` cujo item não está declarado na capacidade de conhecimento,
+  que aponta item de capacidade de ação (só a de conhecimento tem itens), ou que não é `<capacidade>` nem
+  `<capacidade>/<item>`. O porquê: o mesmo da R10 — nome errado nunca bateria com o item e o texto ficaria sem carregar,
+  sem erro nenhum. A capacidade desconhecida segue com a mensagem da R10. Só confere o mapa; `cargaPorFato` nasce a cada
+  turno e a referência ruim dele vai para `renderErrors`, sem derrubar o turno.
+
 - **R15 — configuração de conhecimento fora do domínio** (`src/conhecimento/config.js`,
   `validarConfigDeConhecimento`). A montagem recusa: `cargaPorFato` que não é função; `conhecimento` que não é
   objeto; `tetoSemantico` que não é inteiro ≥ 0; prioridade (`prioridade`, `prioridadeDoPiso`,
@@ -194,11 +201,9 @@ conhecimento); o índice de conhecimento tem a condição dele (há item listáv
 e não é recusado quando vazio, porque só existe quando há o que listar.
 
 R12, R13, R15, R16 e R17 vêm juntas, num erro só (`capacidade de conhecimento inválida: …`), na montagem do catálogo, depois
-da R10. Capacidade de conhecimento **com** a configuração ausente (valem os padrões) também é conferida contra o
-empate de prioridade; host sem capacidade de conhecimento e sem os campos não passa por nenhuma delas. Não existe
-R14 ainda: o número fica reservado para a recusa de `cargaPorChave` que aponta um item que não existe, que chega com a
-carga por chave de item (Fase 2 da 0.4.0). `cargaPorFato` e `tetoSemantico` são aceitos e validados (R15 e R16), mas ainda
-sem efeito.
+da R10. A R14 vem com a R10 (`cargaPorChave inválida: …`). Capacidade de conhecimento **com** a configuração ausente
+(valem os padrões) também é conferida contra o empate de prioridade; host sem capacidade de conhecimento e sem os campos
+não passa por nenhuma delas. `tetoSemantico` é aceito e validado (R15), mas ainda sem efeito.
 
 ## Outras garantias do motor (não são recusa)
 

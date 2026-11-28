@@ -32,7 +32,8 @@ import { avisosDeClasseDoConhecimento, normalizarConhecimento, validarConfigDeCo
 import { textoDoItem, textoDaCapacidade, semLinhaDeExecucao, textoNaoDisponivel, textoItemInexistente } from './conhecimento/pedido.js';
 import { contribuicaoDoIndiceDeCapacidades, foraDoPisoComFuncao } from './indice-de-capacidades.js';
 import { contribuicaoDoIndiceDeConhecimento } from './conhecimento/indice.js';
-import { validarCargaPorChave, capacidadesDaCarga } from './carga-por-chave.js';
+import { validarCargaPorChave } from './carga-por-chave.js';
+import { resolverCarga } from './conhecimento/carga.js';
 import { conferirTetoDoSystem, validarTetoDoSystem } from './teto-do-system.js';
 import { registrarCasoDoTurno, refsPorNomeChamado } from './registro-de-casos.js';
 import { normalizarCorte, validarCorteDeFuncao, embrulharRefinadorDeTool, carregadasNoInicioDoTurno } from './corte-de-funcao.js';
@@ -1531,6 +1532,12 @@ export function criarOrquestrador(config) {
   // Capacidades de conhecimento por id (`load_capability` com o id, recusa de item, carga do fecho).
   const conhecimentoPorId = new Map(config.capacidades.filter(ehConhecimento).map((cap) => [cap.id, cap]));
   const itensDe = (cap) => (Array.isArray(cap?.itens) ? cap.itens : []);
+  /** Por capacidade de conhecimento, os ids dos itens (R14 e a carga por chave e por fato). */
+  const idsDosItensPorCapacidade = new Map([...conhecimentoPorId].map(([id, cap]) => [id, new Set(itensDe(cap).map((item) => item.id))]));
+  const catalogoDeCarga = {
+    idsDeAcao: new Set(config.capacidades.filter((cap) => !ehConhecimento(cap)).map((cap) => cap.id)),
+    conhecimento: idsDosItensPorCapacidade,
+  };
   const nomeDoItem = (cap, item) => nomeExposto(cap.id, item.id, { prefixar: cap.prefixarTools !== false });
   const textoDoItemDeConhecimento = async (item) => (typeof item.texto === 'function' ? item.texto() : item.texto);
   // Permissão do conhecimento. O `requires` da capacidade e o do item valem os DOIS, cada um conferido por `config.can`
@@ -1727,12 +1734,13 @@ export function criarOrquestrador(config) {
       // não bateu" e a capacidade nunca seria carregada, sem erro nenhum.
       const errosDaCarga = validarCargaPorChave(
         config.cargaPorChave, config.catalogoDeChaves, new Set(config.capacidades.map((cap) => cap.id)),
-        typeof config.chaves === 'function',
+        typeof config.chaves === 'function', idsDosItensPorCapacidade,
       );
       if (errosDaCarga.length) {
         throw new Error(
           `cargaPorChave inválida: ${errosDaCarga.join('; ')}. A carga por chave só vale para chaves do `
-          + '`catalogoDeChaves` e ids de capacidades declaradas, com `chaves` dizendo as do turno; um nome errado '
+          + '`catalogoDeChaves` e ids de capacidades declaradas (ou itens de capacidade de conhecimento, '
+          + '`<capacidade>/<item>`), com `chaves` dizendo as do turno; um nome errado '
           + 'nunca bateria com o turno e a capacidade ficaria sem carregar, sem erro nenhum.',
         );
       }
@@ -2143,6 +2151,37 @@ export function criarOrquestrador(config) {
     // até o processo reiniciar. Resetar antes dá à PRÓXIMA chamada uma tentativa nova.
     catalogo = promessa.catch((err) => { catalogo = null; throw err; });
     return catalogo;
+  }
+
+  /**
+   * Carga por chave e por fato deste turno (`conhecimento/carga.js`). `cargaPorFato` é chamada com o `ctx` do turno; erro
+   * dela, lista que não é lista e referência que não existe vão para `erros` (viram `renderErrors`) e o turno segue. O que
+   * o `can` do host nega não é carregado: o texto negado não pode chegar ao system nem ao rastro.
+   * @param {object} ctx
+   * @param {string[]} chavesDoTurno
+   * @param {Array<{ref: string, error: string}>} erros mutado in-place
+   */
+  async function calcularCargaDoTurno(ctx, chavesDoTurno, erros) {
+    let fatos = [];
+    if (typeof config.cargaPorFato === 'function') {
+      try {
+        const bruto = await config.cargaPorFato(ctx);
+        if (Array.isArray(bruto)) fatos = bruto;
+        else erros.push({ ref: 'cargaPorFato', error: 'devolveu algo que não é uma lista de referências' });
+      } catch (erro) {
+        erros.push({ ref: 'cargaPorFato', error: String(erro?.message ?? erro) });
+      }
+    }
+    const pode = (capId, itemId) => {
+      const cap = conhecimentoPorId.get(capId);
+      if (!cap) return true;
+      if (itemId === null) return capPodeParaOHost(cap, ctx);
+      const item = itensDe(cap).find((i) => i.id === itemId);
+      return item ? itemPodeParaOHost(cap, item, ctx) : false;
+    };
+    const resolvida = resolverCarga({ mapa: config.cargaPorChave, chavesDoTurno, fatos, catalogo: catalogoDeCarga, pode });
+    for (const e of resolvida.erros) erros.push({ ref: 'cargaPorFato', error: e.error });
+    return resolvida;
   }
 
   /** Índice completo do registry — a ponte suprime o `#index` de tool hidratada
@@ -3038,8 +3077,6 @@ export function criarOrquestrador(config) {
     const { chaves: chavesDesteTurno, erros: errosDeChaves } = chavesAtivas
       ? chavesDoTurnoMemo(ctx)
       : { chaves: [], erros: [] };
-    // Carga por chave: o que as chaves deste turno carregam (calculado uma vez; vira promoção mais abaixo).
-    const cargaDoTurno = config.cargaPorChave ? capacidadesDaCarga(config.cargaPorChave, chavesDesteTurno) : null;
     const refsComChaveQueEntraram = comChave
       .filter((c) => contribuicaoBateComChaves(c, chavesDesteTurno)).map((c) => c.ref);
     const refsComChaveQueFicaram = comChave
@@ -3076,6 +3113,13 @@ export function criarOrquestrador(config) {
     const itensDeConversa = [];
     // Os erros de `config.chaves` (lançou, chave fora do catálogo) saem em `renderErrors` junto dos de leitura.
     const errosDeLeituraSemantica = [...errosDeChaves];
+    // Carga por chave e por fato (0.4.0): o que as chaves e o fato deste turno carregam, calculado uma vez (vira promoção
+    // mais abaixo). O fato é do host e pode falhar: o erro vai para `renderErrors` e o turno segue sem ele.
+    const cargaDoTurno = config.cargaPorChave || config.cargaPorFato
+      ? await calcularCargaDoTurno(ctx, chavesDesteTurno, errosDeLeituraSemantica)
+      : null;
+    const capacidadesDaCargaDoTurno = cargaDoTurno?.capacidades ?? [];
+    const refsDeItemDaCargaDoTurno = cargaDoTurno?.refsDeItem ?? [];
     for (const c of contribuicoesSemanticas) {
       try {
         const content = await c.read(ctx);
@@ -3598,7 +3642,7 @@ export function criarOrquestrador(config) {
     // dependem do texto). `cargaPorChave` foi conferida na montagem: todo id é de capacidade declarada.
     // `promocoesDasFontes` fica só com o que as FONTES pediram: o rastro `promocoes.fontes` é de fonte, e o que a chave
     // carregou já sai em `cargaPorChave`. O que vai ao estado (e ao espaço do loop) é a união das duas.
-    const promocoesDoTurno = new Set([...promocoesDasFontes, ...(cargaDoTurno?.ids ?? [])]);
+    const promocoesDoTurno = new Set([...promocoesDasFontes, ...capacidadesDaCargaDoTurno]);
     const estadoKairosDoTurno = promocoesDoTurno.size
       ? { ...estadoAnterior.kairos, loadedProviders: [...new Set([...estadoAnterior.kairos.loadedProviders, ...promocoesDoTurno])] }
       : estadoAnterior.kairos;
@@ -4334,7 +4378,12 @@ export function criarOrquestrador(config) {
     const nomeDaFuncao = (providerId, key) => nomeExposto(providerId, key, { prefixar: prefixarPorCapacidade.get(providerId) ?? true });
     // R-1 (revisão 2): conhecimento que o `can` do host nega AGORA não volta pelo estado salvo (o contrato é lido do
     // registro, sem passar pelo `can`). Só conhecimento: ref de função de ação não é tocada (`conhecimentoNegado` dá `false`).
-    const estadoSemNegados = { kairos: { hydratedTools: (estadoAnterior?.kairos?.hydratedTools ?? []).filter((r) => !conhecimentoNegado(r, ctx)) } };
+    // Os itens que a chave e o fato trazem neste turno entram na MESMA lista (o contrato deles chega ao turno sem depender
+    // de nota do ranking: item determinado não disputa o orçamento da semântica).
+    const hidratadasDoEstado = refsDeItemDaCargaDoTurno.length
+      ? [...new Set([...(estadoAnterior?.kairos?.hydratedTools ?? []), ...refsDeItemDaCargaDoTurno])]
+      : (estadoAnterior?.kairos?.hydratedTools ?? []);
+    const estadoSemNegados = { kairos: { hydratedTools: hidratadasDoEstado.filter((r) => !conhecimentoNegado(r, ctx)) } };
     const contratosExtras = await contratosDeCarregadas(manager, estadoSemNegados, blocks.turn, nomeDaFuncao);
     // Correção B (fluxo de bug, spec 2026-09-22 §6.4): contrato das funções que o loop do Jev
     // executou com sucesso NESTE turno, e das que ele escolheu e não executou (`paraOModelo`,
@@ -4355,7 +4404,16 @@ export function criarOrquestrador(config) {
     // "Sobe junto" (spec 2026-10-29 §4.2), só com a cauda ligada: as fixas (e as acompanhantes delas) de capacidade que JÁ está
     // no system têm o manual no system, não na cauda. Entram aqui para o contrato chegar ao turno mesmo que o discover não
     // o tenha hidratado; quem decide que sobem é o `separarCauda`, que só promove de capacidade carregada (`sobeJunto`).
-    const sobeJuntoDoTurno = sobeJuntoNaEntrada({ cauda: despejoCfg.cauda, capacidades: config.capacidades, carregados: estadoAnterior.kairos?.loadedProviders });
+    // O que a chave e o fato trazem é fato, não palpite (K11): conta como "no system" NO PRÓPRIO turno, e não só a partir do
+    // fim do turno anterior. Sem isto, com a cauda ligada, a capacidade e o item que a chave acabou de carregar iam para
+    // `<manuais_do_turno>`, fora do prefixo de cache. Vale também para capacidade de ação (DA2): as instruções, o índice e as
+    // funções fixas dela sobem junto; função que só a semântica hidratou continua indo à cauda.
+    const carregadosNoSystem = capacidadesDaCargaDoTurno.length
+      ? [...new Set([...(estadoAnterior.kairos?.loadedProviders ?? []), ...capacidadesDaCargaDoTurno])]
+      : (estadoAnterior.kairos?.loadedProviders ?? []);
+    // Fixo que o host nega (`requires` do item) não sobe: o contrato dele não pode chegar ao system por este caminho.
+    const sobeJuntoDoTurno = sobeJuntoNaEntrada({ cauda: despejoCfg.cauda, capacidades: config.capacidades, carregados: carregadosNoSystem })
+      .filter((ref) => !conhecimentoNegado(ref, ctx));
     const contratosDoLoopNesteTurno = await contratosDoLoop(manager, [...refsComManualDoLoop, ...refsAcompanhantesDoTurno, ...sobeJuntoDoTurno], [...blocks.turn, ...contratosExtras], nomeDaFuncao);
 
     // Cauda efêmera (spec 2026-10-29 §4.1): o que a seleção trouxe e o modelo ainda não usou vai para a mensagem do
@@ -4403,8 +4461,8 @@ export function criarOrquestrador(config) {
       turno: turnoDoTurno,
       system: blocks.system,
       piso: pisoIds,
-      carregados: new Set(estadoAnterior.kairos?.loadedProviders ?? []),
-      hidratadas: new Set(estadoAnterior.kairos?.hydratedTools ?? []),
+      carregados: new Set(carregadosNoSystem),
+      hidratadas: new Set(hidratadasDoEstado),
       comManual: new Set(estadoAnterior.system.capacidades.flatMap((c) => c.funcoes.filter((f) => f.manual).map((f) => f.ref))),
       exigeSinalForte: exigeSinalForte(estadoDoDespejo, { m: despejoCfg.m }),
       sinalForte: sinalForteAgora,
@@ -4610,7 +4668,9 @@ export function criarOrquestrador(config) {
           ? { chaves: { doTurno: chavesDesteTurno, entraram: refsComChaveQueEntraram, ficaram: refsComChaveQueFicaram } }
           : {}),
         // Carga por chave: o que cada chave do turno carregou (só com `config.cargaPorChave`).
-        ...(cargaDoTurno ? { cargaPorChave: cargaDoTurno.porChave } : {}),
+        ...(config.cargaPorChave ? { cargaPorChave: cargaDoTurno.porChave } : {}),
+        // Carga por fato: as referências que o fato do turno carregou (só com `config.cargaPorFato`).
+        ...(config.cargaPorFato ? { cargaPorFato: cargaDoTurno.porFato } : {}),
         // Corte de função: as decisões deste turno (só com `config.corteDeFuncao`).
         ...(corteDoTurno ? { corteDeFuncao: corteDoTurno.registro } : {}),
         discover: prepared.discoverResult,
@@ -5156,7 +5216,9 @@ export function criarOrquestrador(config) {
         resultado,
         texto,
         // Carga por chave: o que cada chave do turno carregou (só com `config.cargaPorChave`).
-        ...(cargaDoTurno ? { cargaPorChave: cargaDoTurno.porChave } : {}),
+        ...(config.cargaPorChave ? { cargaPorChave: cargaDoTurno.porChave } : {}),
+        // Carga por fato: as referências que o fato do turno carregou (só com `config.cargaPorFato`).
+        ...(config.cargaPorFato ? { cargaPorFato: cargaDoTurno.porFato } : {}),
         // Corte de função: as decisões deste turno (só com `config.corteDeFuncao`).
         ...(corteDoTurno ? { corteDeFuncao: corteDoTurno.registro } : {}),
         // A-I6: `true` quando o laço estourou `maxIteracoes` e o turno foi concluído por
