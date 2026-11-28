@@ -781,4 +781,9 @@ conhecimento carregado: o bloco mostra só o que tem texto, e a linha de quem n�
 - **A posição e a classe são do host:** `conhecimento.prioridadeDoIndice` (padrão `prioridadeDasCapacidades - 0.4`)
   e `conhecimento.classeDoIndice` (padrão `'estavel'`; `'volatil'` faz o corte do system cair antes do índice).
   Entra na mesma validação de empate das demais contribuições estáveis (R15).
+- **O índice lista o que o host nega, de propósito.** Como o índice de capacidades (§11), ele é calculado uma vez, na
+  montagem, sem olhar o `can` do turno (que é por pedido e muda a cada ator): item e capacidade com `requires` aparecem
+  nele com o nome e o resumo, para qualquer ator. O **texto** nunca sai sem o `can` (§13.1): o `load_capability` devolve
+  "não está disponível" para o que o host nega. Se o nome e o resumo do item também precisarem ficar escondidos de
+  quem não pode, o host monta o catálogo por ator (uma fábrica por perfil de permissão) em vez de depender do `can`.
 - **Sem item listável e sem capacidade fora do piso, o bloco não existe.**

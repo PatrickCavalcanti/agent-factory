@@ -150,7 +150,7 @@ export function validarNomesDeConhecimento(capacidades, nomeExposto) {
     if (ehConhecimento(cap) || !Array.isArray(cap?.tools)) continue;
     for (const tool of cap.tools) {
       const nome = seguro(cap.id, tool?.name, cap.prefixarTools !== false);
-      if (nome) funcoes.set(nome, [...(funcoes.get(nome) ?? []), `a função "${tool.name}" da capacidade "${cap.id}"`]);
+      if (nome) funcoes.set(nome, [...(funcoes.get(nome) ?? []), `função "${tool.name}" (capacidade "${cap.id}")`]);
     }
   }
   /** @type {Map<string, string[]>} */
@@ -159,7 +159,7 @@ export function validarNomesDeConhecimento(capacidades, nomeExposto) {
     for (const item of Array.isArray(cap.itens) ? cap.itens : []) {
       if (typeof item?.id !== 'string') continue;
       const nome = seguro(cap.id, item.id, cap.prefixarTools !== false);
-      if (nome) itens.set(nome, [...(itens.get(nome) ?? []), `o item "${item.id}" da capacidade de conhecimento "${cap.id}"`]);
+      if (nome) itens.set(nome, [...(itens.get(nome) ?? []), `item "${item.id}" (capacidade de conhecimento "${cap.id}")`]);
     }
   }
   const erros = [];
