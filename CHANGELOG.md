@@ -3,6 +3,144 @@
 Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versões por tag `vX.Y.Z`,
 consumidas por `git+https://github.com./PatrickCavalcanti/agent-factory.git#semver:^X.Y.Z`.
 
+## [0.4.0] — 2026-11-28
+
+**Capacidade de conhecimento.** Um terceiro tipo de capacidade, ao lado da de ação: texto que o modelo lê e não executa
+(padrões de tela, formato de relatório, documentação de componente), com um texto-base e **itens** que entram fixos, por
+chave, por fato, pela semântica ou a pedido, e saem pelo despejo. Tudo é opt-in: **host que não declara
+`tipo: 'conhecimento'` nem os campos novos roda o turno da 0.3.0, byte a byte, com duas exceções: a DA2 (em "Mudado") e a
+correção do `can` (em "Corrigido", só para quem tem `can` negando algo)**. O porquê
+de cada peça está em [`orquestrador/CAPACIDADES.md`](./orquestrador/CAPACIDADES.md) §13 e em
+[`orquestrador/ARCHITECTURE.md`](./orquestrador/ARCHITECTURE.md) §3; o guia de adoção para o Igris, em
+[`MIGRACAO-IGRIS.md`](./MIGRACAO-IGRIS.md) §9.
+
+### Adicionado
+
+- **Capacidade de conhecimento** (`tipo: 'conhecimento'`, `itens: [{ id, titulo?, resumo, texto, semanticText?, exemplos?,
+  fixo?, requires? }]`, `instrucoes` como texto-base). O item é registrado no Kairos como uma função sem execução, então
+  ganha nota própria, hidratação, `load_capability` e estado de sessão sem mudar o Kairos. `fixo` é `false` por padrão,
+  também em capacidade de piso. Executar um item devolve `{ erro: 'item_de_conhecimento', mensagem }`.
+- **Pedido pelo `load_capability`**: o item pelo nome (traz o texto-base uma vez e os itens fixos) e a capacidade pelo id
+  (texto-base, fixos e a lista dos outros). Item inexistente lista os da capacidade. `can`/`requires` valem na capacidade e
+  no item, em todo caminho que devolve texto.
+- **Bloco próprio no system** (`<knowledge>`, tags em `nomes.conhecimento` e `nomes.itemDeConhecimento`): seção estável para
+  os guias de piso (texto-base e fixos) e seção volátil para os carregados, depois do corte estável; itens na ordem
+  declarada. **Índice de conhecimento** (`<knowledge_index>`): uma linha por item não fixo, calculado uma vez, dentro do
+  prefixo estável, independente de `indiceDeCapacidades`.
+- **Lugar e classe de cada bloco são do host** (`config.conhecimento`): `prioridade`, `prioridadeDoPiso`,
+  `prioridadeDoIndice`, `classe`, `classeDoPiso`, `classeDoIndice`, `cabecalhoDoIndice`. Padrões: índice a
+  `prioridadeDasCapacidades − 0,4` (estável), guias de piso `+ 0,25` (estável), guias carregados `+ 0,5` (volátil).
+- **Carga por chave e por fato**: `cargaPorChave` aceita `<capacidade>/<item>`; novo `config.cargaPorFato(ctx)` devolve
+  as referências que o host chama de fato neste turno (erro vai para `renderErrors`, sem derrubar o turno). `aoMontar` e
+  o retorno trazem `cargaPorFato`.
+- **Tetos por tipo**: função por contagem (`limiteDeTools`), item da semântica por tamanho (`conhecimento.tetoSemantico`,
+  padrão 8000 caracteres, `0` = nenhum item pela semântica). Fixo e determinado (chave, fato, pedido) não contam. O Kairos
+  recebe a soma e a fábrica reaplica cada teto. `aoMontar` ganha `conhecimento: { itensCortados, funcoesCortadas }`.
+- **Cauda e cartão com itens**: o item da cauda sai em `<item>` com legenda própria (`LEGENDA_CAUDA_COM_ITENS`, exportada por
+  `despejo/cauda`); o cartão da capacidade de conhecimento candidata mostra `Itens sugeridos` e nunca a lista inteira
+  (`conteudoComItensSugeridos`, `legendaDoCartao(formato, { temConhecimento })`).
+- **Uso e despejo por item**: o item sem uso há mais de `x` mensagens sai sozinho (a capacidade fica com o texto-base e os
+  fixos); chave, fato, pedido e declaração em `_contribuicoes_usadas` contam como uso (`comportamento.itensDeclarados`).
+- **Decisor e calibração**: a fábrica marca o item em `meta.conhecimento` no refinador de `tool` do host, e o decisor
+  pergunta "o texto vai ser necessário?" (`perguntaDeItem`, exportada por `decisoes/refinadores`); a calibração conta os
+  exemplos dos itens à parte (`exemplosDosItens`, `resumo.exemplosDeItens`).
+- **Subpath novo** `@okds/agent-factory/conhecimento` (`ehConhecimento`, `validarConhecimento`,
+  `validarNomesDeConhecimento`, `itemParaTool`, `recusaDeItem`, `refsDeConhecimento`).
+
+### Recusas novas de montagem (só para quem usa o campo)
+
+- **R12:** capacidade de conhecimento mal formada (`tipo` inválido, com `tools`, `itens` em capacidade de ação, sem
+  texto-base e sem item).
+- **R13:** item inválido (`id` fora do padrão, com `__` ou repetido; `resumo` vazio ou com quebra de linha; `texto`
+  inválido; `fixo` que não é booleano; `titulo`, `semanticText`, `exemplos` e `requires` fora do formato; nome exposto
+  acima de 64 caracteres).
+- **R14:** `cargaPorChave` aponta item que não existe, ou item de capacidade de ação.
+- **R15:** `config.conhecimento` ou `cargaPorFato` fora do domínio (inclui o empate de prioridade entre os blocos).
+- **R16:** `conhecimento` ou `cargaPorFato` sem nenhuma capacidade de conhecimento.
+- **R17:** id de capacidade de conhecimento igual ao nome exposto de função ou de item.
+- Os layouts `diario` e `lista-fixa` **recusam** capacidade de conhecimento (só o `agrupado` a trata).
+
+### Mudado
+
+- **O que a chave carrega conta como "no system" no mesmo turno, também para capacidade de ação (decisão DA2).** Com a
+  cauda ligada, a capacidade carregada por `cargaPorChave` ia para `<manuais_do_turno>` (a mensagem do turno, fora do
+  prefixo de cache) e só entrava no system no turno seguinte; agora as instruções, o índice e as funções `fixa` dela
+  entram direto no system. Função que só a semântica hidratou continua indo para a cauda. **Só muda para quem usa
+  `cargaPorChave` com `despejo.cauda`**, e o texto passa de lugar (system, mensagens, requisições e estado de sessão mudam;
+  retornos de ferramenta, erros e eventos não). `test/compat-sem-conhecimento.test.js` guarda os dois valores
+  (`v030` e `v040`) dessas variantes e prova que os demais 45 casos ficaram iguais à 0.3.0.
+
+### Corrigido (revisão da Fase 2)
+
+- **Segurança: o `can` do host vale na carga por chave e no "sobe junto", também para capacidade de ação.** A carga por
+  chave de uma capacidade de ação não conferia `requires`, e o "sobe junto" da cauda só filtrava conhecimento: o manual da
+  função `fixa` que o `can` negava (pelo `requires` da capacidade ou da função) chegava ao system, e dali ao estado de
+  sessão e ao turno seguinte. Agora a capacidade negada não é promovida, o que o host nega não sobe junto (turno e estado)
+  e o contrato que o estado traz de um turno anterior passa pelo mesmo gate (`funcaoNegadaPeloHost`). **Muda os bytes só
+  de quem tem `can` negando algo que estava carregado**; o host que não nega nada fica igual (o snapshot
+  `compat-sem-conhecimento` não mudou). A mesma fuga existia na 0.3.0 quando o estado de sessão já trazia a capacidade
+  carregada; fechou junto.
+
+- **Tetos por tipo: a fábrica não reordena mais as funções pela nota crua (B2).** Com conhecimento no catálogo, o teto de
+  função cortava pela nota do `explain`; sem refinador de `tool` o Kairos não estampa nota (contrato dele) e a ordem do
+  provider decidia, e com refinador a reordenação desfazia a escolha do refinador. Agora o corte é na ordem que o Kairos
+  entregou. Sem refinador do host e com item não fixo, a fábrica registra um refinador de `tool` **neutro** (devolve a
+  proposta do Kairos), o Kairos entrega na ordem da nota e a fábrica devolve a lista na ordem do host sem conhecimento.
+  O refinador do host vê das funções o mesmo que veria sem conhecimento (ver B, na revisão 2, abaixo). Resultado: o conjunto e
+  a ordem das funções hidratadas com `limiteDeTools = L` são os do mesmo host sem conhecimento, nos três protocolos, sem
+  refinador do host e com ele. **Custo:** com o neutro o Kairos pontua as funções das capacidades candidatas (até 8) a cada turno. O neutro não
+  aparece em `refino`. O item cortado e a função cortada ganham `reason` no `explain` (`teto semântico` e `orçamento`).
+  `aplicarTetosPorTipo` deixou de receber `notaPorRef`.
+
+- **`cargaPorFato` com valor que não serializa (BigInt, objeto circular, objeto sem protótipo) não derruba mais o turno (M1):**
+  a mensagem de erro da referência cai em `String(ref)` e, por fim, num marcador; o erro vai para `renderErrors`.
+
+- **Cartão: o que o host nega sai antes do corte em 5 sugestões (M3).** `funcoesSugeridasDaCapacidade` ganhou o 4º
+  parâmetro `permitida`; antes o filtro vinha depois do corte e podia deixar o cartão sem sugestão.
+
+- **Removido `capacidadesDaCarga` (`orquestrador/src/carga-por-chave.js`, M4):** não tinha chamador desde que a carga passou a
+  ser calculada por `resolverCarga` (chave e fato juntos). Não fazia parte do contrato público (o snapshot não mudou).
+
+### Corrigido (revisão 2 da Fase 2)
+
+- **Segurança: o `can` do host vale para o nome que o modelo pede e para o que já está no system (A); o loop do Jev e o acompanhante estão no item seguinte.** O Kairos só confere o
+  `requires` da **função**: com o `requires` da **capacidade** negado, `load_capability` devolvia as instruções e o manual e
+  `call_capability` **executava** a função; nos protocolos envelope e fence a chamada direta pelo nome não conferia `requires`
+  nenhum. Agora a capacidade ou a função que o `can` nega não se carrega (texto vazio, o mesmo que o Kairos devolve para o nome
+  que recusa por permissão), não executa (`call_capability` responde `permissão negada para <ref>`, como o dispatcher do
+  Kairos) e não conta como uso; vale nos três protocolos e para as formas de nome que o Kairos aceita (ref, nome exposto,
+  chave). E o que o `can` nega **sai do system acumulado** no turno seguinte (permissão revogada no meio da sessão: cartão,
+  instruções, índice e manual), em vez de ficar até o fim da sessão. A mesma fuga existia na `0.3.0`. **Muda os bytes só de
+  quem tem `can` negando algo**; `compat-sem-conhecimento` não mudou.
+- **Segurança: o `can` do host vale no loop do Jev e no acompanhante.** O espaço do loop trazia a função e a capacidade que o `can` nega: o Jev executava a função negada (também pela `intencaoAnterior`, inclusive intenção de um turno em que o `can` liberava e agora está revogado) e o modelo lia o manual dela; e, sem loop, a função negada que entra como acompanhante (`acompanha` ou `view.exibir: 'auto'`) de uma função liberada hidratada tinha o manual completo no system. Agora o espaço do loop só tem o que o `can` permite, `executar` recusa a negada com `permissão negada` (segunda barreira), a intenção e o conjunto de manuais (loop, acompanhantes e "sobe junto") passam por `funcaoNegadaPeloHost`. Existia na `0.3.0`. **Muda os bytes só de quem tem `can` negando algo**; `compat-sem-conhecimento`, `contrato` e `pureza` seguem verdes e o snapshot não mudou. Fora do alcance desta correção: o array `tools` da requisição nos protocolos envelope e fence lista nome e descrição curta de toda tool registrada, inclusive a negada (a chamada é barrada na execução); isso vem da `0.3.0` e não é manual.
+- **O refinador de `tool` escolhe as mesmas funções com e sem conhecimento no catálogo (B).** O item ocupava posição e vaga no
+  que o refinador via, e o `refinadorDeFuncoes` do Jev contava item e função juntos em `maxFull` e em `enviar`. Agora o
+  refinador do host recebe as funções **primeiro**, com as posições contadas como se o item não existisse, `caps` sem a parte
+  do item e o item **depois**; o do Jev conta só funções em `maxFull` e em `enviar` (o item tem o teto por tamanho, da
+  fábrica; `criarRefinadorJev` ganhou `tetos.contam`). Provado com três capacidades de função de notas próximas e uma de
+  conhecimento, nos três protocolos e L de 1 a 6, para o refinador neutro, o que promove candidata, o **posicional** ("os dois
+  primeiros") e o do Jev com `maxFull` 2 e 4: conjunto e ordem das funções iguais em todos (`conhecimento-funcoes-iguais`).
+  Quem decide pela posição também fica igual; a escolha só difere se o refinador decidir **por item** (o que ele faz com o
+  item é dele).
+- **`refino` e `explain` não contam como mudança do refinador o rebaixamento que a fábrica faz (C).** As funções além de
+  `limiteDeTools` voltam a candidatas antes de o refinador ver a lista, mas o `explain` as mostrava propostas como `full` e
+  finais como `candidate`, e o `refino.porAnel.tool.mudancas` as registrava. Agora o `proposedTier` delas é `candidate`.
+- **O refinador neutro da fábrica não aparece nos eventos que o host observa (D).** `eventosDoKairos` (no `aoMontar` e no
+  retorno) não traz o `refiner.applied`/`refiner.fallback` do anel `tool` quando o refinador é o neutro. **Fica à mostra, por
+  desenho:** o `explain` do anel `tool` ganha `scores`, `tier`, `proposedTier` e entradas das candidatas (o Kairos só estampa
+  nota no ramo "com refinador"; o cartão sugerido lê o mesmo `explain`), o caso de treino (`aoRegistrarCaso`) herda essas
+  notas e o `can` do host é chamado mais vezes. É informação a mais, não mudança de escolha.
+
+### Atenção
+
+- Em `0.x` o `^` não atravessa minor: o host que estava em `^0.3.0` precisa trocar para `^0.4.0`.
+- O **Igris** usa `layoutDasCapacidades: 'lista-fixa'`, que recusa capacidade de conhecimento. Para adotar o tipo ele precisa
+  de uma decisão (`MIGRACAO-IGRIS.md` §9); até lá a `0.4.0` não o afeta, salvo a DA2 se ele usar `cargaPorChave` com cauda
+  (hoje não usa).
+- O snapshot do contrato público ganhou `./conhecimento` e os exports `LEGENDA_CAUDA_COM_ITENS`, `perguntaDeItem` e
+  `exemplosDosItens`.
+- Peer dependencies: `@okds/kairos` `>=0.840.261021 <0.842.0`, `genos-orchestrator` `^0.3.12` (não mudaram).
+
 ## [0.3.0] — 2026-11-27
 
 Peças que estavam coladas no Igris e as que o Ariadne precisa (índice, carga por chave, corte de função, fiação do

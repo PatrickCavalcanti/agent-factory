@@ -60,7 +60,7 @@ de recalcular um conteúdo que nunca chegaria a renderizar de qualquer forma).
 `false` é resposta; silêncio não é — `montarCatalogo` recusa a montagem e
 nomeia o `ref` que falta (`src/index.js`). **Exceção:** contribuição com `chaves`
 não declara `volatil` — ela é volátil por definição, e o valor declarado, se vier,
-é ignorado (`src/index.js:95`; `CHANGELOG.md` 0.2.5). Quando o discover é pulado por texto
+é ignorado (`src/index.js:102`; `CHANGELOG.md` 0.2.5). Quando o discover é pulado por texto
 trivial, só o volátil é recalculado — o resto é reexibido como estava
 (`refsVolateisDeclaradas`, unida com `config.refsVolateis` no ponto de uso).
 
@@ -75,15 +75,15 @@ valor novo. Pode confiar nos dois sentidos, não só no de recalcular.
 
 Cada uma vale só para quem usa o mecanismo: sem `chaves` em nenhuma contribuição, nada disto
 roda e o host não muda (`CHANGELOG.md` 0.2.5; `src/chaves.js:60`). A montagem chama as três
-conferências em ordem — forma e nome, prioridade, refs semânticos (`src/index.js:1870`,
-`src/index.js:1879`, `src/index.js:1890`) — e recusa antes de o turno rodar. O porquê de cada recusa está no item; o argumento "o erro só
+conferências em ordem — forma e nome, prioridade, refs semânticos (`src/index.js:2052`,
+`src/index.js:2061`, `src/index.js:2072`) — e recusa antes de o turno rodar. O porquê de cada recusa está no item; o argumento "o erro só
 apareceria no meio da sessão, quando a chave entrasse" vale **só para a colisão de `priority`**:
 ela estoura no `acumular` quando os dois blocos têm conteúdo ao mesmo tempo, e com contribuição
 por chave isso acontece no meio da sessão (`src/chaves.js:48-52`).
 
 - **`chaves` só vale em contribuição de piso (`floor: true`).** Chave é o critério do piso; a
   contribuição `floor: false` já tem o dela, a relevância pelo canal de conversa
-  (`src/chaves.js:24`; `src/index.js:115-122`).
+  (`src/chaves.js:24`; `src/index.js:122-129`).
 - **`chaves: []` é recusado.** Lista vazia nunca bate (`some` sobre lista vazia dá falso:
   `src/chaves.js:8-12`), então a contribuição jamais entraria. Para "entra sempre", omita o campo
   (`src/chaves.js:25`).
@@ -102,14 +102,14 @@ por chave isso acontece no meio da sessão (`src/chaves.js:48-52`).
   `chave/<kind>/<origem>.<id>` com três segmentos, único entre si e sem colidir com os refs já
   ocupados no canal de conversa. O porquê: item de conversa com `ref` fora do formato é rejeitado
   **em silêncio** pelo kairos (só um rastro no explain), e o host acreditaria ter entregue conteúdo
-  que nunca chegou ao prompt (`src/chaves.js:99-128`; `src/index.js:87-93`).
+  que nunca chegou ao prompt (`src/chaves.js:99-128`; `src/index.js:94-100`).
 
 ### Recusas da 0.3.0 — peças novas (só para quem liga o campo)
 
 Cada uma vale só para quem liga o campo correspondente: sem ele, nada roda e o host não muda.
 
 - **R9 — `indiceDeCapacidades` ligado sem capacidade fora do piso.** A montagem recusa quando
-  nenhuma capacidade tem `piso: false` com ao menos uma função (`src/index.js:1550-1556`). O porquê: o
+  nenhuma capacidade tem `piso: false` com ao menos uma função (`src/index.js:1661-1667`). O porquê: o
   índice só lista capacidade que o ranking pode deixar de fora. Sem nenhuma, o bloco sairia vazio, e o
   host acharia que a rede de segurança da descoberta existe sem ela existir. A recusa transforma
   esquecimento em erro de montagem. Ver `CAPACIDADES.md` §11.
@@ -141,6 +141,69 @@ Cada uma vale só para quem liga o campo correspondente: sem ele, nada roda e o 
   `src/index.js` na montagem do catálogo). O porquê: `conferirTetoDoSystem` ignora teto inválido de
   propósito (defesa na medição), e sem a recusa quem digitou o valor errado ficaria sem teto e sem aviso.
   O teto em si continua sendo aviso, não recusa (`ARCHITECTURE.md` §3).
+
+### Recusas da 0.4.0 — capacidade de conhecimento (só para quem declara `tipo` ou `itens`)
+
+Valem só para quem usa a capacidade de conhecimento (`CAPACIDADES.md` §13). Sem `tipo: 'conhecimento'` e sem
+`itens`, nada disto roda e o host não muda. As mensagens saem juntas, num erro só, e nomeiam a capacidade e o
+item.
+
+- **R12 — capacidade de conhecimento mal formada** (`src/conhecimento/declaracao.js`, `validarConhecimento`).
+  A montagem recusa: `tipo` fora de `acao | conhecimento`; capacidade de conhecimento com `tools` não vazio;
+  `itens` em capacidade que não é de conhecimento; `itens` que não é lista; capacidade de conhecimento sem
+  texto-base (`instrucoes` com texto) **e** sem item. O porquê: os tipos não se misturam — função tem
+  execução, item é só texto, e misturar os dois deixaria o modelo executar texto ou ler função; e uma
+  capacidade sem texto-base nem item carregaria um bloco vazio, e o host acharia que entregou regra.
+
+- **R13 — item inválido** (mesma função). A montagem recusa: `id` fora de `/^[a-z0-9_]+$/`, com `__` ou
+  repetido na capacidade; `resumo` que não é texto não vazio ou tem quebra de linha; `texto` que não é texto
+  não vazio nem função; `fixo` presente que não é booleano; `titulo` presente vazio ou com quebra de linha;
+  `semanticText` presente vazio; `exemplos` ou `requires` presentes que não são lista de textos não vazios; e o
+  nome exposto `<capacidade>__<item>` com mais de 64 caracteres. O porquê: o `id` vira o nome que o modelo copia
+  (`<capacidade>__<item>`, e `__` é o separador, então um `id` com ele não teria fronteira); o `resumo` e o
+  `titulo` entram na linha do índice, e uma quebra de linha quebra o "uma linha por item"; `fixo: 'sim'` seria
+  lido como verdadeiro por `if (item.fixo)` e viraria pino sem o host ter escolhido; `exemplos: 'uma frase'` ou
+  `requires: 'admin'` seriam lidos como lista de letras; e o nome acima de 64 caracteres só estouraria no
+  registro do Kairos, sem dizer qual item é.
+
+- **R14 — `cargaPorChave` aponta item que não existe** (`src/conhecimento/carga.js`, `validarRefsDeCarga`; extensão
+  da R10). A montagem recusa o valor `<capacidade>/<item>` cujo item não está declarado na capacidade de conhecimento,
+  que aponta item de capacidade de ação (só a de conhecimento tem itens), ou que não é `<capacidade>` nem
+  `<capacidade>/<item>`. O porquê: o mesmo da R10 — nome errado nunca bateria com o item e o texto ficaria sem carregar,
+  sem erro nenhum. A capacidade desconhecida segue com a mensagem da R10. Só confere o mapa; `cargaPorFato` nasce a cada
+  turno e a referência ruim dele vai para `renderErrors`, sem derrubar o turno.
+
+- **R15 — configuração de conhecimento fora do domínio** (`src/conhecimento/config.js`,
+  `validarConfigDeConhecimento`). A montagem recusa: `cargaPorFato` que não é função; `conhecimento` que não é
+  objeto; `tetoSemantico` que não é inteiro ≥ 0; prioridade (`prioridade`, `prioridadeDoPiso`,
+  `prioridadeDoIndice`) que não é número; classe (`classe`, `classeDoPiso`, `classeDoIndice`) que não é
+  `'estavel'` nem `'volatil'`; e **empate de prioridade** entre o bloco de capacidades de ação, o
+  índice de conhecimento, os guias de piso, os guias carregados e as contribuições de piso estáveis do host. O
+  porquê: o empate de prioridade estoura no `acumular`, no meio da sessão, quando o segundo bloco ganha
+  conteúdo (`chaves.js`, mesma razão da recusa de prioridade das contribuições por chave); aqui vira erro de
+  montagem. Uma posição fora do domínio nunca seria "corrigida" em silêncio, porque o lugar de cada bloco é
+  escolha do host.
+
+- **R16 — `conhecimento` ou `cargaPorFato` sem nenhuma capacidade de conhecimento.** A montagem recusa. O
+  porquê: campo ligado sem efeito esconde esquecimento (a mesma lógica da R9): o host acharia que a carga de
+  guias funciona sem existir guia nenhum.
+
+- **R17 — nome de conhecimento que colide** (`src/conhecimento/declaracao.js`, `validarNomesDeConhecimento`). A
+  montagem recusa: o id de uma capacidade de conhecimento igual ao nome exposto de uma função (capacidade de ação
+  com `prefixarTools: false`) ou de um item (capacidade de conhecimento com `prefixarTools: false`); e item sem
+  prefixo cujo nome é igual ao de uma função ou de outro item. O porquê: o `load_capability` aceita o id de uma
+  capacidade de conhecimento e o nome de uma função ou item, e a fábrica trata o id **antes** do Kairos; com o
+  mesmo nome nos dois lados o id sequestra o pedido da função (o modelo pede a função e recebe o guia). Função
+  prefixada (o padrão) não colide, porque o nome exposto é `<capacidade>__<função>`.
+
+A R9 **não muda**: ela e o índice de capacidades olham só capacidade de ação (`foraDoPisoComFuncao` ignora a de
+conhecimento); o índice de conhecimento tem a condição dele (há item listável ou capacidade de conhecimento fora do piso)
+e não é recusado quando vazio, porque só existe quando há o que listar.
+
+R12, R13, R15, R16 e R17 vêm juntas, num erro só (`capacidade de conhecimento inválida: …`), na montagem do catálogo, depois
+da R10. A R14 vem com a R10 (`cargaPorChave inválida: …`). Capacidade de conhecimento **com** a configuração ausente
+(valem os padrões) também é conferida contra o empate de prioridade; host sem capacidade de conhecimento e sem os campos
+não passa por nenhuma delas.
 
 ## Outras garantias do motor (não são recusa)
 
@@ -298,7 +361,7 @@ o card de sempre), `funcoesSugeridas` e `nenhum`.
 
 - **Valor fora dos três é recusado.** `cartaoSugerido` diferente de `completo`, `funcoesSugeridas`
   ou `nenhum` lança `cartaoSugerido inválido: "<valor>" (use …)` na montagem do orquestrador, antes
-  do turno (`src/cartao-sugerido.js:13-15`; chamada em `src/index.js:1449`). Ausente ou `null` vale
+  do turno (`src/cartao-sugerido.js:13-15`; chamada em `src/index.js:1480`). Ausente ou `null` vale
   `completo`.
 
 - **`funcoesSugeridas`:** o card traz só os nomes das funções que o anel `tool` marcou para o
@@ -307,7 +370,7 @@ o card de sempre), `funcoesSugeridas` e `nenhum`.
   para a capacidade, o card diz a frase fixa `Capacidade sugerida; funções no índice de capacidades.`
   (`src/cartao-sugerido.js:8`, `src/cartao-sugerido.js:43-45`). A legenda de `candidatos` muda junto:
   manda carregar o manual pelo **nome da função**, nunca pelo nome da capacidade
-  (`src/cartao-sugerido.js:47-65`).
+  (`src/cartao-sugerido.js:55-94`).
 - **Por que existe (medido no Igris):** os cartões sugeridos eram 55–90% da mensagem do turno —
   14 a 27 mil caracteres por turno, nunca em cache — e o modelo não usou nenhum deles, enquanto os
   nomes das funções já estão no índice de capacidades (spec do Igris

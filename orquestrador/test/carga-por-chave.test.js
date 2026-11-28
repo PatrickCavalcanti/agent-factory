@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { z } from 'zod';
 import { criarOrquestrador } from '../src/index.js';
 import { systemVazio } from '../src/prompt-builder.js';
-import { validarCargaPorChave, capacidadesDaCarga } from '../src/carga-por-chave.js';
+import { validarCargaPorChave } from '../src/carga-por-chave.js';
 
 const ids = new Set(['olho', 'migracao', 'projeto']);
 const catalogo = ['tela-mudada', 'migracao', 'cadastro'];
@@ -42,19 +42,6 @@ test('recusa lista vazia ou que não é lista', () => {
 test('mapa ausente ou vazio não recusa nada', () => {
   assert.deepEqual(validarCargaPorChave(undefined, undefined, ids), []);
   assert.deepEqual(validarCargaPorChave({}, undefined, ids), []);
-});
-
-test('capacidades do turno: união, sem repetição, na ordem do mapa', () => {
-  const mapa = { 'tela-mudada': ['olho'], migracao: ['migracao', 'olho'] };
-  assert.deepEqual(capacidadesDaCarga(mapa, ['migracao', 'tela-mudada', 'cadastro']), {
-    ids: ['olho', 'migracao'],
-    porChave: { 'tela-mudada': ['olho'], migracao: ['migracao', 'olho'] },
-  });
-});
-
-test('capacidades do turno: sem chave do mapa no turno, nada', () => {
-  assert.deepEqual(capacidadesDaCarga({ 'tela-mudada': ['olho'] }, ['cadastro']), { ids: [], porChave: {} });
-  assert.deepEqual(capacidadesDaCarga(undefined, ['cadastro']), { ids: [], porChave: {} });
 });
 
 // --- integração ------------------------------------------------------------------------------------------

@@ -38,9 +38,10 @@ export function registrarTurno(estado, { mensagem, system, usadas = [], caudaIds
   for (const u of usadas) {
     usadasCaps.add(u.capId);
     if (itens[u.capId]) itens[u.capId] = { ...itens[u.capId], ultimoUso: mensagem };
-    if (itens[u.ref]) itens[u.ref] = { ...itens[u.ref], ultimoUso: mensagem };
+    // `ref` nulo = uso da capacidade inteira (a carga por chave ou por fato apontou a capacidade, sem item).
+    if (typeof u.ref === 'string' && itens[u.ref]) itens[u.ref] = { ...itens[u.ref], ultimoUso: mensagem };
     delete descartadas[u.capId];
-    delete descartadas[u.ref];
+    if (typeof u.ref === 'string') delete descartadas[u.ref];
   }
   const caudaSemUso = {};
   for (const capId of caudaIds) {
@@ -60,9 +61,16 @@ const parado = (item, mensagem, x) => mensagem - (item.ultimoUso ?? item.entrouE
 /**
  * Capacidades do system sem uso pelo modelo há mais de X mensagens. Piso e `sticky` nunca.
  * Função não sai sozinha (spec §5.1, R4): enquanto a capacidade fica, nenhum manual dela é marcado — só a capacidade
- * inteira ociosa. `funcoes` segue no retorno (sempre vazio) porque `despejar` e `registrarDescarte` ainda a aceitam.
+ * inteira ociosa. `funcoes` fica vazio para capacidade de AÇÃO e segue no retorno porque `despejar` e `registrarDescarte` o aceitam.
+ *
+ * ITEM de conhecimento (0.4.0): numa capacidade de conhecimento que FICA (usada, ou segurada pela chave ou pelo fato), o
+ * item com manual, não fixo e sem uso há mais de X mensagens é marcado em `funcoes` e sai sozinho; o texto-base e os
+ * fixos ficam. Item é texto que custa milhares de caracteres e some do índice de conhecimento só como texto (a linha
+ * continua lá); função é curta e a capacidade a usa como um todo (R4). Piso e `sticky` valem igual (nada sai); fixo nunca.
+ *
+ * @param {{ ids: ReadonlySet<string>, fixos: ReadonlySet<string> }} [e.conhecimento] capacidades de conhecimento e refs fixas
  */
-export function descartaveis(estado, { mensagem, system, x, piso, porCapacidade }) {
+export function descartaveis(estado, { mensagem, system, x, piso, porCapacidade, conhecimento }) {
   const capacidades = [];
   const funcoes = [];
   for (const cap of system.capacidades) {
@@ -72,7 +80,13 @@ export function descartaveis(estado, { mensagem, system, x, piso, porCapacidade 
     const xc = regra.x ?? x;
     if (!xc) continue;
     const itemCap = estado.itens[cap.id];
-    if (itemCap && parado(itemCap, mensagem, xc)) capacidades.push(cap.id);
+    if (itemCap && parado(itemCap, mensagem, xc)) { capacidades.push(cap.id); continue; }
+    if (!conhecimento?.ids.has(cap.id)) continue;
+    for (const f of cap.funcoes) {
+      if (!f.manual || conhecimento.fixos?.has(f.ref)) continue;
+      const itemRef = estado.itens[f.ref];
+      if (itemRef && parado(itemRef, mensagem, xc)) funcoes.push(f.ref);
+    }
   }
   return { capacidades, funcoes };
 }

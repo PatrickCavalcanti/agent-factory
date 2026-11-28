@@ -33,11 +33,20 @@
     "toolsExpostas",
     "tudoPiso"
   ],
+  "./conhecimento": [
+    "ehConhecimento",
+    "itemParaTool",
+    "recusaDeItem",
+    "refsDeConhecimento",
+    "validarConhecimento",
+    "validarNomesDeConhecimento"
+  ],
   "./calibracao": [
     "MIN_PROVIDERS_PARA_Z",
     "PARAMETROS_PADRAO",
     "calibrarLimiares",
     "exemplosDasCapacidades",
+    "exemplosDosItens",
     "percentil"
   ],
   "./cache-exemplos": [
@@ -103,6 +112,7 @@
     "despejar"
   ],
   "./despejo/cauda": [
+    "LEGENDA_CAUDA_COM_ITENS",
     "LEGENDA_CAUDA_PADRAO",
     "caudaParaOProximo",
     "herdarCauda",
@@ -405,6 +415,7 @@
     "PADRAO_SKILL",
     "PADRAO_TOOL",
     "criarRefinadorJev",
+    "perguntaDeItem",
     "refinadorDeCapacidades",
     "refinadorDeFuncoes",
     "refinadorDeHabilidades",

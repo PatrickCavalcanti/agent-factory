@@ -6,6 +6,12 @@ const semIndice = (ref) => (ref.endsWith('#index') ? ref.slice(0, -'#index'.leng
 export const LEGENDA_CAUDA_PADRAO = 'Manuais trazidos para este pedido; estas funções podem ser chamadas agora. As que você usar passam a ficar no contexto fixo da conversa; as que não usar saem em breve.';
 
 /**
+ * Legenda quando a cauda leva também ITEM de conhecimento (0.4.0): item é texto para ler, não função. Só é usada quando há
+ * item na cauda; sem item a legenda é a de sempre (`LEGENDA_CAUDA_PADRAO`), byte a byte.
+ */
+export const LEGENDA_CAUDA_COM_ITENS = 'Manuais e textos de conhecimento trazidos para este pedido; as funções podem ser chamadas agora, e os itens são texto para ler (não se executam). O que você usar passa a ficar no contexto fixo da conversa; o que não usar sai em breve.';
+
+/**
  * `cardsDeCarregadas` (opcional): cards que o host tirou do `turno` por a capacidade constar em `providers.load`.
  * `sobeJunto` (opcional, Set de refs): fixas e acompanhantes que sobem com a capacidade que está no system (`sobe-junto.js`).
  * @returns {{ indice: any[], turno: any[], system: any[], cauda: Array<{ id: string, descricao: string|null, funcoes: Array<{ ref: string, nome: string, indice: string, manual?: string }> }>, cortadasPorSinal: string[] }}
@@ -82,15 +88,26 @@ export function separarCauda(e) {
 
 const attr = (v) => String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;');
 
-export function renderizarCauda(cauda, { legenda = LEGENDA_CAUDA_PADRAO } = {}) {
+/**
+ * @param {Array<{ id: string, descricao: string|null, funcoes: Array<{ ref: string, nome: string, indice: string, manual?: string }> }>} cauda
+ * @param {{ legenda?: string, ehItem?: (ref: string) => boolean, tagDoItem?: string }} [opcoes]
+ *   `ehItem` (0.4.0): diz quais refs são item de conhecimento; o texto deles sai em `<item>` (`tagDoItem`) e, havendo algum
+ *   na cauda, a legenda padrão vira `LEGENDA_CAUDA_COM_ITENS`. Sem `ehItem` nada muda.
+ */
+export function renderizarCauda(cauda, { legenda, ehItem, tagDoItem = 'item' } = {}) {
   if (!cauda.length) return '';
+  const temItem = typeof ehItem === 'function' && cauda.some((c) => c.funcoes.some((f) => f.manual && ehItem(f.ref)));
+  const legendaFinal = legenda ?? (temItem ? LEGENDA_CAUDA_COM_ITENS : LEGENDA_CAUDA_PADRAO);
   const caps = cauda.map((c) => {
     const linhas = c.funcoes.map((f) => `- ${f.nome} — ${f.indice}`).join('\n');
-    const manuais = c.funcoes.filter((f) => f.manual).map((f) => `<function name="${attr(f.nome)}">\n${f.manual.trim()}\n</function>`);
+    const manuais = c.funcoes.filter((f) => f.manual).map((f) => {
+      const tag = typeof ehItem === 'function' && ehItem(f.ref) ? tagDoItem : 'function';
+      return `<${tag} name="${attr(f.nome)}">\n${f.manual.trim()}\n</${tag}>`;
+    });
     const corpo = [c.descricao?.trim(), linhas, ...manuais].filter(Boolean).join('\n\n');
     return `<capability name="${attr(c.id)}">\n${corpo}\n</capability>`;
   });
-  return `<manuais_do_turno>\n${legenda}\n\n${caps.join('\n\n')}\n</manuais_do_turno>`;
+  return `<manuais_do_turno>\n${legendaFinal}\n\n${caps.join('\n\n')}\n</manuais_do_turno>`;
 }
 
 /** Nomes expostos chamáveis por estarem na cauda (terceira fonte do gate, spec §4.3). */

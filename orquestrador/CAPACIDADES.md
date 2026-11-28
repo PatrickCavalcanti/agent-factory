@@ -315,13 +315,13 @@ O que interessa aqui é `fonte.selecionar`: uma função da própria capacidade 
 
 1. A fábrica chama `fonte.selecionar(ctx, { vetor1, embedar, capacidadesCarregadas })` de cada capacidade
    com fonte, em paralelo, com prazo próprio (`prazoDaFonteMs`, 800 ms; fonte lenta ou que lança entra sem
-   seleção e nunca derruba o turno) (`src/index.js:3016-3026`; JSDoc de `prazoDaFonteMs`, `src/index.js:503-508`).
+   seleção e nunca derruba o turno) (`src/index.js:3393-3403`; JSDoc de `prazoDaFonteMs`, `src/index.js:525-530`).
 2. A função devolve uma `Selecao`. O campo `carregar` é uma lista de **ids de capacidade**.
 3. A fábrica junta os ids conhecidos (id desconhecido não promove e sai em `renderErrors`:
-   `src/index.js:3087-3096`) e os põe em `loadedProviders` do **estado do kairos**, antes do primeiro
-   `prepareTurn` do turno (`src/index.js:3324-3327`; a chamada está em `src/index.js:3360-3364`). Não há
+   `src/index.js:3464-3473`) e os põe em `loadedProviders` do **estado do kairos**, antes do primeiro
+   `prepareTurn` do turno (`src/index.js:3699-3703`; a chamada está em `src/index.js:3737-3741`). Não há
    segundo `prepareTurn` por causa disso: o id em `loadedProviders` é hidratado (índice e instruções) no mesmo
-   `discover()`, como um provider carregado num turno anterior (`src/index.js:3307-3314`).
+   `discover()`, como um provider carregado num turno anterior (`src/index.js:3684-3691`).
 
 **O que chega com a capacidade.** Carregar a capacidade traz as funções `fixa` dela — o mínimo, que chega
 com manual (§4; `ARCHITECTURE.md` §4: `pinned` hidrata sempre que o provider carrega). O resto das funções
@@ -341,7 +341,7 @@ A decisão do dono foi tornar isso determinístico, sem depender da nota (spec d
 **Por que mora na fábrica, e não no host.** O ponto de entrada é o estado do kairos antes do primeiro
 `prepareTurn`, e esse estado é da fábrica. Promover depois custaria um segundo `discover()`: era o que o
 antigo passo das fontes e o gancho `aoDescobrir` faziam, e a spec de refinadores (R10) removeu
-(`src/index.js:3305-3314`; §6.1).
+(`src/index.js:3682-3691`; §6.1).
 
 **Quando usar.** Quando o host conhece uma regra que não depende do que o ranking acha. O Igris usa para
 URL na mensagem; o chat do Dev Mode do Ariadne usa para `anexos` e `relatorio` (`carregarQuando` traduzido
@@ -387,6 +387,15 @@ carregar, sem erro nenhum.
 **Exemplo (Ariadne).** `cargaPorChave: { 'tela-mudada': ['olho'], migracao: ['migracao'] }`: um trabalho que
 muda tela já tem o olho carregado; um que mexe em cadastro com dados já tem a capacidade de migração.
 
+**Item de conhecimento e o que a chave carrega (0.4.0).** O valor do mapa também aceita `<capacidade>/<item>`
+(`cadastro: ['guia-cadastro/form_date_input']`), para apontar a unidade menor de uma capacidade de conhecimento
+(§13.4). E o que a chave carrega passa a contar como "no system" **no mesmo turno**, também para capacidade de ação:
+antes, com a cauda ligada, a capacidade carregada pela chave ia para `<manuais_do_turno>` (fora do prefixo de
+cache) e só entrava no system a partir do turno seguinte. Agora as instruções, o índice e as funções `fixa` dela
+sobem direto; função que só a semântica hidratou continua indo para a cauda (palpite). É a **única** mudança de
+comportamento da 0.4.0 para quem não usa conhecimento (CHANGELOG, "Mudado"), e só vale com carga por chave **e**
+cauda ligadas; sem a cauda não havia diferença.
+
 **Por que mora na fábrica.** O estado do kairos antes do primeiro `prepareTurn` é da fábrica (§9); promover de
 fora custaria o segundo `discover()`.
 
@@ -396,7 +405,7 @@ fora custaria o segundo `discover()`.
 
 Isto vale para quem **declara capacidades semânticas** (`piso: false`) e liga `despejo.cauda` e/ou
 `despejo.despejo` (os dois desligados por padrão; defaults em `src/despejo/config.js`, tabela em
-[`ARCHITECTURE.md`](./ARCHITECTURE.md) §3). Desligado, o turno é byte a byte o de antes (`src/index.js:17-18`).
+[`ARCHITECTURE.md`](./ARCHITECTURE.md) §3). Desligado, o turno é byte a byte o de antes (`src/index.js:18-19`).
 
 **O problema.** O system é append-only: capacidade ou manual que entra não sai mais, usado ou não. O Igris
 mediu o efeito numa sessão: 9 capacidades viraram 20, o system foi de 169 mil para 386 mil caracteres e
@@ -411,7 +420,7 @@ cerca de 161 mil entraram sem nunca ser usadas (spec do Igris
   podem ser chamadas agora; as que ele usar passam a ficar no contexto fixo e as que não usar saem em breve
   (`LEGENDA_CAUDA_PADRAO`, `src/despejo/cauda.js:6`).
 - **Só o que o modelo usou sobe ao system.** Uso = função que o **modelo executou** com sucesso, mais o que
-  ele carregou por `load_capability` (`usadasDoTurno`, `src/despejo/costura.js:99-108`). Função recusada não
+  ele carregou por `load_capability` (`usadasDoTurno`, `src/despejo/costura.js:114-125`). Função recusada não
   conta (`usosDoTurno`, `src/despejo/registro-de-uso.js:8-20`; `CHANGELOG.md` 0.2.1). A execução do Jev não
   conta como uso do modelo; só vira uso se o modelo a **declarar** em `_contribuicoes_usadas` (linha
   `idsDeclaradosNoTurno` em [`ARCHITECTURE.md`](./ARCHITECTURE.md) §3; `src/despejo/comportamento.js:65-88`, `97-101`, `109-114`;
@@ -420,32 +429,33 @@ cerca de 161 mil entraram sem nunca ser usadas (spec do Igris
 - **`fixa` e `acompanha` sobem junto.** Com a capacidade no system, as funções `fixa` dela sobem para o
   system, e as `acompanha` de uma função promovida (usada ou carregada) ou fixa sobem com ela. Não é
   transitivo: a acompanhante da acompanhante não sobe. Nunca traz capacidade para o system: a fixa de uma
-  capacidade que só está na cauda continua na cauda (`src/despejo/sobe-junto.js:1-8`).
+  capacidade que só está na cauda continua na cauda (`src/despejo/sobe-junto.js:1-11`).
 - **Capacidade ociosa sai inteira (`despejo.despejo`).** Capacidade do system sem uso há mais de `x`
   mensagens (padrão 8) vira descartável e sai **em lote**, quando a conta do cache compensa
   (`r × D × H ≥ (w − r) × S`: o ganho de não pagar o texto parado contra o custo de reescrever o prefixo do
-  cache) **ou, sem fazer a conta, quando a pausa desde a última chamada ao modelo chega a `pausaMin` minutos (motivo `pausa`; `src/index.js:4211`;
+  cache) **ou, sem fazer a conta, quando a pausa desde a última chamada ao modelo chega a `pausaMin` minutos (motivo `pausa`; `src/index.js:4658`;
   o cache provavelmente já esfriou) ou não há system anterior (motivo `sem-cache`)** (`src/despejo/conta.js:30-33`;
-  `src/despejo/conta.js:1-38`; `src/despejo/registro-de-uso.js:60-78`). **Função não sai sozinha**:
-  enquanto a capacidade fica, nenhum manual dela é marcado, só a capacidade inteira ociosa
-  (`src/despejo/registro-de-uso.js:60-64`). `sticky: true` e `sessionBehavior.evictAfterIdleTurns: null`
+  `src/despejo/conta.js:1-38`; `src/despejo/registro-de-uso.js:73-92`). **Função não sai sozinha**:
+  enquanto a capacidade **de ação** fica, nenhum manual dela é marcado, só a capacidade inteira ociosa
+  (`src/despejo/registro-de-uso.js`, `descartaveis`). **O item de conhecimento sai sozinho**, item a item, em capacidade de
+  conhecimento que fica (§13.6). `sticky: true` e `sessionBehavior.evictAfterIdleTurns: null`
   impedem o despejo; um número em `evictAfterIdleTurns` troca o `x` daquela capacidade
-  (`src/index.js:4181-4188`).
-- **Piso nunca sai** (`src/despejo/registro-de-uso.js:60-64`; `src/index.js:1472-1473`).
+  (`src/index.js:4619-4626`).
+- **Piso nunca sai** (`src/despejo/registro-de-uso.js:77`; `src/index.js:1528-1529`).
 - **O que saiu é avisado, e a volta exige convicção.** O aviso `<descartadas>` lista só o que já foi usado e
   manda carregar de volta com `load_capability` (`src/despejo/aviso.js`). Capacidade descartada, ou que
   passou `m` mensagens (padrão 2) na cauda sem uso, só volta à cauda com **sinal forte** da seleção:
-  confiança do refinador ≥ 0,4 ou z ≥ 2,5 (`src/despejo/registro-de-uso.js:99-106`;
+  confiança do refinador ≥ 0,4 ou z ≥ 2,5 (`src/despejo/registro-de-uso.js:113-120`;
   `src/despejo/costura.js:24-35`; `src/despejo/config.js:16`). O que o loop do Jev trouxe neste turno nunca é
-  despejado nele (`protecaoDoDespejo`, `src/despejo/costura.js:50-69`).
+  despejado nele (`protecaoDoDespejo`, `src/despejo/costura.js:53-73`).
 - **Continuação curta.** A cauda do turno anterior vale por mais um turno quando este é continuação dele
   ("posso enviar?" → "sim"): turno trivial, veto de trivial por continuidade do host, ou pista de contexto
-  aplicada (`ehContinuacaoCurta`, `src/despejo/costura.js:78-87`).
+  aplicada (`ehContinuacaoCurta`, `src/despejo/costura.js:84-93`).
 
 **Por que mora na fábrica.** O acumulador do prompt, o estado do kairos e a medição do cache são daqui; a
 decisão de "o que sai do system" e "o que o cache perde" usa os três ao mesmo tempo
-(`src/index.js:4181-4228`). O host entrega só as medidas do cache (`entrada.medidasDoCache`: modelo, chamadas
-por mensagem, razão tokens/caractere, última chamada; `src/index.js:4201-4213`).
+(`src/index.js:4619-4675`). O host entrega só as medidas do cache (`entrada.medidasDoCache`: modelo, chamadas
+por mensagem, razão tokens/caractere, última chamada; `src/index.js:4648-4660`).
 
 **O que isto não faz.** Não tira piso, não tira função isolada e não age com os interruptores desligados. Os
 números (`x`, `m`…) foram calibrados numa simulação do Igris em 29/10; a spec original dizia 5 e 3
@@ -571,3 +581,423 @@ refinador do host: o corte vale depois dele. Não entra nos anéis `provider`, `
 parte que decide, o refinador embrulhado, a base do fim do turno anterior e o registro por chamada dependem
 do estado do kairos e do `prepareTurn`, que são da fábrica; o que muda de host para host (as listas e os
 números) é parâmetro.
+
+
+## 13. Capacidade de conhecimento (0.4.0)
+
+Isto vale para quem tem **texto de regra ou de manual que o modelo precisa ler, mas não executar**: padrões de
+tela, formato de relatório, documentação de componente. Sem `tipo: 'conhecimento'` e sem `itens`, nada muda: o
+prompt e os retornos são os de antes, byte a byte (`test/compat-sem-conhecimento.test.js` compara, com valores gravados
+na 0.3.0, o system, as mensagens, as requisições, os retornos, os erros, os eventos e o estado, nos três protocolos). A única exceção é a carga por chave com a cauda ligada, onde o que a chave carrega passa a ir direto ao system (§9.1, §13.4).
+
+**O problema.** Uma regra que não serve a TODO trabalho já entra por chave, pela semântica ou a pedido. Mas
+só a *capacidade inteira* sabia entrar assim, e só se tivesse função. O host que queria "carregar a regra do
+gráfico só quando o trabalho tem gráfico" montava o seu mecanismo ao lado da fábrica: o texto escapava da
+conta de cache, do despejo e da cauda (no chat do Ariadne, o que a chave carregou foi para a cauda da
+mensagem, fora do prefixo cacheável, e o prompt cresceu em vez de encolher). E a chave trazia o *grupo
+inteiro*: 40 mil caracteres de documentação de 26 componentes para um pedido que usa 5.
+
+**O que é.** Um terceiro tipo de capacidade, ao lado da de ação:
+
+| | Capacidade de ação | Capacidade de conhecimento |
+|---|---|---|
+| Unidade menor | função (tem execução) | **item** (só texto) |
+| O que carrega junto | `instrucoes` | **texto-base** (o mesmo campo: `instrucoes`) |
+| "Sempre com a capacidade" | `fixa` (herda o piso) | `fixo` (**padrão `false`**, também em capacidade de piso) |
+| O modelo executa | sim | **nunca**: tentar devolve `item_de_conhecimento` |
+
+```js
+{
+  id: 'guia-cadastro',
+  tipo: 'conhecimento',
+  descricao: 'Padrões de tela de cadastro.',
+  semanticText: '…',                       // como em qualquer capacidade semântica
+  instrucoes: 'os padrões do grupo…',      // texto-base: entra sempre que a capacidade carrega
+  itens: [
+    { id: 'form_date_input', titulo: 'FormDateInput',
+      resumo: 'campo de data, civil ou instante',     // UMA linha: é a linha do índice
+      texto: '…documentação completa…',                // ou () => string | Promise<string>
+      semanticText: '…', exemplos: ['…'], fixo: false, requires: [] },
+  ],
+}
+```
+
+Campos do item (`ItemDeConhecimento`, JSDoc em `capacidades.js`): `id`, `titulo` (padrão: o `id`), `resumo`,
+`texto`, `semanticText`, `exemplos`, `fixo`, `requires`. Forma e recusas R12, R13 e R17 em `REGRAS.md` (R17: o id de
+uma capacidade de conhecimento não pode ser igual ao nome exposto de uma função, que é o que `prefixarTools: false`
+produz; o id é tratado antes do Kairos e sequestraria o pedido).
+
+**Como funciona por baixo.** O item é registrado no Kairos **como uma função sem execução** (`itemParaTool` em
+`src/conhecimento/declaracao.js`): o `contract` é o texto do item (sem a seção de argumentos — item não tem
+parâmetros), `effect: 'read'`, `pinned` só com `fixo: true`, e o `handler` só recusa. Assim o item ganha, sem
+mecanismo novo, nota própria no anel de funções, hidratação, `load_capability`, `search_capabilities` e o
+estado de sessão. O Kairos não muda. A fábrica só trata o que difere: validação, o que `toolsExpostas` pula
+(item nunca é executável em protocolo nenhum), bloco próprio no system, índice, carga por chave e por fato,
+teto por tamanho e despejo por item (as partes seguintes desta seção).
+
+**Capacidade de conhecimento sem item** (só texto-base) registra um provedor com `tools: []`. O Kairos aceita
+e emite as instruções quando ela carrega (medido em `test/conhecimento-sonda-kairos.test.js`). Quem recusava
+era a fábrica; a recusa de "sem tools" vale só para a capacidade de ação.
+
+**Por que `fixo` não herda o piso.** A função herda o piso porque o mínimo de uma capacidade quase
+sempre é necessário junto. Item não: se herdasse, "piso" voltaria a significar "tudo sempre" e a capacidade de
+conhecimento de piso carregaria todos os itens em todo turno, que é exatamente o problema. Quem quer um item
+sempre presente marca `fixo: true`, uma decisão por item (e, no Ariadne, uma conta medida: o item é fixo quando
+deixá-lo parado custa menos do que o turno a mais de pedi-lo).
+
+**Por que mora na fábrica.** A mecânica de carregar, pedir, indexar e despejar um trecho de texto é a mesma
+que a fábrica já faz para função, e depende do estado do Kairos, do acumulador do prompt e da conta de cache,
+que são daqui. O host só entrega o conteúdo (o que é cada item e quando vale).
+
+### 13.1 Como o modelo pede conhecimento
+
+O modelo usa o `load_capability` de sempre, de dois jeitos:
+
+- **Um item, pelo nome** (`guia-cadastro__form_date_input`, a key, ou a ref interna): o retorno é o texto do
+  item, com o cabeçalho no nome exposto. Carregar um item carrega a capacidade dele: o texto-base vem junto
+  **uma vez** (é o mesmo mecanismo das instruções das capacidades de ação) e também os **itens fixos** da
+  capacidade que ainda não estão ao alcance do modelo, antes do item pedido (ordem: texto-base, fixos, item). Um
+  fixo já está ao alcance quando o system o tem (capacidade de piso, ou carregada em turno anterior), quando o
+  `load_capability` já o trouxe neste turno ou quando o pedido foi pelo id; nesses casos não se repete. A linha
+  "Para executar: call_capability…" do Kairos sai, porque item não se executa; se na mesma chamada vier uma
+  função, a linha fica (vale para a função).
+- **Um item que não existe** (`guia-cadastro__nao_existe`, a forma interna `guia-cadastro/tool/nao_existe`): se o
+  prefixo é o de uma capacidade de conhecimento, o retorno diz que o item não existe e lista os itens dela
+  (`- <nome exposto> — <título>: <resumo>`, só os que o host permite), para o modelo corrigir o nome. Ref que não tem
+  prefixo de capacidade de conhecimento segue como antes (o Kairos a rejeita sem texto).
+- **A capacidade, pelo id** (`guia-cadastro`): o Kairos não conhece id de capacidade (`load_capability` recebe
+  ref de função), então a fábrica monta o retorno: `## Conhecimento <id>`, o texto-base, os itens fixos com o
+  texto completo e a lista dos outros (`- <nome exposto> — <título>: <resumo>`). É o jeito de "abrir" o guia sem
+  saber os nomes dos itens.
+
+**O que o pedido faz no turno seguinte.** Pedir o item carrega o item e a capacidade dele (o texto-base e os itens fixos vêm junto) e o estado de
+sessão os guarda, como uma função pedida. Pedir o id carrega a capacidade e **os itens fixos**; a capacidade sem
+item fixo não tem nenhuma função para a política de sessão guardar, então a fábrica a promove no fecho do turno
+(`comProvidersNoTurno`), o mesmo caminho da capacidade pedida pelo id sem função fixa.
+
+**Executar um item** devolve `{ erro: 'item_de_conhecimento', mensagem }` e a mensagem depende de o texto já estar
+ao alcance do modelo (a mesma conta do guarda de manual das funções): com o texto no system, pedido neste turno ou
+entregue no retorno de um carregamento, "é texto para ler, não uma função; o texto já está no retorno do
+carregamento ou no bloco de conhecimento"; **sem** ele (o item nunca foi carregado, só estava no índice), a
+mensagem manda carregar com `load_capability`, e a tentativa não conta como uso (entra em `recusadas`, como a função
+sem manual). Os três protocolos dizem o mesmo: por `call_capability` (nativo, o handler do item no Kairos recebe a
+recusa pelo contexto da chamada) e pelo nome direto (envelope e fence, onde a fábrica registra uma recusa por item).
+Item não é anunciado em protocolo nenhum.
+
+**O item chamado passa pelo gancho do host.** Como o item é registrado no registry do turno sob o nome exposto, a
+tentativa de executá-lo passa por `decorarTool` e por `aoChamada` do host como qualquer chamada de ferramenta (o
+rastro, o orçamento e os comportamentos do host a veem, e o retorno é a recusa). O host que contabiliza chamadas
+de função por esses ganchos vai ver essas tentativas como chamadas que devolveram `item_de_conhecimento`; o que as
+distingue é o campo `erro` do retorno.
+
+**`search_capabilities` e o item.** O Kairos devolve o hit do item como o de qualquer função (nome, descrição = título
+e resumo), e a fábrica não tem como marcá-lo como "texto, não função" sem mudar o Kairos, que não muda nesta frente.
+A orientação fica no que o modelo já lê: o índice de conhecimento, o cabeçalho dele e a recusa acima. Se a mistura
+se mostrar um problema real, a saída é uma marca do Kairos no hit do item, não uma regra da fábrica.
+
+**Permissão (`requires` e `can`).** O `requires` vale na capacidade e no item, e os dois são conferidos por
+`config.can(requires, ctx)` com o contexto do turno (o mesmo gate das funções). Pedir o **id** de uma capacidade que
+o host nega devolve só "não está disponível" (sem texto-base, sem item, sem a lista); numa capacidade liberada, o
+item que o host nega sai do texto dos fixos e da lista dos pedíveis. Pedir o **item** de capacidade ou de item
+negado devolve a mesma frase. O fecho do turno também não promove o que o host nega: nada negado vai para o
+`<knowledge>` do system, nem na volta do mesmo turno nem no turno seguinte. **O turno seguinte também vale quando o
+`can` muda entre os turnos** (ou quando o estado chega semeado): a retomada das refs guardadas em
+`estado.kairos.hydratedTools` descarta a ref de conhecimento que o `can` nega **agora** antes de ler o contrato do
+registro (R-1, revisão 2), nos três protocolos, com e sem despejo. Só conhecimento é filtrado: a ref de função de ação
+segue como antes, e uma capacidade de conhecimento negada que venha em `loadedProviders` do estado não leva texto
+nenhum ao bloco de piso. A frase é a mesma para "negado" e para
+"não existe para você"; o índice de conhecimento (§13.3) lista o nome e o resumo do item de qualquer forma, como o
+índice de capacidades lista a capacidade que o host nega, e `search_capabilities` mostra o nome e o resumo de item
+de capacidade negada; o **texto** do item nunca sai.
+
+**O id de conhecimento vence o alias cru de função.** No `load_capability`, o pedido que é o id de uma capacidade de
+conhecimento é tratado pela fábrica antes do Kairos. Se uma função de ação tem um alias cru (o nome sem prefixo, ver
+`sinonimosCrus`) igual a esse id, o pedido vai para a capacidade de conhecimento, não para a função: a R17 só confere
+o id contra o nome **exposto** das funções e dos itens, não contra o alias cru. Quem quer a função pede pelo nome exposto.
+
+**A posição e a classe de cada bloco no prompt são do host.** `config.conhecimento` aceita `prioridadeDoIndice`,
+`prioridadeDoPiso` e `prioridade` (guias carregados), em relação à posição do bloco de capacidades de ação
+(`prioridadeDasCapacidades`, padrão 50): índice 49,6, guias de piso 50,25, guias carregados 50,5. E aceita a **classe**
+de cada um, `classeDoIndice`, `classeDoPiso` e `classe` (guias carregados), cada uma `'estavel'` ou `'volatil'`.
+Estável é o que fica dentro do prefixo cacheável; volátil é o que o corte do system (`separarSystemVolatil`) deixa
+depois dele. Os padrões seguem a regra "o mais estável vem antes": índice e guias de piso estáveis, guias carregados
+voláteis. Posição e classe são escolhas separadas, e o host paga o custo de cache da combinação que escolher (quem
+marca o guia carregado como estável reescreve o prefixo a cada item novo; quem põe um bloco volátil antes das
+capacidades de ação move o corte para cima delas). A fábrica só confere que o valor é um dos dois. **Aviso de montagem
+(S-1):** bloco declarado `'estavel'` cuja prioridade o põe **depois** de um bloco `'volatil'` do conhecimento fica depois
+do corte e vira volátil de fato; a fábrica não recusa (a combinação é escolha do host), mas avisa uma vez na criação do
+orquestrador, por `console.warn` (`[orquestrador] conhecimento: o bloco … declarado 'estavel', fica depois de … e por
+isso é volátil de fato`), nomeando os dois blocos. Só olha os três blocos do conhecimento (índice, guias de piso, guias
+carregados), na função pura `avisosDeClasseDoConhecimento` (`src/conhecimento/config.js`). `cargaPorFato` carrega
+o que o host chamar de fato (§13.4). `tetoSemantico` (padrão 8000 caracteres) limita o que a semântica traz (§13.5).
+Valor inválido ou empate de prioridade: R15 (`REGRAS.md`).
+
+### 13.2 Onde o conhecimento aparece no prompt
+
+A capacidade de conhecimento **não** entra em `<capabilities>`: tem bloco próprio, em `<knowledge>`
+(`nomes.conhecimento`), e cada item com texto carregado é um `<item name="<capacidade>__<item>">`
+(`nomes.itemDeConhecimento`). O bloco só mostra o que tem texto: o texto-base e os itens carregados. A linha dos
+itens que **não** estão carregados mora no índice de conhecimento (estável, uma linha por item), nunca aqui.
+
+```
+<capabilities> …capacidades de ação… </capabilities>            prioridade P        (50)
+<knowledge> …texto-base e fixos dos guias de PISO… </knowledge> prioridade P + 0.25  estável (classeDoPiso)
+<knowledge> …guias carregados… </knowledge>                     prioridade P + 0.5   VOLÁTIL (classe)
+```
+
+- **Por que o guia carregado é volátil.** O conhecimento carregado varia com o trabalho. Se ficasse antes do
+  corte estável, cada combinação de itens reescreveria o prefixo inteiro. Com `separarSystemVolatil`, o corte
+  estável cai antes dele: o prefixo comum aos jobs do mesmo papel (base, pisos, capacidades de ação) continua
+  igual seja qual for a combinação de guias.
+- **Por que o guia de piso é estável.** Capacidade de piso carrega sempre; o texto-base e os itens fixos dela não
+  variam dentro da sessão. **Só isso fica na seção estável:** o item **não fixo** de uma capacidade de piso, quando o
+  modelo o pede ou a chave o traz, vai para a seção dos carregados (volátil), num `<capability name="…">` que só tem
+  itens (o texto-base não se repete). Sem essa separação, o item pedido no meio do trabalho entraria no prefixo
+  cacheável e o reescreveria. Cada item é fixo ou não por si (`fixo`), e a fábrica passa essa lista ao construtor.
+- **Dentro da seção a ordem é estável e é a declarada:** capacidades por `prioridade`; em cada uma, o texto-base e
+  depois os itens na ordem em que a capacidade os declarou, nunca na ordem em que chegaram ao prompt (a ordem de
+  chegada mudaria o texto, e o prefixo, conforme a conversa). Quem declara põe os fixos primeiro.
+- **O lugar e a classe são do host.** `config.conhecimento.prioridade`/`.prioridadeDoPiso` mudam a posição das duas
+  seções e `.classe`/`.classeDoPiso` mudam a classe (a fábrica só traz o padrão acima). Quem põe um guia carregado
+  antes das capacidades de ação faz o corte estável cair antes delas, e o custo de cache disso está no `corte`.
+- **Só o layout `agrupado`.** Com `layoutDasCapacidades` `diario` ou `lista-fixa`, **capacidade de conhecimento é
+  recusada**: `criarOrquestrador` lança na criação (`conhecimento só é suportado no layout 'agrupado'`), em vez de
+  deixar o texto sumir do prompt sem erro. Esses dois layouts não têm onde pôr o bloco de conhecimento, e a fábrica
+  ainda não os trata. **O Igris usa `lista-fixa`** (`packages/executor/src/orchestration/fabrica/perfil.js`), então
+  ele não pode declarar capacidade de conhecimento enquanto a fábrica não tratar esse layout (ou ele não passar a
+  `agrupado`, o que muda o prompt inteiro dele). Capacidade só de ação segue aceita nos três layouts.
+- **O texto de um item é o que o host entregou**, sem moldura. As tags são configuráveis (`nomes`), e o texto
+  constante da fábrica (legendas, cabeçalho do índice) continua o dela.
+
+### 13.3 O índice de conhecimento
+
+Quem tem capacidade de conhecimento ganha, **sem ligar nada**, um bloco `<knowledge_index>` no system estável: uma
+linha por capacidade de conhecimento fora do piso e, embaixo, uma por item **não fixo** de qualquer capacidade de
+conhecimento (de piso ou não):
+
+```
+<knowledge_index>
+Conhecimento disponível que não está carregado — uma linha por item. As capacidades de conhecimento
+carregadas aparecem em <knowledge>. Se o trabalho precisa de um item desta lista, peça o texto com
+`load_capability` (nome exato, como aqui) antes de usar o que ele descreve. O id da capacidade também
+pode ser pedido: traz os padrões dela.
+
+- guia-cadastro — Padrões de tela de cadastro.
+  - guia-cadastro__form_date_input — FormDateInput: campo de data, civil ou instante
+  - guia-cadastro__pesquisa_de_registros — PesquisaDeRegistros: lupa com busca e criar dentro
+</knowledge_index>
+```
+
+**Por que existe.** Item não fixo só entra no prompt se a chave, o fato, a semântica ou o pedido do modelo o
+trouxerem. Sem uma lista o modelo não tem como pedir o que não sabe que existe: é a rede de segurança contra o
+"não sei que não sei", o mesmo papel do índice de capacidades (§11) para as de ação. Ele não repete no bloco de
+conhecimento carregado: o bloco mostra só o que tem texto, e a linha de quem não tem mora aqui.
+
+- **Estável.** O texto é calculado uma vez, na montagem do catálogo, e vai num bloco `system:stable` dentro do
+  prefixo do cache. O cabeçalho **não muda um byte** depois da 0.4.0; o host que quer outro texto passa
+  `conhecimento.cabecalhoDoIndice`.
+- **Escopo.** Só conhecimento. O índice de capacidades (§11) continua só de ação, e a R9 só olha ação: ligar
+  `indiceDeCapacidades` sem capacidade de ação fora do piso segue recusado, mesmo com conhecimento. Os dois
+  índices convivem (49,5 e 49,6 com os padrões), cada um com o seu escopo.
+- **Capacidade de piso** só aparece quando tem item listável (a linha dela serve para agrupar os itens); a de
+  fora do piso aparece sempre, mesmo com todos os itens fixos, porque o id dela se pede e traz o texto-base e os
+  fixos.
+- **A posição e a classe são do host:** `conhecimento.prioridadeDoIndice` (padrão `prioridadeDasCapacidades - 0.4`)
+  e `conhecimento.classeDoIndice` (padrão `'estavel'`; `'volatil'` faz o corte do system cair antes do índice).
+  Entra na mesma validação de empate das demais contribuições estáveis (R15).
+- **O índice lista o que o host nega, de propósito.** Como o índice de capacidades (§11), ele é calculado uma vez, na
+  montagem, sem olhar o `can` do turno (que é por pedido e muda a cada ator): item e capacidade com `requires` aparecem
+  nele com o nome e o resumo, para qualquer ator. O **texto** nunca sai sem o `can` (§13.1): o `load_capability` devolve
+  "não está disponível" para o que o host nega. **O que o índice mostra da capacidade negada:** o nome, a linha dela
+  com a **primeira frase da `descricao`** da capacidade, e, para cada item, o nome e o resumo. Se a descrição, o nome ou
+  o resumo também precisarem ficar escondidos de quem não pode, o host monta o catálogo por ator (uma fábrica por perfil
+  de permissão) em vez de depender do `can`, e não põe nada sensível na `descricao` nem no `resumo`.
+- **Sem item listável e sem capacidade fora do piso, o bloco não existe.**
+
+### 13.4 Carga por chave e por fato: o que o host determina entra no system
+
+Um item não fixo só entra no prompt se algo o trouxer. Há cinco entradas, e quatro delas são do host ou do modelo, não
+do ranking:
+
+| Entrada | Quem decide | Onde o texto aparece |
+|---|---|---|
+| **Fixo** | o host, por item (`fixo: true`) | no system, sempre que a capacidade carrega |
+| **Chave** | o host, por mapa (`cargaPorChave`) | no system, **no mesmo turno** |
+| **Fato** | o host, por função (`cargaPorFato(ctx)`) | no system, **no mesmo turno** |
+| **Pedido** | o modelo, pelo nome (`load_capability`) | no retorno agora; no system a partir do turno seguinte |
+| **Semântica** | a nota do item no ranking | com cauda: na cauda; sem cauda: no system |
+
+**Chave.** O valor do mapa `cargaPorChave` aceita `<capacidade>` (a capacidade inteira) e `<capacidade>/<item>` (um item).
+Carregar um item carrega a capacidade dele: o texto-base e os itens fixos entram junto. É a R14 (`REGRAS.md`) que confere,
+na montagem, que o item existe e que a capacidade apontada é de conhecimento.
+
+**Fato.** `config.cargaPorFato(ctx)` devolve, a cada turno, uma lista de referências no mesmo formato. O que é "fato" é do
+host: no Ariadne, o componente que o código do trabalho importa ou que o Plano cita. Diferente da chave, o fato nasce a
+cada turno (pode vir de um banco de dados ou de um arquivo), então **não se confere na montagem**: função que lança,
+resultado que não é lista e referência que não existe vão para `renderErrors` (`ref: 'cargaPorFato'`) e o turno segue sem
+aquele item, a mesma garantia de `config.chaves`. As referências boas do mesmo turno carregam.
+
+**Por que a chave e o fato valem como "no system" no próprio turno (K11).** São fato, não palpite. Com a cauda ligada, a
+separação do que vai ao system e do que vai à mensagem do turno (`separarCauda`) só considerava "no system" o que estava
+carregado no FIM do turno anterior; o que a chave acabara de promover caía na cauda, fora do prefixo de cache, e o prompt
+do chat do Ariadne cresceu em vez de encolher. Agora a chave e o fato somam as capacidades e os itens que trazem ao que
+`separarCauda` já tinha como carregado e hidratado, e o item fixo da capacidade sobe junto (`sobe-junto.js`). A semântica
+continua sendo palpite e continua na cauda.
+
+**O que NÃO muda quando a chave sai.** A chave do turno seguinte pode não ser a mesma. O item já carregado fica no system
+(o acumulador nunca remove sozinho) até o despejo o tirar. Quem tira é o despejo (por uso), nunca a chave.
+
+**O item determinado não disputa o orçamento da semântica.** O contrato dele chega ao turno pelo estado de sessão
+(`contratosDeCarregadas`), e não pelo ranking: não conta no `limiteDeTools` e não pode ser cortado por nota.
+
+**Permissão.** `requires` do item e da capacidade é conferido por `config.can` também aqui: o item ou a capacidade que o
+host nega não é promovido, não entra no system, não aparece em `cargaPorChave`/`cargaPorFato` no rastro (o rastro conta
+só o que carregou) e o fixo negado não sobe junto. **Vale também para capacidade de ação:** o `requires` da capacidade
+barra a carga por chave e por fato, e o `requires` da capacidade ou da função barra o "sobe junto" (do turno e do estado de
+sessão) e o contrato que o estado traz de um turno anterior. Antes a carga por chave de uma capacidade de ação ignorava o
+`can`, e o manual da função fixa que o host nega chegava ao system com a cauda ligada.
+
+**Rastro.** `aoMontar` e o retorno de `executarTurno` trazem `cargaPorChave: { chave: [referências] }` (só com o campo) e,
+com `cargaPorFato`, `cargaPorFato: [referências]`. As referências são as que o host escreveu.
+
+**Por que mora na fábrica.** Promover no estado do Kairos antes do primeiro `prepareTurn`, separar system de cauda e somar
+o item determinado ao contrato do turno são desta fábrica; o host só diz o que é fato.
+
+### 13.5 Tetos por tipo, cauda e cartão: o que a semântica traz tem limite
+
+O item que a **semântica** traz (a nota dele no ranking) é palpite, e item custa um texto de milhares de caracteres. O
+Kairos tem **um** orçamento (`limits.tools`, padrão 6) para função e item juntos, e corta pela nota: um item de nota
+alta tomaria a vaga de uma função de nota baixa (medido em `test/conhecimento-sonda-kairos.test.js`). Por isso a
+fábrica separa os dois tipos, cada um com o seu teto (`src/conhecimento/tetos.js`, `aplicarTetosPorTipo`):
+
+| Tipo | Teto | Padrão | De quem |
+|---|---|---|---|
+| Função (não fixa) | contagem: `limiteDeTools` | 6 | o host, como sempre |
+| Item (não fixo, não determinado) | tamanho: `conhecimento.tetoSemantico`, em caracteres | 8000 | o host |
+
+**Como funciona.** Com capacidade de conhecimento no catálogo, a fábrica pede ao Kairos `limiteDeTools` mais o número de
+itens não fixos (o Kairos corta o menos possível) e, depois do `discover`, reaplica cada teto sobre o que hidratou:
+funções na ordem do Kairos (a da nota) até `limiteDeTools`; itens na mesma ordem enquanto a soma dos tamanhos couber em
+`tetoSemantico`. **O primeiro item que estoura o teto corta ele e todos os de nota menor**: um item grande de nota alta
+não abre vaga para um pequeno de nota baixa (a ordem é a da relevância). `tetoSemantico: 0` não deixa nenhum item
+entrar pela semântica. Sem capacidade de conhecimento o valor que o Kairos recebe é o de sempre.
+
+**Fixo e determinado não contam e nunca são cortados.** O item fixo (`fixo: true`) e o determinado (o que a chave, o
+fato ou um pedido anterior do modelo trouxe, ou que já está no system) ficam fora dos dois tetos. É por isso que o teto
+é "da semântica": limita o palpite, não o que o host decidiu.
+
+**A fábrica nunca reordena pela nota.** Ela corta **na ordem em que o Kairos entregou** `tools.hydrate`, nunca por
+`scores.final`. Por quê: sem refinador de `tool` o Kairos não estampa nota no `explain` (contrato dele) e entrega por
+provider; com refinador, a ordem que vale é a do refinador, e reordenar pela nota a desfaria. Duas consequências:
+
+- **Refinador de `tool` neutro.** Havendo item de conhecimento não fixo e o host **sem** refinador de `tool` (nem
+  `corteDeFuncao`, que já embrulha um), a fábrica registra no Kairos um refinador que devolve a proposta dele sem mudar
+  nada (`refinadorNeutroDeTool`). Isso faz o Kairos seguir o ramo com refinador: `tools.hydrate` sai na ordem da nota e o
+  `explain` traz `scores`. Depois do corte a fábrica devolve a lista na ordem que o Kairos daria sem refinador, então o
+  conjunto **e a ordem** das funções hidratadas são os do mesmo host sem conhecimento. O neutro não aparece no `refino`
+  (que é o do refinador do host). **Custo:** o Kairos passa a pontuar também as funções das capacidades candidatas (até
+  8) a cada turno.
+- **Refinador do host.** Ele vê das funções o mesmo que veria sem conhecimento: a lista chega com as funções **primeiro**, na
+  ordem do anel e com as posições contadas como se o item não existisse; as `limiteDeTools` de maior nota como propostas e
+  as demais como candidatas; `caps` sem a parte que o item acrescentou ao anel. O item vem **depois**, com as posições
+  seguintes. O orçamento ampliado é só da fábrica. O resultado: o mesmo host escolhe as mesmas funções com e sem
+  conhecimento no catálogo, para o refinador que escolhe por ref (inclusive um que inverte a lista), o que promove
+  candidata, o que decide pela **posição** ("só os dois primeiros") e o `refinadorDeFuncoes` do Jev (`maxFull` e `enviar`
+  contam só funções; o item tem o teto por tamanho). Travado por `test/conhecimento-funcoes-iguais.test.js` (3 protocolos,
+  L de 1 a 6, oito refinadores). O `explain` e o `refino` também são os de um catálogo sem conhecimento: o que a fábrica
+  rebaixa no orçamento de funções não aparece como mudança do refinador (`proposedTier: 'candidate'` nessas funções).
+- **O que o neutro ainda deixa à mostra** (sem refinador do host): o `refiner.*` do neutro **não** entra em `eventosDoKairos`
+  (`aoMontar` e retorno). O `explain` do anel `tool` ganha `scores`, `tier`, `proposedTier` e entradas das candidatas, e o caso
+  de treino (`aoRegistrarCaso`) herda essas notas: é informação a mais, não mudança de escolha, e o cartão sugerido lê o mesmo
+  `explain` (filtrar o desfaria). O `can` do host também é chamado mais vezes nesse caminho (o Kairos pontua mais funções).
+
+Itens com mais de uma capacidade de conhecimento seguem a mesma ordem: o teto de tamanho mantém o de maior nota, e não o
+da capacidade declarada primeiro. Empate de nota segue a ordem do Kairos.
+
+**Tamanho.** É o `texto` do item quando é string; quando é função (resolvida só ao ler), o tamanho do contrato que o
+turno hidratou.
+
+**O que acontece com o cortado.** Sai do que o turno carrega: o contrato some do prompt e o estado de sessão não o marca
+como hidratado. Continua no índice de conhecimento (§13.3); o cartão não o sugere (item hidratado é de capacidade já
+carregada, e o cartão é só de capacidade candidata). O `explain` do turno ganha `reason: 'orçamento'` na função cortada
+(o mesmo motivo que o Kairos estampa) e `reason: 'teto semântico'` no item cortado por tamanho. `aoMontar` traz `conhecimento: { itensCortados, funcoesCortadas }` (só com capacidade de conhecimento) para o
+host medir.
+
+**A cauda.** Com a cauda ligada, o item trazido pela semântica vai para `<manuais_do_turno>` (palpite), dentro do teto.
+Ele sai em `<item name="…">` (a tag é `nomes.itemDeConhecimento`) e, havendo item na cauda, a legenda diz que item é texto
+para ler e não se executa (`LEGENDA_CAUDA_COM_ITENS`); sem item a legenda é a de sempre, byte a byte.
+
+**O cartão.** O cartão de capacidade de conhecimento candidata **nunca** lista todos os itens (a lista é do índice de
+conhecimento, que é estável): mostra `Itens sugeridos: <nomes>` (até 5, os que o anel `tool` marcou, pela nota) ou, sem
+nenhum, `Capacidade sugerida; itens no índice de conhecimento.` Item que o host nega não é sugerido. Com
+`cartaoSugerido: 'funcoesSugeridas'` e conhecimento no catálogo, a legenda dos candidatos fala também de itens (carregar
+função antes de chamar; pedir item pelo nome e ler); sem conhecimento a legenda é a de antes.
+
+**Por que mora na fábrica.** O orçamento do Kairos, o estado de sessão e o cartão do turno são desta fábrica; o host só
+escolhe os dois números.
+
+### 13.6 Uso e despejo por item
+
+**O que é.** Com `despejo.despejo` ligado, o **item** de conhecimento no system que não foi usado há mais de `x` mensagens
+sai sozinho, no mesmo lote e pela mesma conta de cache da capacidade ociosa (§10). A capacidade fica com o texto-base e os
+itens fixos. A linha do item continua no índice de conhecimento (§13.3), então ele pode ser pedido de novo.
+
+**Por que o item sai sozinho e a função não.** A função de uma capacidade de ação é curta (um manual de poucas linhas) e a
+capacidade a usa como um todo: tirar uma função e deixar as outras faria o modelo chamar o que não tem manual (R4 do
+despejo). O item é um texto de milhares de caracteres, independente dos outros, e deixá-lo parado é o custo que a
+capacidade de conhecimento existe para evitar.
+
+**O que conta como uso de um item** (K15):
+
+- o modelo o **pediu** pelo nome (`load_capability`);
+- a **chave** ou o **fato** do host o trouxe neste turno (`cargaPorChave`, `cargaPorFato`): o que o host determina não
+  envelhece enquanto ele o determinar; quando a chave sai, o relógio de `x` começa da última vez em que ela o segurou;
+- o modelo o **declarou** em `_contribuicoes_usadas` pelo nome exposto (só com `despejo.comportamento` e como na
+  habilidade: vale se o item estava ao alcance dele neste turno, no system ou na cauda). A saída do turno traz
+  `comportamento.itensDeclarados` (só quando há).
+
+A capacidade de conhecimento inteira também conta como em uso enquanto a chave ou o fato a carregarem, mesmo sem item.
+**Só conhecimento** entra nesta conta: a capacidade de ação carregada pela chave continua sem contar como uso para o
+despejo (a única mudança da chave sobre a ação é o lugar do texto, §9.1).
+
+**Quem não sai.** Piso nunca (nem o texto-base, nem os fixos); `sticky: true` e `evictAfterIdleTurns: null` valem para o
+item como para a capacidade; um número em `evictAfterIdleTurns` troca o `x` dos itens daquela capacidade; o item `fixo`
+nunca sai sozinho (sai só com a capacidade); o que a chave ou o fato trouxe **neste** turno não sai nele, mesmo parado há
+muito (o registro só vê o uso até o turno anterior: `protecaoDoDespejo`).
+
+**Capacidade de conhecimento sem uso sai inteira** (texto-base, fixos e itens), pela regra de sempre, quando nenhum item
+dela foi usado e nenhuma chave ou fato a segurou por `x` mensagens.
+
+**O aviso.** `<descartadas>` cita, como antes, só o que já tinha sido usado: um item usado e depois despejado aparece com o
+nome exposto; um que nunca foi usado sai sem aviso.
+
+**Na cauda.** O item trazido pela semântica e não usado vale o turno (e mais um, em continuação curta), como a função; depois de
+`m` turnos assim a capacidade só volta com sinal forte. É a regra de §10, sem mudança.
+
+**Por que mora na fábrica.** O registro de uso, a conta de cache e o lote do despejo são desta fábrica; o host só diz o
+que é fato e o que é fixo.
+
+### 13.7 O decisor e a calibração tratam o item como item
+
+**O decisor (anel `tool`).** O Kairos põe o item no mesmo anel das funções, e o decisor do host (o Jev, em
+`decisoes/src/refinadores/tool.js`) pergunta, para cada candidato, se ele vai ser usado. Para função a pergunta é "a
+função X vai ser chamada neste turno?". Para item essa pergunta estaria errada (item não se chama, se lê): vira "o
+texto X vai ser necessário neste turno?" (`perguntaDeItem`, chave `it_<ref>`, para a resposta de um item não se confundir
+com a de uma função no cache do turno). A **fábrica marca o item**: com capacidade de conhecimento no catálogo, ela
+embrulha o refinador de `tool` do host e entrega ao decisor `meta.conhecimento: true` nos itens de conhecimento (como já
+embrulha para o corte de função, §12). Sem capacidade de conhecimento, o refinador recebe os itens exatamente como o
+Kairos os fez. O resto do anel não muda: item com manual ou fixo (`pinned`) fica de fora da pergunta, e o item sobe a
+`full` pela resposta do Jev sob o mesmo teto. O host que monta o próprio refinador (sem o de `decisoes/`) lê
+`meta.conhecimento` do item para fazer a pergunta certa; a marca existe para isso.
+
+**A calibração.** `calibrarLimiares` calcula os limiares do Kairos a partir dos exemplos das funções (§3). Os exemplos
+(`exemplos`) de um **item não fixo** entram numa lista à parte do resumo: `resumo.exemplosDeItens` (quantas frases),
+`resumo.itensSemExemplos` (`<capacidade>/<item>` dos que não têm nenhuma, até 10) e `resumo.itensSemExemplosTotal`.
+**Item sem exemplo não é recusa e não trava o cálculo**, ao contrário da função não fixa sem exemplo (que mantém o
+`hydrate` no padrão): item é texto que o ranking traz como palpite, limitado pelo teto por tamanho (§13.5), e a nota dele
+não é o que decide o corte de função. Os exemplos de item também não entram nos percentis de capacidade nem de função.
+Item fixo não disputa o ranking e fica de fora; capacidade `calibravel: false`, também. Sem capacidade de conhecimento, o
+resumo é o de antes (sem esses campos).
+
+**Por que mora na fábrica.** A marca em `meta.conhecimento` só a fábrica pode pôr: o Kairos monta o `meta` do item
+sem saber que ele é conhecimento, e o decisor é do host. A calibração é a mesma função do calibrador de linha de comando.

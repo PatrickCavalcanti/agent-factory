@@ -3,10 +3,14 @@
 // Não é transitivo: a acompanhante da acompanhante não sobe. Reusa `refsAcompanhantes` (loop-do-turno.js), o mesmo
 // mapeamento de `acompanha` que o loop do Jev já usa — não há outro. Puro.
 //
+// Capacidade de CONHECIMENTO: o item `fixo` dela sobe junto pela mesma razão (o texto-base e os fixos entram sempre que
+// a capacidade carrega; um fixo na cauda deixaria o prefixo cacheável sem o que o host declarou como sempre presente).
+//
 // Nunca traz capacidade para o system: só olha capacidades que JÁ estão nele (`noSystem`). O piso fica de fora (já
 // carrega tudo) e fixa de capacidade que só está na cauda continua na cauda.
 import { toolEhFixa } from '../capacidades.js';
 import { refsAcompanhantes } from '../loop-do-turno.js';
+import { ehConhecimento } from '../conhecimento/declaracao.js';
 
 const provDaRef = (ref) => ref.split('/')[0];
 
@@ -24,6 +28,9 @@ export function refsQueSobemJunto({ capacidades, noSystem, usadas = [] }) {
   const fixas = [];
   for (const cap of caps) {
     for (const tool of cap.tools ?? []) if (tool?.name && toolEhFixa(tool, cap)) fixas.push(`${cap.id}/tool/${tool.name}`);
+    if (ehConhecimento(cap)) {
+      for (const item of cap.itens ?? []) if (item?.id && item.fixo === true) fixas.push(`${cap.id}/tool/${item.id}`);
+    }
   }
   const ids = new Set(caps.map((c) => c.id));
   const base = [...fixas, ...[...usadas].filter((ref) => typeof ref === 'string' && ids.has(provDaRef(ref)))];

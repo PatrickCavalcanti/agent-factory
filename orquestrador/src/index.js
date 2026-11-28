@@ -9,6 +9,7 @@
 // contabilidade — isso é do consumidor, e entra por `decorarTool`.
 import { randomUUID } from 'node:crypto';
 import { createOrchestrator, InMemoryRunStore, ToolRegistry } from 'genos-orchestrator';
+import { z } from 'zod';
 import { createManager, isTrivial } from '@okds/kairos/resolve';
 import { centeredStrategy } from '@okds/kairos/index/similarity';
 import { applySessionPolicy, initialSessionState } from '@okds/kairos/session';
@@ -19,15 +20,21 @@ import { criarConstrutorDePrompt, systemVazio, classificar } from './prompt-buil
 import { normalizarDespejo, parametrosDoModelo } from './despejo/config.js';
 import { separarCauda, renderizarCauda, nomesDaCauda } from './despejo/cauda.js';
 import { estadoDespejoVazio, exigeSinalForte, descartaveis, registrarDescarte } from './despejo/registro-de-uso.js';
-import { criarSinalForte, sobeJuntoNaEntrada, protecaoDoDespejo, ehContinuacaoCurta, caudaDoTurnoComHerdada, usadasDoTurno, fecharTurnoDoDespejo } from './despejo/costura.js';
+import { criarSinalForte, sobeJuntoNaEntrada, protecaoDoDespejo, ehContinuacaoCurta, caudaDoTurnoComHerdada, usadasDoTurno, fecharTurnoDoDespejo, refEhFixa } from './despejo/costura.js';
 import { despejar } from './despejo/despejar.js';
 import { horizonte, decidirDespejo } from './despejo/conta.js';
 import { avisoDeDescartadas } from './despejo/aviso.js';
-import { separarPreparadas, conteudoDaHabilidadeSugerida, ofertaDoTurno, saidaDoComportamento, notaDeNaoFixadas, funcoesDoJevDoTurno, funcoesDoJevDeclaradas } from './despejo/comportamento.js';
-import { formatoDoCartao, funcoesSugeridasDaCapacidade, conteudoComFuncoesSugeridas, legendaDoCartao } from './cartao-sugerido.js';
+import { separarPreparadas, conteudoDaHabilidadeSugerida, ofertaDoTurno, saidaDoComportamento, notaDeNaoFixadas, funcoesDoJevDoTurno, funcoesDoJevDeclaradas, itensDeclarados } from './despejo/comportamento.js';
+import { formatoDoCartao, funcoesSugeridasDaCapacidade, conteudoComFuncoesSugeridas, conteudoComItensSugeridos, legendaDoCartao } from './cartao-sugerido.js';
+import { aplicarTetosPorTipo, refinadorNeutroDeTool, ordemDoKairosSemRefinador } from './conhecimento/tetos.js';
 import { montarProviders, toolsExpostas, sinonimosCrus, tudoPiso, nomeExposto } from './capacidades.js';
+import { ehConhecimento, validarConhecimento, validarNomesDeConhecimento, recusaDeItem, refsDeConhecimento } from './conhecimento/declaracao.js';
+import { avisosDeClasseDoConhecimento, normalizarConhecimento, validarConfigDeConhecimento } from './conhecimento/config.js';
+import { textoDoItem, textoDaCapacidade, semLinhaDeExecucao, textoNaoDisponivel, textoItemInexistente } from './conhecimento/pedido.js';
 import { contribuicaoDoIndiceDeCapacidades, foraDoPisoComFuncao } from './indice-de-capacidades.js';
-import { validarCargaPorChave, capacidadesDaCarga } from './carga-por-chave.js';
+import { contribuicaoDoIndiceDeConhecimento } from './conhecimento/indice.js';
+import { validarCargaPorChave } from './carga-por-chave.js';
+import { resolverCarga } from './conhecimento/carga.js';
 import { conferirTetoDoSystem, validarTetoDoSystem } from './teto-do-system.js';
 import { registrarCasoDoTurno, refsPorNomeChamado } from './registro-de-casos.js';
 import { normalizarCorte, validarCorteDeFuncao, embrulharRefinadorDeTool, carregadasNoInicioDoTurno } from './corte-de-funcao.js';
@@ -47,7 +54,7 @@ import { cacheDoCatalogoEmDisco, limparCacheDoCatalogoEmDisco } from './cache-ca
 import { formatarMensagensIntraTurno } from './mensagem-intra-turno.js';
 import { AVISO_PERTO_DO_PRAZO } from './protocolo/perto-do-teto.js';
 import {
-  contribuicaoBateComChaves, validarChavesDasContribuicoes, validarPrioridadesDePiso,
+  contribuicaoBateComChaves, validarChavesDasContribuicoes, validarPrioridadesDePiso, nivelDoPiso,
   validarRefsSemanticosDasChaves, refSemanticoDaChave,
 } from './chaves.js';
 
@@ -181,6 +188,21 @@ const ID_AVISO_DE_PRAZO = 'aviso-de-prazo';
  *   `chaves` (sem ela o turno recebe todo o catálogo e a carga viraria piso disfarçado).
  *   Com o campo, `aoMontar` e o retorno de `executarTurno` trazem `cargaPorChave: { [chave]: [ids] }` (o que cada
  *   chave carregou neste turno). Ver CAPACIDADES.md §9.1.
+ *   0.4.0: o valor também aceita `<capacidade>/<item>` (item de capacidade de conhecimento; recusa R14 se o item não
+ *   existe), e o que a chave carrega conta como "no system" no MESMO turno (não na cauda), também para capacidade de
+ *   ação (DA2). Ver CAPACIDADES.md §13.4.
+ * @property {(ctx: any) => string[] | Promise<string[]>} [cargaPorFato] CARGA POR FATO (0.4.0): a cada turno devolve as
+ *   referências (`<capacidade>` ou `<capacidade>/<item>`) que o host chama de fato neste turno (no Ariadne, o componente
+ *   que o código do trabalho importa). Entra pelo mesmo caminho da chave, no system no mesmo turno. Erro, resultado que não
+ *   é lista e referência desconhecida vão para `renderErrors` (`ref: 'cargaPorFato'`) e o turno segue. `requires` do item e
+ *   da capacidade valem (`can`). Recusa R15 (não é função) e R16 (sem capacidade de conhecimento). `aoMontar` e o retorno
+ *   trazem `cargaPorFato: string[]`. Ver CAPACIDADES.md §13.4.
+ * @property {{ prioridade?: number, prioridadeDoPiso?: number, prioridadeDoIndice?: number, classe?: 'estavel'|'volatil', classeDoPiso?: 'estavel'|'volatil', classeDoIndice?: 'estavel'|'volatil', tetoSemantico?: number, cabecalhoDoIndice?: string }} [conhecimento]
+ *   CONFIGURAÇÃO DA CAPACIDADE DE CONHECIMENTO (0.4.0). O LUGAR e a CLASSE de cada bloco no prompt (índice, guias de piso,
+ *   guias carregados) são do host; a fábrica traz o padrão (`prioridadeDasCapacidades` − 0,4 / + 0,25 / + 0,5; índice e
+ *   piso estáveis, carregados voláteis). `tetoSemantico` (padrão 8000 caracteres; 0 = nenhum) limita os itens que a
+ *   SEMÂNTICA traz por turno; chave, fato, pedido e fixo não contam. Só vale com capacidade de conhecimento (R16);
+ *   valor fora do domínio ou empate de prioridade: R15. Ver CAPACIDADES.md §13.
  * @property {{ chars: number }} [tetoDoSystem] TETO POR TAMANHO do system (0.3.0), em caracteres. `limiteDeTools` só
  *   conta tools; o system é append-only e pode crescer sem que nenhum limite de contagem dispare. Depois de montar o
  *   prompt, a fábrica mede `payload.system`; acima do teto acrescenta `{ ref: 'teto-do-system', error }` a
@@ -661,6 +683,15 @@ function nomesDoCatalogoParaAPorta(capacidades) {
   const expostas = toolsExpostas(capacidades);
   const nomes = new Map(expostas.map((t) => [t.nome, t.nome]));
   for (const [cru, nome] of sinonimosCrus(expostas).porCru) nomes.set(cru, nome);
+  // Item de conhecimento chamado pelo nome também vai pela porta: sem manual cai na orientação de carregar, com manual
+  // chega ao handler do item, que devolve `item_de_conhecimento` (texto para ler, não função).
+  for (const cap of capacidades) {
+    if (!ehConhecimento(cap)) continue;
+    for (const item of Array.isArray(cap.itens) ? cap.itens : []) {
+      const nome = nomeExposto(cap.id, item.id, { prefixar: cap.prefixarTools !== false });
+      nomes.set(nome, nome);
+    }
+  }
   return nomes;
 }
 
@@ -1447,10 +1478,34 @@ export function criarOrquestrador(config) {
   const mecanicaNoCatalogo = config.mecanicaNoCatalogo === true;
   const estrategia = resolverProtocolo(config.protocolo, config.protocoloOpts);
   const cartaoSugerido = formatoDoCartao(config.cartaoSugerido);
-  const legendaDoFormato = legendaDoCartao(cartaoSugerido);
+  // Com capacidade de conhecimento no catálogo, a legenda do cartão sugerido fala também de itens (só `funcoesSugeridas`).
+  const legendaDoFormato = legendaDoCartao(cartaoSugerido, { temConhecimento: config.capacidades.some(ehConhecimento) });
   const legendasDoConstrutor = legendaDoFormato && !config.legendas?.candidatos
     ? { ...(config.legendas ?? {}), candidatos: legendaDoFormato }
     : config.legendas;
+  // Conhecimento (0.4.0): as capacidades de conhecimento saem de `<capabilities>` e ganham bloco próprio. A posição de
+  // cada bloco é a do host ou o padrão da fábrica. Sem capacidade de conhecimento, o construtor não recebe nada.
+  const { ids: idsDeConhecimento } = refsDeConhecimento(config.capacidades);
+  const conhecimentoDoConstrutor = idsDeConhecimento.size > 0
+    ? (() => {
+      const { prioridade, prioridadeDoPiso, classe, classeDoPiso } = normalizarConhecimento(config.conhecimento, {
+        prioridadeDasCapacidades: config.prioridadeDasCapacidades,
+      });
+      const { fixos, ordem } = refsDeConhecimento(config.capacidades);
+      return {
+        ids: idsDeConhecimento,
+        piso: new Set(config.capacidades.filter((c) => ehConhecimento(c) && c.piso !== false).map((c) => c.id)),
+        prioridade,
+        prioridadeDoPiso,
+        classe,
+        classeDoPiso,
+        // Os fixos e a ordem declarada vão ao construtor: a seção estável do guia de piso leva só o texto-base e os
+        // fixos (o item pedido no meio do trabalho não mexe no prefixo cacheável), e os itens saem na ordem declarada.
+        fixos,
+        ordem,
+      };
+    })()
+    : null;
   const construtor = criarConstrutorDePrompt({
     base: (ctx) => [...(ctx.__secoesExtra || []), ...config.base(ctx)],
     ...(mecanicaNoCatalogo ? { mecanicaNoCatalogo: true, estrategia } : {}),
@@ -1462,6 +1517,7 @@ export function criarOrquestrador(config) {
     ...(config.prioridadeDasCapacidades !== undefined ? { prioridadeDasCapacidades: config.prioridadeDasCapacidades } : {}),
     // Cache entre execuções: o system sai em duas mensagens (estável + volátil) para o provider marcar a fronteira.
     ...(config.separarSystemVolatil === true ? { separarSystemVolatil: true } : {}),
+    ...(conhecimentoDoConstrutor ? { conhecimento: conhecimentoDoConstrutor } : {}),
   });
   const decorar = config.decorarTool || IDENTIDADE;
   // Cauda efêmera / despejo (spec 2026-10-29): `config.despejo` ausente ou inválido = padrão (tudo desligado).
@@ -1490,6 +1546,141 @@ export function criarOrquestrador(config) {
     }
   }
   const ehMcpGenerico = (c) => c?.mcp?.generico === true;
+  // Capacidades de conhecimento por id (`load_capability` com o id, recusa de item, carga do fecho).
+  const conhecimentoPorId = new Map(config.capacidades.filter(ehConhecimento).map((cap) => [cap.id, cap]));
+  const itensDe = (cap) => (Array.isArray(cap?.itens) ? cap.itens : []);
+  /** Por capacidade de conhecimento, os ids dos itens (R14 e a carga por chave e por fato). */
+  const idsDosItensPorCapacidade = new Map([...conhecimentoPorId].map(([id, cap]) => [id, new Set(itensDe(cap).map((item) => item.id))]));
+  /** Refs, fixos e tamanhos do conhecimento declarado (formato do Kairos, `<cap>/tool/<item>`). */
+  const refsDoConhecimento = refsDeConhecimento(config.capacidades);
+  const ehItemDeConhecimento = (ref) => refsDoConhecimento.refs.has(ref);
+  // Tetos por tipo (K14): o Kairos tem UM orçamento de funções e conta o item junto; a fábrica pede a soma e reaplica cada
+  // teto depois (`aplicarTetosPorTipo`). Sem capacidade de conhecimento o valor é o de sempre.
+  const itensNaoFixos = [...refsDoConhecimento.refs].filter((ref) => !refsDoConhecimento.fixos.has(ref)).length;
+  const limiteDeToolsDoKairos = limiteDeTools + itensNaoFixos;
+  // O host não tem refinador de `tool` (nem corte de função, que embrulha um) e há item não fixo: a fábrica registra o neutro.
+  const refinadorNeutroInstalado = itensNaoFixos > 0 && typeof config.refinadores?.tool !== 'function' && !config.corteDeFuncao;
+  /** Posição de cada função/item na declaração da capacidade (a ordem do registro do Kairos): desempate dos fixos na ordem do Kairos sem refinador. */
+  const posicaoDeclarada = new Map(config.capacidades.flatMap((cap) => (ehConhecimento(cap) ? itensDe(cap).map((it) => it.id) : (cap.tools ?? []).map((t) => t.name))
+    .map((nome, i) => [`${cap.id}/tool/${nome}`, i])));
+  const tetoSemantico = normalizarConhecimento(config.conhecimento, { prioridadeDasCapacidades: config.prioridadeDasCapacidades }).tetoSemantico;
+  const catalogoDeCarga = {
+    idsDeAcao: new Set(config.capacidades.filter((cap) => !ehConhecimento(cap)).map((cap) => cap.id)),
+    conhecimento: idsDosItensPorCapacidade,
+  };
+  const nomeDoItem = (cap, item) => nomeExposto(cap.id, item.id, { prefixar: cap.prefixarTools !== false });
+  const textoDoItemDeConhecimento = async (item) => (typeof item.texto === 'function' ? item.texto() : item.texto);
+  // Permissão do conhecimento. O `requires` da capacidade e o do item valem os DOIS, cada um conferido por `config.can`
+  // com o contexto do turno (o mesmo gate que o Kairos aplica às funções). O Kairos só confere o `requires` do item
+  // quando o modelo o pede pelo nome; o que a fábrica monta por conta própria (o retorno do id da capacidade, a lista
+  // dos itens, a carga do fecho) passa por aqui, senão o texto que o host nega chegaria ao modelo (B1).
+  const canDoHost = config.can ?? (() => true);
+  const capPodeParaOHost = (cap, ctxDoTurno) => canDoHost(cap.requires, ctxDoTurno);
+  const itemPodeParaOHost = (cap, item, ctxDoTurno) => capPodeParaOHost(cap, ctxDoTurno) && canDoHost(item.requires, ctxDoTurno);
+  /** forma de pedir (key crua, ref interna, nome exposto) → [{ cap, item }]; a key crua pode servir a mais de um item. */
+  const itensPorForma = new Map();
+  for (const cap of conhecimentoPorId.values()) {
+    for (const item of itensDe(cap)) {
+      for (const forma of new Set([item.id, `${cap.id}/tool/${item.id}`, nomeDoItem(cap, item), `${cap.id}__${item.id}`])) {
+        itensPorForma.set(forma, [...(itensPorForma.get(forma) ?? []), { cap, item }]);
+      }
+    }
+  }
+  /**
+   * A ref tem a forma de um item de capacidade de conhecimento (`<id>__<item>` ou `<id>/tool/<item>`), mas o item não
+   * existe? Devolve a capacidade, ou `null` (a ref é de um item que existe, ou não é de conhecimento: segue como antes).
+   * Capacidade com `prefixarTools: false` não tem prefixo no nome do item, então não entra aqui.
+   */
+  const capDoItemInexistente = (ref) => {
+    if (typeof ref !== 'string' || itensPorForma.has(ref) || conhecimentoPorId.has(ref)) return null;
+    for (const cap of conhecimentoPorId.values()) {
+      if (cap.prefixarTools === false) continue;
+      if (ref.startsWith(`${cap.id}__`) || ref.startsWith(`${cap.id}/tool/`)) return cap;
+    }
+    return null;
+  };
+  /** A ref pedida é conhecimento (capacidade ou item) que o host nega? Ref que não é de conhecimento: `false`. */
+  const conhecimentoNegado = (ref, ctxDoTurno) => {
+    if (typeof ref !== 'string') return false;
+    const cap = conhecimentoPorId.get(ref);
+    if (cap) return !capPodeParaOHost(cap, ctxDoTurno);
+    return (itensPorForma.get(ref) ?? []).some((par) => !itemPodeParaOHost(par.cap, par.item, ctxDoTurno));
+  };
+  const capacidadePorId = new Map(config.capacidades.map((cap) => [cap.id, cap]));
+  /**
+   * A ref de FUNÇÃO (`<cap>/tool/<chave>`) é negada pelo `can` do host, pelo `requires` da capacidade ou pelo da função?
+   * É o mesmo gate que o Kairos aplica ao que ele hidrata; o que a fábrica monta por conta própria (a carga por chave e
+   * por fato, o "sobe junto" da cauda) passa por aqui, senão o manual que o host nega chegaria ao system (B1 da revisão
+   * da Fase 2). Ref de conhecimento segue a regra do conhecimento (`conhecimentoNegado`); ref desconhecida não é negada.
+   */
+  const funcaoNegadaPeloHost = (ref, ctxDoTurno) => {
+    if (typeof ref !== 'string') return false;
+    if (conhecimentoNegado(ref, ctxDoTurno)) return true;
+    const [capId, tipo, ...resto] = ref.split('/');
+    const cap = capacidadePorId.get(capId);
+    if (!cap) return false;
+    if (!capPodeParaOHost(cap, ctxDoTurno)) return true;
+    if (tipo !== 'tool' || resto.length === 0) return false;
+    const chave = resto.join('/');
+    const funcao = (cap.tools ?? []).find((t) => t.name === chave);
+    return funcao ? !canDoHost(funcao.requires, ctxDoTurno) : false;
+  };
+
+  // O que o modelo pede PELO NOME (`load_capability`, `call_capability` e a chamada direta dos protocolos envelope e fence)
+  // passa pelo mesmo gate. O Kairos só confere o `requires` da FUNÇÃO; o da CAPACIDADE ele aplica ao descobrir, não ao
+  // resolver um nome. Sem esta conferência o modelo lia o manual e executava a função de uma capacidade que o `can` nega
+  // (existia na 0.3.0). Resolve o nome como o Kairos (`resolveToolIdent`): ref `<cap>/tool/<chave>`, nome exposto
+  // `<cap>__<chave>` ou a chave sozinha quando é única entre as capacidades; item de conhecimento entra na conta só para a
+  // ambiguidade bater com a dele, e nunca é "função de ação".
+  const candidatasDoKairos = config.capacidades.flatMap((cap) => (ehConhecimento(cap)
+    ? itensDe(cap).map((item) => ({ cap, funcao: null, chave: item.id }))
+    : (cap.tools ?? []).map((funcao) => ({ cap, funcao, chave: funcao.name }))));
+  const funcaoDeAcaoDoNome = (nomePedido) => {
+    if (typeof nomePedido !== 'string' || !nomePedido) return null;
+    let alvo = null;
+    if (nomePedido.includes('/')) {
+      const [origem, tipo, ...resto] = nomePedido.split('/');
+      if (!origem || !tipo || resto.length === 0) return null;
+      alvo = candidatasDoKairos.find((c) => c.cap.id === origem && c.chave === resto.join('/')) ?? null;
+    } else {
+      const porNomeExposto = candidatasDoKairos.filter((c) => `${c.cap.id}__${c.chave}` === nomePedido);
+      if (porNomeExposto.length === 1) alvo = porNomeExposto[0];
+      else {
+        const porChave = candidatasDoKairos.filter((c) => c.chave === nomePedido);
+        if (porChave.length === 1) alvo = porChave[0];
+      }
+    }
+    return alvo?.funcao ? alvo : null;
+  };
+  /** O nome pedido é de função de ação que o `can` do host nega (pela capacidade ou pela função)? Nome que não é de função de ação: `false`. */
+  const funcaoDeAcaoNegadaPeloNome = (nomePedido, ctxDoTurno) => {
+    const alvo = funcaoDeAcaoDoNome(nomePedido);
+    return alvo ? (!capPodeParaOHost(alvo.cap, ctxDoTurno) || !canDoHost(alvo.funcao.requires, ctxDoTurno)) : false;
+  };
+  /**
+   * O system acumulado de turnos anteriores sem o que o `can` do host nega AGORA (permissão revogada no meio da sessão):
+   * capacidade negada sai inteira (cartão, instruções e funções), função negada sai da capacidade liberada. O acumulador só
+   * revalida quem o discover carregou neste turno, e a capacidade negada nem chega a ser carregada. Sem negação devolve o
+   * MESMO objeto: o `acumular` e os bytes do system não percebem diferença.
+   */
+  const systemSemNegadosDoHost = (system, ctxDoTurno) => {
+    if (!system || !Array.isArray(system.capacidades)) return system;
+    let mudou = false;
+    const capacidadesFora = new Set();
+    const capacidades = [];
+    for (const cap of system.capacidades) {
+      const declarada = capacidadePorId.get(cap.id);
+      if (declarada && !capPodeParaOHost(declarada, ctxDoTurno)) { mudou = true; capacidadesFora.add(cap.id); continue; }
+      const funcoes = (cap.funcoes ?? []).filter((f) => !funcaoNegadaPeloHost(f.ref, ctxDoTurno));
+      if (funcoes.length !== (cap.funcoes ?? []).length) { mudou = true; capacidades.push({ ...cap, funcoes }); } else capacidades.push(cap);
+    }
+    if (!mudou) return system;
+    return {
+      ...system,
+      capacidades,
+      ...(Array.isArray(system.diario) ? { diario: system.diario.filter((e) => !capacidadesFora.has(e.capId)) } : {}),
+    };
+  };
 
   // Nome cru repetido entre capacidades (ou igual a um nome exposto) não vira sinônimo: o prefixado continua valendo.
   // Avisa na criação, dizendo quem colidiu — sem isto, um power novo com nome repetido só apareceria como "Unknown tool".
@@ -1558,6 +1749,20 @@ export function criarOrquestrador(config) {
       formato: cartaoSugerido,
       cabecalho,
       prioridade: prioridade ?? (config.prioridadeDasCapacidades ?? 50) - 0.5,
+    });
+  }
+
+  /**
+   * Contribuição do índice de conhecimento, ou `null` sem nada a listar. Entra SEMPRE que há item listável (não depende
+   * de `indiceDeCapacidades`) e com a prioridade que o host escolheu, padrão `prioridadeDasCapacidades - 0.4`.
+   */
+  function contribuicaoDoIndiceDeConhecimentoDoCatalogo() {
+    if (conhecimentoPorId.size === 0) return null;
+    const { prioridadeDoIndice, cabecalhoDoIndice, classeDoIndice } = normalizarConhecimento(config.conhecimento, {
+      prioridadeDasCapacidades: config.prioridadeDasCapacidades,
+    });
+    return contribuicaoDoIndiceDeConhecimento(config.capacidades, {
+      prioridade: prioridadeDoIndice, cabecalho: cabecalhoDoIndice, classe: classeDoIndice,
     });
   }
 
@@ -1634,14 +1839,54 @@ export function criarOrquestrador(config) {
       // não bateu" e a capacidade nunca seria carregada, sem erro nenhum.
       const errosDaCarga = validarCargaPorChave(
         config.cargaPorChave, config.catalogoDeChaves, new Set(config.capacidades.map((cap) => cap.id)),
-        typeof config.chaves === 'function',
+        typeof config.chaves === 'function', idsDosItensPorCapacidade,
       );
       if (errosDaCarga.length) {
         throw new Error(
           `cargaPorChave inválida: ${errosDaCarga.join('; ')}. A carga por chave só vale para chaves do `
-          + '`catalogoDeChaves` e ids de capacidades declaradas, com `chaves` dizendo as do turno; um nome errado '
+          + '`catalogoDeChaves` e ids de capacidades declaradas (ou itens de capacidade de conhecimento, '
+          + '`<capacidade>/<item>`), com `chaves` dizendo as do turno; um nome errado '
           + 'nunca bateria com o turno e a capacidade ficaria sem carregar, sem erro nenhum.',
         );
+      }
+      // Capacidade de conhecimento (0.4.0): R12 e R13 (declaração) e R15 e R16 (`conhecimento`/`cargaPorFato`). Só
+      // roda para quem usa o campo; sem ele não há o que conferir e o host não muda.
+      const errosDeConhecimento = [
+        ...validarConhecimento(config.capacidades),
+        ...validarNomesDeConhecimento(config.capacidades, nomeExposto),
+        ...validarConfigDeConhecimento({
+          bruto: config.conhecimento,
+          cargaPorFato: config.cargaPorFato,
+          normalizado: normalizarConhecimento(config.conhecimento, { prioridadeDasCapacidades: config.prioridadeDasCapacidades }),
+          temCapacidadeDeConhecimento: conhecimentoPorId.size > 0,
+          prioridadeDasCapacidades: config.prioridadeDasCapacidades,
+          prioridadesEstaveisDoHost: [
+            ...(config.indiceDeCapacidades
+              ? [{
+                ref: 'indiceDeCapacidades',
+                priority: (typeof config.indiceDeCapacidades === 'object' ? config.indiceDeCapacidades.prioridade : undefined)
+                  ?? (config.prioridadeDasCapacidades ?? 50) - 0.5,
+              }]
+              : []),
+            ...[...(config.contribuicoes ?? []), ...config.capacidades.flatMap((c) => c.fonte?.piso ?? [])]
+              .filter((c) => c?.floor === true && nivelDoPiso(c) === 'estaveis' && typeof c.priority === 'number')
+              .map((c) => ({ ref: c.ref, priority: c.priority })),
+          ],
+        }),
+      ];
+      if (errosDeConhecimento.length) {
+        throw new Error(
+          `capacidade de conhecimento inválida: ${errosDeConhecimento.join(' ')} Conhecimento é texto que o modelo `
+          + 'lê, não função que executa; a declaração, a posição no prompt e a carga se conferem na montagem porque '
+          + 'um erro aqui só apareceria como "o guia nunca carregou" ou como empate de prioridade no meio da sessão.',
+        );
+      }
+      // S-1: bloco declarado `estavel` que a prioridade põe depois de um `volatil` vira volátil de fato. Aviso (não recusa), no canal
+      // da montagem (como o nome cru repetido): a combinação é escolha do host, mas ele precisa saber que perdeu o cache.
+      if (conhecimentoPorId.size > 0) {
+        for (const aviso of avisosDeClasseDoConhecimento(normalizarConhecimento(config.conhecimento, { prioridadeDasCapacidades: config.prioridadeDasCapacidades }))) {
+          console.warn(`[orquestrador] ${aviso}`);
+        }
       }
       // Teto do system: valor inválido desligaria o teto em silêncio (`conferirTetoDoSystem` o ignora de propósito).
       const errosDoTeto = validarTetoDoSystem(config.tetoDoSystem);
@@ -1724,6 +1969,64 @@ export function criarOrquestrador(config) {
           },
         }
         : config.refinadores;
+      // Item de conhecimento no anel `tool` (0.4.0): o Kairos o trata como função e o refinador do host o vê como item de
+      // `tool`. A fábrica o MARCA (`meta.conhecimento`) para o decisor perguntar "o texto vai ser necessário?" em vez de "a
+      // função vai ser chamada?". Só com capacidade de conhecimento e refinador de `tool`; sem eles o objeto é o de antes.
+      // O refinador do host vê das FUNÇÕES o mesmo que veria sem conhecimento no catálogo (B2 da revisão da Fase 2 e B da
+      // revisão 2): as funções vêm PRIMEIRO, na ordem do anel, com as posições contadas como se o item não existisse; as
+      // `limiteDeTools` de maior nota como propostas e as demais como candidatas; `caps` sem a parte que o item acrescentou ao
+      // tamanho do anel. O item vem DEPOIS, com as posições seguintes (o refinador decide o que é dele). O orçamento ampliado
+      // (soma dos dois tipos) é só da fábrica; sem isto o refinador veria funções a mais, em posição deslocada, e a escolha das
+      // funções mudaria só porque o catálogo ganhou conhecimento.
+      const comOrcamentoDeFuncao = (input) => {
+        const itens = input?.items ?? [];
+        const doConhecimento = itens.filter((it) => ehItemDeConhecimento(it?.ref));
+        if (doConhecimento.length === 0) return input;
+        const funcoes = itens.filter((it) => !ehItemDeConhecimento(it?.ref));
+        const cheias = input?.proposal?.full ?? [];
+        const fixas = new Set(itens.filter((it) => it?.meta?.pinned).map((it) => it.ref));
+        const fora = new Set(cheias.filter((ref) => !ehItemDeConhecimento(ref) && !fixas.has(ref)).slice(Math.max(0, limiteDeTools)));
+        const cheiasFinal = new Set(cheias.filter((ref) => !fora.has(ref)));
+        const candidatas = new Set([...fora, ...(input.proposal?.candidates ?? [])]);
+        const lista = [...funcoes, ...doConhecimento].map((it, posicao) => ({ ...it, position: posicao, ...(fora.has(it.ref) ? { proposedTier: 'candidate' } : {}) }));
+        const semOItem = (n) => (typeof n === 'number' ? Math.max(0, n - doConhecimento.length) : n);
+        const caps = input.caps
+          ? {
+            ...input.caps,
+            maxFull: semOItem(input.caps.maxFull),
+            maxCandidates: semOItem(input.caps.maxCandidates),
+            ...(input.caps.hard ? { hard: { ...input.caps.hard, maxFull: semOItem(input.caps.hard.maxFull), maxCandidates: semOItem(input.caps.hard.maxCandidates) } } : {}),
+          }
+          : input.caps;
+        return {
+          ...input,
+          items: lista,
+          ...(caps ? { caps } : {}),
+          proposal: {
+            ...input.proposal,
+            // funções na ordem em que o Kairos as entregou, depois o item; candidatas na ordem do anel (nota decrescente)
+            full: [...cheias.filter((ref) => cheiasFinal.has(ref) && !ehItemDeConhecimento(ref)), ...cheias.filter((ref) => cheiasFinal.has(ref) && ehItemDeConhecimento(ref))],
+            candidates: lista.filter((it) => candidatas.has(it.ref)).map((it) => it.ref),
+          },
+        };
+      };
+      const refinadoresComMarcaDeItem = conhecimentoPorId.size > 0 && typeof refinadoresDoManager?.tool === 'function'
+        ? {
+          ...refinadoresDoManager,
+          tool: (input) => refinadoresDoManager.tool(comOrcamentoDeFuncao({
+            ...input,
+            items: (input?.items ?? []).map((it) => (ehItemDeConhecimento(it?.ref) ? { ...it, meta: { ...it.meta, conhecimento: true } } : it)),
+          })),
+        }
+        : refinadoresDoManager;
+      // Refinador de `tool` NEUTRO (B2 da revisão da Fase 2). Com item de conhecimento não fixo o Kairos recebe a SOMA dos
+      // orçamentos e a fábrica reaplica o teto de função depois, na ORDEM em que ele entregou. Sem refinador de `tool` o
+      // Kairos entrega na ordem do provider e sem nota, então "os primeiros L" não seriam os de maior nota: o conjunto de
+      // funções diferiria do do mesmo host sem conhecimento. O neutro devolve a proposta do próprio Kairos, que passa a
+      // entregar na ordem da nota. Host com refinador de `tool` (ou `corteDeFuncao`) já tem a ordem do refinador.
+      const refinadoresDoKairos = refinadorNeutroInstalado
+        ? { ...(refinadoresComMarcaDeItem ?? {}), tool: refinadorNeutroDeTool }
+        : refinadoresComMarcaDeItem;
       const manager = createManager({
         embedder,
         can,
@@ -1735,7 +2038,7 @@ export function criarOrquestrador(config) {
         // saída idêntica à de antes do refino, R1). `refinerBudgetMs`/`refinersBudgetMs` só
         // entram quando `config.refino` os declara — omitidos, o kairos usa os próprios defaults
         // (`DEFAULT_REFINER_BUDGET_MS`=600, `DEFAULT_REFINERS_BUDGET_MS`=800).
-        ...(refinadoresDoManager ? { refiners: refinadoresDoManager } : {}),
+        ...(refinadoresDoKairos ? { refiners: refinadoresDoKairos } : {}),
         ...(config.refino?.prazoMs !== undefined ? { refinerBudgetMs: config.refino.prazoMs } : {}),
         ...(config.refino?.prazoGeralMs !== undefined ? { refinersBudgetMs: config.refino.prazoGeralMs } : {}),
         // R6: ativação de skill pelo HOST, sempre `'host'` — não é opcional aqui (ver
@@ -1796,7 +2099,12 @@ export function criarOrquestrador(config) {
       // O índice de capacidades entra junto das contribuições do host ANTES das validações, para a
       // prioridade dele passar pela mesma checagem de empate.
       const doIndice = contribuicaoDoIndice();
-      const contribuicoesDoHost = [...(config.contribuicoes ?? []), ...(doIndice ? [doIndice] : [])];
+      const doIndiceDeConhecimento = contribuicaoDoIndiceDeConhecimentoDoCatalogo();
+      const contribuicoesDoHost = [
+        ...(config.contribuicoes ?? []),
+        ...(doIndice ? [doIndice] : []),
+        ...(doIndiceDeConhecimento ? [doIndiceDeConhecimento] : []),
+      ];
       if (contribuicoesDoHost.length || pisoDasFontes.length) {
         // União ANTES de validar — as fontes entram no MESMO catálogo que `config.contribuicoes`,
         // então a validação abaixo (floor booleano, `volatil` obrigatório em piso, formato de
@@ -2008,6 +2316,42 @@ export function criarOrquestrador(config) {
     return catalogo;
   }
 
+  /**
+   * Carga por chave e por fato deste turno (`conhecimento/carga.js`). `cargaPorFato` é chamada com o `ctx` do turno; erro
+   * dela, lista que não é lista e referência que não existe vão para `erros` (viram `renderErrors`) e o turno segue. O que
+   * o `can` do host nega não é carregado: o texto negado não pode chegar ao system nem ao rastro.
+   * @param {object} ctx
+   * @param {string[]} chavesDoTurno
+   * @param {Array<{ref: string, error: string}>} erros mutado in-place
+   */
+  async function calcularCargaDoTurno(ctx, chavesDoTurno, erros) {
+    let fatos = [];
+    if (typeof config.cargaPorFato === 'function') {
+      try {
+        const bruto = await config.cargaPorFato(ctx);
+        if (Array.isArray(bruto)) fatos = bruto;
+        else erros.push({ ref: 'cargaPorFato', error: 'devolveu algo que não é uma lista de referências' });
+      } catch (erro) {
+        erros.push({ ref: 'cargaPorFato', error: String(erro?.message ?? erro) });
+      }
+    }
+    const pode = (capId, itemId) => {
+      const cap = conhecimentoPorId.get(capId);
+      // Capacidade de ação: o `requires` dela vale como o do conhecimento (B1 da revisão da Fase 2). Capacidade negada não
+      // é promovida, não entra em `carregadosNoSystem` e o que ela tem de fixo não sobe junto.
+      if (!cap) {
+        const acao = capacidadePorId.get(capId);
+        return acao ? capPodeParaOHost(acao, ctx) : true;
+      }
+      if (itemId === null) return capPodeParaOHost(cap, ctx);
+      const item = itensDe(cap).find((i) => i.id === itemId);
+      return item ? itemPodeParaOHost(cap, item, ctx) : false;
+    };
+    const resolvida = resolverCarga({ mapa: config.cargaPorChave, chavesDoTurno, fatos, catalogo: catalogoDeCarga, pode });
+    for (const e of resolvida.erros) erros.push({ ref: 'cargaPorFato', error: e.error });
+    return resolvida;
+  }
+
   /** Índice completo do registry — a ponte suprime o `#index` de tool hidratada
    *  no mesmo turno, e numa montagem acumulada isso faz a linha entrar atrasada. */
   function linhasDeIndice(manager, conscientes) {
@@ -2071,7 +2415,7 @@ export function criarOrquestrador(config) {
    * O `formato` (opção `cartaoSugerido`) decide o conteúdo do card: `completo` lista todas as funções,
    * `funcoesSugeridas` só as que o anel `tool` marcou (`explain`), `nenhum` tira o card.
    */
-  function cardsComFuncoes(manager, blocos, { formato = 'completo', explain = [] } = {}) {
+  function cardsComFuncoes(manager, blocos, { formato = 'completo', explain = [], ctx: ctxDoCartao } = {}) {
     if (formato === 'nenhum') return blocos.filter((bloco) => !bloco.ref.endsWith('/card'));
     return blocos.map((bloco) => {
       if (!bloco.ref.endsWith('/card')) return bloco;
@@ -2079,11 +2423,24 @@ export function criarOrquestrador(config) {
       const tools = manager.registry.listTools(providerId);
       if (tools.length === 0) return bloco;
       const prefixar = prefixarPorCapacidade.get(providerId) ?? true;
+      // Capacidade de conhecimento candidata: o cartão sugere ITENS pelo nome (até 5, os que o anel `tool` marcou), nunca lista
+      // os itens todos (a lista é do índice de conhecimento, que é estável) e nunca o texto. Item que o host nega não é sugerido.
+      const capDeConhecimento = conhecimentoPorId.get(providerId);
+      if (capDeConhecimento) {
+        const permitido = new Set(itensDe(capDeConhecimento)
+          .filter((item) => itemPodeParaOHost(capDeConhecimento, item, ctxDoCartao ?? {}))
+          .map((item) => item.id));
+        // O que o host nega sai ANTES do corte em 5 (M3 da revisão da Fase 2): filtrar depois deixava o cartão vazio quando
+        // os de maior nota eram negados e havia permitidos logo atrás.
+        const nomes = funcoesSugeridasDaCapacidade(explain, providerId, undefined, (ref) => permitido.has(ref.slice(`${providerId}/tool/`.length)))
+          .map((ref) => ref.slice(`${providerId}/tool/`.length))
+          .map((key) => nomeExposto(providerId, key, { prefixar }));
+        return { ...bloco, content: conteudoComItensSugeridos(nomes) };
+      }
       if (formato === 'funcoesSugeridas') {
         const chaves = new Set(tools.map((t) => t.key));
-        const nomes = funcoesSugeridasDaCapacidade(explain, providerId)
+        const nomes = funcoesSugeridasDaCapacidade(explain, providerId, undefined, (ref) => chaves.has(ref.slice(`${providerId}/tool/`.length)))
           .map((ref) => ref.slice(`${providerId}/tool/`.length))
-          .filter((key) => chaves.has(key))
           .map((key) => nomeExposto(providerId, key, { prefixar }));
         return { ...bloco, content: conteudoComFuncoesSugeridas(nomes) };
       }
@@ -2216,7 +2573,7 @@ export function criarOrquestrador(config) {
       text: texto,
       ctx: ctxDePromocao,
       state: estadoAumentadoKairos,
-      limits: { tools: limiteDeTools },
+      limits: { tools: limiteDeToolsDoKairos },
       turn: estadoAnterior.turno,
       ...comVetores,
       ...(itensDeConversa.length ? { conversation: { items: itensDeConversa, ...cortesDeConversa(config.limiaresDeConversa) } } : {}),
@@ -2422,6 +2779,36 @@ export function criarOrquestrador(config) {
   }
 
   /**
+   * Os itens FIXOS que acompanham os itens pedidos pelo nome (carregar um item carrega a capacidade dele). Lê do
+   * retorno do Kairos de quais capacidades de conhecimento veio item e devolve o texto dos fixos delas que o host
+   * permite e que ainda não estão ao alcance do modelo (no system, pedidos neste turno ou já entregues), no formato do
+   * item (`## <nome exposto>`). `''` quando não falta nenhum. As capacidades pedidas pelo id (`idsDoPedido`) já
+   * entregaram os fixos no bloco próprio.
+   */
+  async function fixosQueFaltam(saidaDoKairos, idsDoPedido, contexto, jaTemTexto, entregues) {
+    const donos = [...new Set([...saidaDoKairos.matchAll(/^## (\S+?)__\S+$/gm)].map((m) => m[1]))]
+      .filter((id) => conhecimentoPorId.has(id) && !idsDoPedido.includes(id));
+    const blocos = [];
+    for (const id of donos) {
+      const cap = conhecimentoPorId.get(id);
+      for (const item of itensDe(cap)) {
+        if (item.fixo !== true || !itemPodeParaOHost(cap, item, contexto)) continue;
+        const nomeDoFixo = nomeDoItem(cap, item);
+        if (jaTemTexto(nomeDoFixo)) continue;
+        entregues.add(nomeDoFixo);
+        blocos.push(textoDoItem({ nome: nomeDoFixo, texto: await textoDoItemDeConhecimento(item) }));
+      }
+    }
+    return blocos.join('\n\n');
+  }
+
+  /** O retorno do Kairos traz só cabeçalhos `## <capacidade de conhecimento>__<item>`? (então só há item, nenhuma função) */
+  function soTemItensDeConhecimento(texto) {
+    const donos = [...texto.matchAll(/^## (\S+?)__\S+$/gm)].map((m) => m[1]);
+    return donos.length > 0 && donos.every((id) => conhecimentoPorId.has(id));
+  }
+
+  /**
    * Instruções da capacidade junto do manual do `load_capability` (dono, 10/10, sessão efd02127): a capacidade que entra
    * NO MEIO do turno só trazia os contratos das funções — o `prompt.md` do poder (no caso, as "duas cadências" do quadro
    * visual: uma etapa por chamada, fala com `await`) só chegaria no turno seguinte. Vai uma vez por capacidade no turno, e
@@ -2529,6 +2916,30 @@ export function criarOrquestrador(config) {
     } : definicao);
     // Instruções de capacidade já entregues NESTE turno pelo `load_capability` (uma vez por capacidade).
     const instrucoesEntregues = new Set(idsComInstrucoes);
+    // Conhecimento: nomes de item fixo cujo texto o `load_capability` já entregou NESTE turno (o fixo acompanha o item
+    // pedido pelo nome, uma vez), e a pergunta "o texto deste item já está ao alcance do modelo?" — no system (manual
+    // hidratado), pedido neste turno ou entregue acima. É a mesma conta do `temManual` das funções (`handlerSob`).
+    const nomesEntreguesNoTurno = new Set();
+    const itemJaTemTexto = (nomeDoItemPedido) => nomesComManual.has(nomeDoItemPedido)
+      || nomesEntreguesNoTurno.has(nomeDoItemPedido)
+      || (carregadasNoTurno && carregadasNoTurno.size > 0
+        && nomesExpostosCarregadosNoTurno(carregadasNoTurno, manager).has(nomeDoItemPedido));
+    /**
+     * O modelo tentou EXECUTAR um item. Item é texto para ler: a recusa orienta conforme o texto já esteja ao alcance
+     * dele ("já está no retorno ou no bloco") ou nunca tenha sido carregado (peça com `load_capability`), e a tentativa
+     * sem texto não conta como uso (entra em `recusadas`, como a função sem manual). Vale nos três protocolos: pelo nome
+     * (envelope e fence) e por `call_capability` (nativo, pelo handler do Kairos via `ctx.recusarItemDeConhecimento`).
+     */
+    const recusarItemDeConhecimento = (capId, itemId, nomeDaChamada) => {
+      const cap = conhecimentoPorId.get(capId);
+      const nomeDoItemRecusado = cap ? nomeDoItem(cap, { id: itemId }) : `${capId}__${itemId}`;
+      const temTexto = itemJaTemTexto(nomeDoItemRecusado);
+      if (!temTexto) {
+        recusadas?.add(nomeDoItemRecusado);
+        if (nomeDaChamada) recusadas?.add(nomeDaChamada);
+      }
+      return recusaDeItem(capId, itemId, { nome: nomeDoItemRecusado, temTexto });
+    };
     // As meta-tools do bridge (`load_capability`, `search_capabilities`,
     // `call_capability`) NUNCA são guardadas — são a saída de emergência do
     // modelo (é `load_capability` que resolve a recusa abaixo), e uma saída
@@ -2542,7 +2953,10 @@ export function criarOrquestrador(config) {
           // Mesma precedência do caminho direto (`handlerReal`): `achatarCtx` para não perder `emit`/`signal` herdados por
           // protótipo (chamada interna de roteiro) e `toolsDoTurno` = ESTE registry, para que um poder com `recebeCallTool`
           // (roteiros) chamado via `call_capability` alcance as tools — sem ele, `sem_call_tool`.
-          const contexto = { ...achatarCtx(ctxDoGenos), ...ctx, toolsDoTurno: registry };
+          const contexto = {
+            ...achatarCtx(ctxDoGenos), ...ctx, toolsDoTurno: registry,
+            ...(conhecimentoPorId.size > 0 ? { recusarItemDeConhecimento } : {}),
+          };
           // A identidade da chamada, transportada pela meta-tool (revisão do
           // bloco A, item 2). `call_capability` NÃO é uma tool como as outras: o
           // que o modelo chama é a meta-tool, e é a meta-tool que abre o
@@ -2563,8 +2977,78 @@ export function criarOrquestrador(config) {
           // podem virar a chave de um registro alheio.
           if (nome === 'call_capability') {
             contexto.metaToolDaChamada = { nome, ref: typeof args?.ref === 'string' ? args.ref : null };
+            // Mesma recusa do dispatcher do Kairos para a função que o `requires` dela nega; aqui vale também para o
+            // `requires` da capacidade, que ele não confere ao resolver o nome. Não executa e não conta como uso.
+            if (funcaoDeAcaoNegadaPeloNome(args?.ref, contexto)) {
+              recusadas?.add(args.ref);
+              const alvoNegado = funcaoDeAcaoDoNome(args.ref);
+              if (alvoNegado) recusadas?.add(nomeExposto(alvoNegado.cap.id, alvoNegado.funcao.name, { prefixar: alvoNegado.cap.prefixarTools !== false }));
+              return { ok: false, error: `permissão negada para ${args.ref}` };
+            }
           }
-          const saida = await original(args, contexto);
+          // Conhecimento pedido pelo `load_capability`. O Kairos só conhece ref de FUNÇÃO (e o item é uma função sem
+          // execução): o que ele não conhece, ou o que a fábrica monta por conta própria, trata-se aqui, antes dele.
+          //  - o ID de uma capacidade: texto-base, itens fixos e a lista dos outros (montada pela fábrica);
+          //  - conhecimento que o host nega (`can`): "não está disponível", sem texto nem lista (B1);
+          //  - item que não existe numa capacidade de conhecimento: diz que não existe e mostra os itens (M4).
+          // O resto segue ao Kairos. A capacidade pedida pelo id vai para `instrucoesEntregues` (o item pedido junto não
+          // repete o texto-base) e seus fixos para `nomesEntreguesNoTurno`.
+          const blocosDeConhecimento = [];
+          const idsDoPedido = [];
+          let argsParaOKairos = args;
+          // Função de ação que o `can` nega (pela capacidade ou pela função): não se carrega. O Kairos devolve texto vazio
+          // para o nome que recusa por permissão, e o mesmo vale para o desconhecido, então a ausência não diz se existe.
+          if (nome === 'load_capability' && Array.isArray(args?.refs)) {
+            const liberadas = args.refs.filter((r) => !funcaoDeAcaoNegadaPeloNome(r, contexto));
+            if (liberadas.length !== args.refs.length) argsParaOKairos = { ...args, refs: liberadas };
+          }
+          if (nome === 'load_capability' && conhecimentoPorId.size > 0 && Array.isArray(argsParaOKairos?.refs)) {
+            const restantes = [];
+            const tratadas = new Set();
+            for (const r of argsParaOKairos.refs) {
+              if (typeof r !== 'string') { restantes.push(r); continue; }
+              if (conhecimentoNegado(r, contexto)) {
+                if (!tratadas.has(r)) blocosDeConhecimento.push(textoNaoDisponivel(r));
+                tratadas.add(r);
+                continue;
+              }
+              if (conhecimentoPorId.has(r)) { if (!idsDoPedido.includes(r)) idsDoPedido.push(r); continue; }
+              const donoDoInexistente = capDoItemInexistente(r);
+              if (donoDoInexistente) {
+                if (!tratadas.has(r)) {
+                  blocosDeConhecimento.push(capPodeParaOHost(donoDoInexistente, contexto)
+                    ? textoItemInexistente({
+                      ref: r,
+                      capId: donoDoInexistente.id,
+                      itens: itensDe(donoDoInexistente)
+                        .filter((item) => itemPodeParaOHost(donoDoInexistente, item, contexto))
+                        .map((item) => ({ nome: nomeDoItem(donoDoInexistente, item), titulo: item.titulo ?? item.id, resumo: item.resumo })),
+                    })
+                    : textoNaoDisponivel(r));
+                }
+                tratadas.add(r);
+                continue;
+              }
+              restantes.push(r);
+            }
+            for (const id of idsDoPedido) {
+              const cap = conhecimentoPorId.get(id);
+              instrucoesEntregues.add(id);
+              const fixos = [];
+              const itensPediveis = [];
+              for (const item of itensDe(cap)) {
+                if (!itemPodeParaOHost(cap, item, contexto)) continue;
+                if (item.fixo === true) {
+                  fixos.push({ nome: nomeDoItem(cap, item), texto: await textoDoItemDeConhecimento(item) });
+                  nomesEntreguesNoTurno.add(nomeDoItem(cap, item));
+                } else itensPediveis.push({ nome: nomeDoItem(cap, item), titulo: item.titulo ?? item.id, resumo: item.resumo });
+              }
+              blocosDeConhecimento.push(textoDaCapacidade({ id, instrucoes: cap.instrucoes || cap.descricao, fixos, itensPediveis }));
+            }
+            if (restantes.length !== argsParaOKairos.refs.length) argsParaOKairos = { ...argsParaOKairos, refs: restantes };
+          }
+          if (nome === 'load_capability' && Array.isArray(argsParaOKairos?.refs) && argsParaOKairos.refs.length === 0) return blocosDeConhecimento.join('\n\n');
+          const saida = await original(argsParaOKairos, contexto);
           // 🚨 UM NOME SÓ. O prompt anuncia `<function name="codigo__ler_codigo">`
           // (nome exposto), e o `search_capabilities` do kairos devolvia
           // `"ref": "codigo/tool/ler_codigo"` — a ref interna. Dois nomes para
@@ -2581,7 +3065,21 @@ export function criarOrquestrador(config) {
           // está no registry pelo nome cru. Medido (sessão fd97c8ba, 2026-10-10): o modelo chamou o nome do cabeçalho, tomou
           // "Unknown tool" e só passou na volta seguinte, por `call_capability`.
           if (nome === 'search_capabilities') return comNomeExposto(saida);
-          if (nome === 'load_capability') return comInstrucoesDaCapacidade(manualComNomeExposto(saida), instrucoesEntregues);
+          if (nome === 'load_capability') {
+            // Só item carregado: item não se executa, então a linha "Para executar: call_capability…" do Kairos sai.
+            // Com função junto ela vale para a função e fica.
+            const soItens = conhecimentoPorId.size > 0 && typeof saida === 'string' && soTemItensDeConhecimento(saida);
+            let corpo = manualComNomeExposto(soItens ? semLinhaDeExecucao(saida) : saida);
+            // Pedir um item carrega a capacidade dele: o texto-base (abaixo, `comInstrucoesDaCapacidade`) e os itens FIXOS
+            // que ainda não estão ao alcance do modelo, antes do item pedido. O que o id pedido já entregou, o system já
+            // tem ou um pedido anterior do turno já trouxe não se repete.
+            if (conhecimentoPorId.size > 0 && typeof saida === 'string') {
+              const fixos = await fixosQueFaltam(saida, idsDoPedido, contexto, itemJaTemTexto, nomesEntreguesNoTurno);
+              if (fixos) corpo = typeof corpo === 'string' && corpo ? `${fixos}\n\n${corpo}` : fixos;
+            }
+            const manual = comInstrucoesDaCapacidade(corpo, instrucoesEntregues);
+            return [...blocosDeConhecimento, ...(typeof manual === 'string' ? (manual ? [manual] : []) : [])].join('\n\n') || manual;
+          }
           return saida;
         },
       };
@@ -2641,6 +3139,13 @@ export function criarOrquestrador(config) {
         ...achatarCtx(ctxDoGenos), ...ctx, nomeDaChamada, toolsDoTurno: registry,
       });
       const handlerSob = (nomeDaChamada) => (args, ctxDoGenos) => {
+        // O `can` do host vale também para a chamada direta pelo nome (envelope e fence): a função de capacidade ou com
+        // `requires` negado não executa, nem com o manual carregado (era a única porta de nome sem a conferência).
+        if (funcaoDeAcaoNegadaPeloNome(tool.nome, ctx)) {
+          recusadas?.add(tool.nome);
+          recusadas?.add(nomeDaChamada);
+          return { ok: false, error: `permissão negada para ${nomeDaChamada}` };
+        }
         const temManual = nomesComManual.has(tool.nome)
           || (carregadasNoTurno && carregadasNoTurno.size > 0
             && nomesExpostosCarregadosNoTurno(carregadasNoTurno, manager).has(tool.nome));
@@ -2660,6 +3165,19 @@ export function criarOrquestrador(config) {
       });
       registry.register(tool.nome, observar(tool.nome, decorar(tool.nome, definicaoSob(tool.nome))));
       if (tool.cru && porCru.get(tool.cru) === tool.nome) registry.register(tool.cru, observar(tool.cru, decorar(tool.cru, definicaoSob(tool.cru))));
+    }
+    // Item de conhecimento chamado pelo nome: não é função, mas o modelo pode tentar. A recusa orienta (o texto já veio
+    // no carregamento) em vez de "Unknown tool". Não entra em `toolsExpostas`: nenhum protocolo anuncia nem executa item.
+    for (const cap of conhecimentoPorId.values()) {
+      for (const item of itensDe(cap)) {
+        const nomeDoItemChamado = nomeDoItem(cap, item);
+        registry.register(nomeDoItemChamado, observar(nomeDoItemChamado, decorar(nomeDoItemChamado, {
+          description: `${item.titulo ?? item.id}: ${item.resumo}`,
+          argsSchema: z.object({}).passthrough(),
+          effect: 'read',
+          handler: async () => recusarItemDeConhecimento(cap.id, item.id, nomeDoItemChamado),
+        })));
+      }
     }
     return registry;
   }
@@ -2761,8 +3279,6 @@ export function criarOrquestrador(config) {
     const { chaves: chavesDesteTurno, erros: errosDeChaves } = chavesAtivas
       ? chavesDoTurnoMemo(ctx)
       : { chaves: [], erros: [] };
-    // Carga por chave: o que as chaves deste turno carregam (calculado uma vez; vira promoção mais abaixo).
-    const cargaDoTurno = config.cargaPorChave ? capacidadesDaCarga(config.cargaPorChave, chavesDesteTurno) : null;
     const refsComChaveQueEntraram = comChave
       .filter((c) => contribuicaoBateComChaves(c, chavesDesteTurno)).map((c) => c.ref);
     const refsComChaveQueFicaram = comChave
@@ -2771,6 +3287,8 @@ export function criarOrquestrador(config) {
     // — não um literal escrito à mão aqui: sem a chave, `discover()` desreferencia
     // `state.recentUse` de um `undefined` e crasha (ver report do review de Fase 3).
     const estadoAnterior = entrada.estado || { system: systemVazio(), turno: 0, kairos: initialSessionState() };
+    // O system acumulado sem o que o `can` do host nega AGORA (permissão revogada no meio da sessão). Sem negação, o mesmo objeto.
+    const systemAnteriorSemNegados = systemSemNegadosDoHost(estadoAnterior.system, ctx);
     // Corte de função: o que o refinador do anel `tool` precisa saber DESTE turno. A base de "já carregada" é o
     // estado ao FIM do turno anterior (mais o piso), tirada ANTES das promoções deste turno (fontes, carga por
     // chave, I3a): capacidade que só está carregada por causa delas é 1ª carga.
@@ -2799,6 +3317,19 @@ export function criarOrquestrador(config) {
     const itensDeConversa = [];
     // Os erros de `config.chaves` (lançou, chave fora do catálogo) saem em `renderErrors` junto dos de leitura.
     const errosDeLeituraSemantica = [...errosDeChaves];
+    // Carga por chave e por fato (0.4.0): o que as chaves e o fato deste turno carregam, calculado uma vez (vira promoção
+    // mais abaixo). O fato é do host e pode falhar: o erro vai para `renderErrors` e o turno segue sem ele.
+    const cargaDoTurno = config.cargaPorChave || config.cargaPorFato
+      ? await calcularCargaDoTurno(ctx, chavesDesteTurno, errosDeLeituraSemantica)
+      : null;
+    const capacidadesDaCargaDoTurno = cargaDoTurno?.capacidades ?? [];
+    const refsDeItemDaCargaDoTurno = cargaDoTurno?.refsDeItem ?? [];
+    // O que a chave e o fato seguraram neste turno conta como USO para o despejo (só conhecimento): o item e a capacidade
+    // que o host determina não envelhecem enquanto ele os determinar. Capacidade de ação fica como estava.
+    const emUsoPorCarga = [
+      ...capacidadesDaCargaDoTurno.filter((capId) => conhecimentoPorId.has(capId)).map((capId) => ({ ref: null, capId })),
+      ...refsDeItemDaCargaDoTurno.map((ref) => ({ ref, capId: ref.split('/')[0] })),
+    ];
     for (const c of contribuicoesSemanticas) {
       try {
         const content = await c.read(ctx);
@@ -3260,7 +3791,12 @@ export function criarOrquestrador(config) {
         // proposta dele mesmo nesses casos, nunca derruba o turno).
         || evento?.type === 'refiner.applied'
         || evento?.type === 'refiner.fallback'
-      ) eventosDoKairos.push(evento);
+      ) {
+        // O refinador de `tool` NEUTRO é da fábrica, não do host (D da revisão 2): o host que não declarou refinador não vê
+        // o `refiner.*` dele, como não via sem conhecimento. Os dos outros anéis seguem.
+        if (refinadorNeutroInstalado && evento.ring === 'tool' && String(evento.type).startsWith('refiner.')) return;
+        eventosDoKairos.push(evento);
+      }
     });
 
     // `let`, não `const`: a promoção de `carregar` das fontes (`promoverNoTurno`, mais abaixo)
@@ -3321,7 +3857,7 @@ export function criarOrquestrador(config) {
     // dependem do texto). `cargaPorChave` foi conferida na montagem: todo id é de capacidade declarada.
     // `promocoesDasFontes` fica só com o que as FONTES pediram: o rastro `promocoes.fontes` é de fonte, e o que a chave
     // carregou já sai em `cargaPorChave`. O que vai ao estado (e ao espaço do loop) é a união das duas.
-    const promocoesDoTurno = new Set([...promocoesDasFontes, ...(cargaDoTurno?.ids ?? [])]);
+    const promocoesDoTurno = new Set([...promocoesDasFontes, ...capacidadesDaCargaDoTurno]);
     const estadoKairosDoTurno = promocoesDoTurno.size
       ? { ...estadoAnterior.kairos, loadedProviders: [...new Set([...estadoAnterior.kairos.loadedProviders, ...promocoesDoTurno])] }
       : estadoAnterior.kairos;
@@ -3361,7 +3897,7 @@ export function criarOrquestrador(config) {
         text: entrada.texto,
         ctx,
         state: estadoKairosDoTurno,
-        limits: { tools: limiteDeTools },
+        limits: { tools: limiteDeToolsDoKairos },
         turn: estadoAnterior.turno,
         ...comVetores,
         // Só quando há item: um `conversation: { items: [] }` presente muda a
@@ -3548,8 +4084,13 @@ export function criarOrquestrador(config) {
         try { autorizacoes = (await config.loop.autorizacoes?.({ ctx })) ?? []; } catch { autorizacoes = []; }
         // Spec 2026-10-14 §5.3: a intenção mantém o espaço disponível mesmo sem ativação no discover.
         const capacidadesDaIntencao = (entrada.intencaoAnterior ?? []).map((i) => i?.capacidade).filter((id) => typeof id === 'string');
+        // O `can` do host vale também aqui: o espaço do loop só tem as capacidades e as funções que ele permite (existia na
+        // 0.3.0: o Jev executava a função negada e o modelo lia o manual dela). Host que não nega nada: o mesmo espaço.
+        const capacidadesDoEspaco = config.capacidades
+          .filter((c) => capPodeParaOHost(c, ctx))
+          .map((c) => ((c.tools ?? []).some((t) => !canDoHost(t.requires, ctx)) ? { ...c, tools: (c.tools ?? []).filter((t) => canDoHost(t.requires, ctx)) } : c));
         const espaco = espacoDoLoop({
-          capacidades: config.capacidades,
+          capacidades: capacidadesDoEspaco,
           carregadas: capacidadesDoLoop({ explain: prepared.discoverResult.explain, promocoes: promocoesSkills, capacidades: config.capacidades, deFontes: [...promocoesDoTurno] }),
           candidatas: [...new Set([...idsCandidatos, ...capacidadesDaIntencao])],
           paramsDe,
@@ -3584,6 +4125,9 @@ export function criarOrquestrador(config) {
             // ...ctx })`, acima) — o `ctx` do turno sobrescreve o que tiver como propriedade
             // PRÓPRIA, sem apagar `emit` (que `ctx` nunca tem como própria).
             executar: async (fn, args, signal) => {
+              // Segunda barreira: mesmo que o espaço traga a função (host de teste, motor que guarda funções de outro turno),
+              // o que o `can` nega não executa.
+              if (funcaoNegadaPeloHost(`${fn.capacidade}/tool/${fn.tool.name}`, ctx)) throw new Error('permissão negada');
               const autorizada = fn.autorizada ?? null;
               const argsReais = autorizada ? autorizada.args : args;
               const nome = autorizada ? nomeExposto(fn.capacidade, fn.tool.name, { prefixar: config.capacidades.find((c) => c.id === fn.capacidade)?.prefixarTools !== false }) : fn.nome;
@@ -3728,7 +4272,7 @@ export function criarOrquestrador(config) {
         // Spec 2026-10-14 §5.3: intenção julgada válida pelo Jev → manuais de TODAS as funções declaradas
         // (e as acompanhantes delas, pelo `refsAcompanhantes` que já roda sobre este conjunto).
         const refsIntencao = saidaDoLoop.intencao?.vale === true
-          ? refsDaIntencao({ intencao: entrada.intencaoAnterior, capacidades: config.capacidades })
+          ? refsDaIntencao({ intencao: entrada.intencaoAnterior, capacidades: config.capacidades }).filter((r) => !funcaoNegadaPeloHost(r, ctx))
           : [];
         refsIntencaoHidratadas = [...refsIntencao];
         for (const ref of refsIntencao) refsComManualDoLoop.add(ref);
@@ -4052,10 +4596,107 @@ export function criarOrquestrador(config) {
     }
 
 
-    const refino = derivarRefino(prepared.discoverResult?.explain ?? [], eventosDoKairos);
+    // Tetos por tipo (K14), só com capacidade de conhecimento: o Kairos recebeu a SOMA dos dois orçamentos e cortou por nota;
+    // aqui cada tipo recebe o seu teto (função por contagem, item da semântica por tamanho). O que a chave, o fato ou um
+    // pedido anterior do modelo determinou, e o que é fixo, não conta e não é cortado. O cortado sai do que o turno
+    // carrega (contrato e estado de sessão) e continua no índice de conhecimento e no cartão.
+    let tetosDoTurno = null;
+    if (conhecimentoPorId.size > 0) {
+      // C da revisão 2: com o refinador do host o Kairos propõe como `full` as funções do orçamento SOMADO; a fábrica as
+      // rebaixou a candidatas antes de o refinador vê-las (`comOrcamentoDeFuncao`). O `explain` diz o que o refinador viu:
+      // `proposedTier: 'candidate'` nessas funções, e o `refino` deixa de contar o rebaixamento da fábrica como mudança dele.
+      // Sem refinador do host o neutro da fábrica não deixa `proposedTier` no que o host observa.
+      if (!refinadorNeutroInstalado) {
+        const cheiasDoKairos = [];
+        const vistas = new Set();
+        for (const e of prepared.discoverResult?.explain ?? []) {
+          if (e?.ring !== 'tool' || vistas.has(e.ref)) continue;
+          vistas.add(e.ref);
+          if (e.proposedTier === 'full' && !ehItemDeConhecimento(e.ref) && !refEhFixa(e.ref, config.capacidades)) cheiasDoKairos.push(e.ref);
+        }
+        const foraDoOrcamento = new Set(cheiasDoKairos.slice(Math.max(0, limiteDeTools)));
+        if (foraDoOrcamento.size > 0) {
+          prepared = {
+            ...prepared,
+            discoverResult: {
+              ...prepared.discoverResult,
+              explain: prepared.discoverResult.explain.map((e) => (e?.ring === 'tool' && foraDoOrcamento.has(e.ref) && e.proposedTier === 'full' ? { ...e, proposedTier: 'candidate' } : e)),
+            },
+          };
+        }
+      }
+      const hidratadasDoDiscover = prepared.discoverResult?.tools?.hydrate ?? [];
+      // A fábrica NUNCA reordena pela nota crua: corta na ordem em que o Kairos entregou `tools.hydrate` (a do refinador do
+      // host, ou a da nota quando o refinador é o neutro da fábrica). Ver `conhecimento/tetos.js`.
+      const tamanhoDoContrato = new Map(blocks.turn.filter((b) => typeof b.content === 'string').map((b) => [b.ref, b.content.length]));
+      const tamanhos = new Map([...refsDoConhecimento.refs].map((ref) => [ref, refsDoConhecimento.tamanhos.get(ref) ?? tamanhoDoContrato.get(ref) ?? 0]));
+      const semManual = new Set(systemAnteriorSemNegados.capacidades.flatMap((c) => c.funcoes.filter((f) => f.manual).map((f) => f.ref)));
+      const determinadas = new Set([
+        ...refsDeItemDaCargaDoTurno,
+        ...(estadoAnterior.kairos?.hydratedTools ?? []).filter((ref) => ehItemDeConhecimento(ref)),
+        ...[...semManual].filter((ref) => ehItemDeConhecimento(ref)),
+      ]);
+      const r = aplicarTetosPorTipo({
+        hidratadas: hidratadasDoDiscover,
+        ehItem: ehItemDeConhecimento,
+        ehFixa: (ref) => refsDoConhecimento.fixos.has(ref) || refEhFixa(ref, config.capacidades),
+        determinadas,
+        tamanhos,
+        limiteDeTools,
+        tetoSemantico,
+      });
+      tetosDoTurno = { itensCortados: r.itensCortados, funcoesCortadas: r.funcoesCortadas };
+      const cortadas = new Set([...r.itensCortados, ...r.funcoesCortadas]);
+      // Com o refinador neutro da fábrica, o Kairos entregou na ordem da nota (o que o corte acima precisa). O host sem
+      // refinador de `tool` espera a ordem do Kairos sem refinador, a do host sem conhecimento: restaurada DEPOIS do corte.
+      const mantidas = hidratadasDoDiscover.filter((ref) => !cortadas.has(ref));
+      const mantidasNaOrdem = refinadorNeutroInstalado
+        ? ordemDoKairosSemRefinador({
+          hidratadas: mantidas,
+          providersLoad: prepared.discoverResult?.providers?.load ?? [],
+          ehFixa: (ref) => refsDoConhecimento.fixos.has(ref) || refEhFixa(ref, config.capacidades),
+          posicaoDeclarada: (ref) => posicaoDeclarada.get(ref) ?? 0,
+        })
+        : null;
+      const reordenou = mantidasNaOrdem !== null && mantidasNaOrdem.some((ref, i) => ref !== mantidas[i]);
+      if (cortadas.size || reordenou) {
+        blocks = { ...blocks, turn: blocks.turn.filter((b) => !cortadas.has(b.ref)) };
+        // O corte vira motivo no `explain` do turno, como o Kairos faria ao cortar pelo orçamento (I1 da revisão da Fase 2):
+        // `orçamento` na função, `teto semântico` no item. A entrada que já existe ganha o motivo; a que não existe é criada.
+        const motivoDoCorte = new Map([...r.funcoesCortadas.map((ref) => [ref, 'orçamento']), ...r.itensCortados.map((ref) => [ref, 'teto semântico'])]);
+        const explainDoTurno = (prepared.discoverResult.explain ?? []).map((e) => (e?.ring === 'tool' && motivoDoCorte.has(e.ref) ? { ...e, reason: motivoDoCorte.get(e.ref) } : e));
+        for (const [ref, reason] of motivoDoCorte) {
+          if (!explainDoTurno.some((e) => e?.ring === 'tool' && e.ref === ref)) explainDoTurno.push({ ref, ring: 'tool', reason });
+        }
+        prepared = {
+          ...prepared,
+          discoverResult: {
+            ...prepared.discoverResult,
+            explain: explainDoTurno,
+            tools: { ...prepared.discoverResult.tools, hydrate: mantidasNaOrdem ?? mantidas },
+          },
+        };
+      }
+    }
+
+    // O refinador neutro é da fábrica, não do host: o `refino` (que o host lê como "o que o refinador dele fez") não o conta.
+    const refino = refinadorNeutroInstalado
+      ? derivarRefino(
+        (prepared.discoverResult?.explain ?? []).map((e) => (e?.ring === 'tool' ? { ref: e.ref, ring: e.ring, ...(e.reason !== undefined ? { reason: e.reason } : {}) } : e)),
+        (eventosDoKairos ?? []).filter((ev) => ev?.ring !== 'tool'),
+      )
+      : derivarRefino(prepared.discoverResult?.explain ?? [], eventosDoKairos);
 
     const nomeDaFuncao = (providerId, key) => nomeExposto(providerId, key, { prefixar: prefixarPorCapacidade.get(providerId) ?? true });
-    const contratosExtras = await contratosDeCarregadas(manager, estadoAnterior, blocks.turn, nomeDaFuncao);
+    // R-1 (revisão 2): o que o `can` do host nega AGORA não volta pelo estado salvo (o contrato é lido do registro, sem
+    // passar pelo `can`). Vale para conhecimento e, desde o B1 da revisão da Fase 2, para função de ação (`funcaoNegadaPeloHost`).
+    // Os itens que a chave e o fato trazem neste turno entram na MESMA lista (o contrato deles chega ao turno sem depender
+    // de nota do ranking: item determinado não disputa o orçamento da semântica).
+    const hidratadasDoEstado = refsDeItemDaCargaDoTurno.length
+      ? [...new Set([...(estadoAnterior?.kairos?.hydratedTools ?? []), ...refsDeItemDaCargaDoTurno])]
+      : (estadoAnterior?.kairos?.hydratedTools ?? []);
+    const estadoSemNegados = { kairos: { hydratedTools: hidratadasDoEstado.filter((r) => !funcaoNegadaPeloHost(r, ctx)) } };
+    const contratosExtras = await contratosDeCarregadas(manager, estadoSemNegados, blocks.turn, nomeDaFuncao);
     // Correção B (fluxo de bug, spec 2026-09-22 §6.4): contrato das funções que o loop do Jev
     // executou com sucesso NESTE turno, e das que ele escolheu e não executou (`paraOModelo`,
     // revisão do conjunto 7fe31cb7), para as que a promoção acima (bloco do loop) não conseguiu
@@ -4075,8 +4716,18 @@ export function criarOrquestrador(config) {
     // "Sobe junto" (spec 2026-10-29 §4.2), só com a cauda ligada: as fixas (e as acompanhantes delas) de capacidade que JÁ está
     // no system têm o manual no system, não na cauda. Entram aqui para o contrato chegar ao turno mesmo que o discover não
     // o tenha hidratado; quem decide que sobem é o `separarCauda`, que só promove de capacidade carregada (`sobeJunto`).
-    const sobeJuntoDoTurno = sobeJuntoNaEntrada({ cauda: despejoCfg.cauda, capacidades: config.capacidades, carregados: estadoAnterior.kairos?.loadedProviders });
-    const contratosDoLoopNesteTurno = await contratosDoLoop(manager, [...refsComManualDoLoop, ...refsAcompanhantesDoTurno, ...sobeJuntoDoTurno], [...blocks.turn, ...contratosExtras], nomeDaFuncao);
+    // O que a chave e o fato trazem é fato, não palpite (K11): conta como "no system" NO PRÓPRIO turno, e não só a partir do
+    // fim do turno anterior. Sem isto, com a cauda ligada, a capacidade e o item que a chave acabou de carregar iam para
+    // `<manuais_do_turno>`, fora do prefixo de cache. Vale também para capacidade de ação (DA2): as instruções, o índice e as
+    // funções fixas dela sobem junto; função que só a semântica hidratou continua indo à cauda.
+    const carregadosNoSystem = capacidadesDaCargaDoTurno.length
+      ? [...new Set([...(estadoAnterior.kairos?.loadedProviders ?? []), ...capacidadesDaCargaDoTurno])]
+      : (estadoAnterior.kairos?.loadedProviders ?? []);
+    // O que o host nega não sobe: o contrato não pode chegar ao system por este caminho. Vale para toda ref — o `requires`
+    // do item de conhecimento, o da função e o da capacidade (B1 da revisão da Fase 2; antes só o conhecimento era conferido).
+    const sobeJuntoDoTurno = sobeJuntoNaEntrada({ cauda: despejoCfg.cauda, capacidades: config.capacidades, carregados: carregadosNoSystem })
+      .filter((ref) => !funcaoNegadaPeloHost(ref, ctx));
+    const contratosDoLoopNesteTurno = await contratosDoLoop(manager, [...refsComManualDoLoop, ...refsAcompanhantesDoTurno, ...sobeJuntoDoTurno].filter((r) => !funcaoNegadaPeloHost(r, ctx)), [...blocks.turn, ...contratosExtras], nomeDaFuncao);
 
     // Cauda efêmera (spec 2026-10-29 §4.1): o que a seleção trouxe e o modelo ainda não usou vai para a mensagem do
     // turno em vez do system. `separarCauda` roda ANTES do `acumular` e só decide o que entra nele. Desligado
@@ -4087,10 +4738,10 @@ export function criarOrquestrador(config) {
     // Cards que `semCardsDeCarregados` tirou (a capacidade está em `providers.load`). Com a cauda, "carregada neste
     // turno" não é "no system": se a capacidade vai inteira para a cauda e fica sem descrição, o card volta.
     const cardsDeCarregadas = despejoCfg.cauda
-      ? cardsComFuncoes(manager, blocks.turn.filter((b) => b.ref.endsWith('/card') && !cardsDoTurno.includes(b)))
+      ? cardsComFuncoes(manager, blocks.turn.filter((b) => b.ref.endsWith('/card') && !cardsDoTurno.includes(b)), { ctx })
       : [];
     const turnoDoTurno = [
-      ...cardsComFuncoes(manager, cardsDoTurno, { formato: cartaoSugerido, explain: prepared.discoverResult.explain }),
+      ...cardsComFuncoes(manager, cardsDoTurno, { formato: cartaoSugerido, explain: prepared.discoverResult.explain, ctx }),
       ...contratosExtras,
       ...contratosDoLoopNesteTurno,
       // `incluidos` das fontes (Task 6, spec 2 §3.4 passo 3) — ref de TRÊS partes
@@ -4123,9 +4774,9 @@ export function criarOrquestrador(config) {
       turno: turnoDoTurno,
       system: blocks.system,
       piso: pisoIds,
-      carregados: new Set(estadoAnterior.kairos?.loadedProviders ?? []),
-      hidratadas: new Set(estadoAnterior.kairos?.hydratedTools ?? []),
-      comManual: new Set(estadoAnterior.system.capacidades.flatMap((c) => c.funcoes.filter((f) => f.manual).map((f) => f.ref))),
+      carregados: new Set(carregadosNoSystem),
+      hidratadas: new Set(hidratadasDoEstado),
+      comManual: new Set(systemAnteriorSemNegados.capacidades.flatMap((c) => c.funcoes.filter((f) => f.manual).map((f) => f.ref))),
       exigeSinalForte: exigeSinalForte(estadoDoDespejo, { m: despejoCfg.m }),
       sinalForte: sinalForteAgora,
       cardsDeCarregadas,
@@ -4134,7 +4785,7 @@ export function criarOrquestrador(config) {
     });
 
     let acumulacao = construtor.acumular({
-      anterior: estadoAnterior.system,
+      anterior: systemAnteriorSemNegados,
       // Os contratos de quem foi carregado por `load_capability` em turnos
       // ANTERIORES. Sem isto a capacidade volta ao prompt (o provider persiste
       // em `loadedProviders`) mas volta como CARREGÁVEL: o discover re-decide
@@ -4186,7 +4837,15 @@ export function criarOrquestrador(config) {
         x: c.sessionBehavior?.evictAfterIdleTurns === null ? 0 : (c.sessionBehavior?.evictAfterIdleTurns ?? undefined),
         sticky: c.sessionBehavior?.sticky === true,
       }]));
-      const marcadosBrutos = descartaveis(estadoDoDespejo, { mensagem: estadoAnterior.turno, system: acumulacao.system, x: despejoCfg.x, piso: pisoIds, porCapacidade });
+      const marcadosBrutos = descartaveis(estadoDoDespejo, {
+        mensagem: estadoAnterior.turno,
+        system: acumulacao.system,
+        x: despejoCfg.x,
+        piso: pisoIds,
+        porCapacidade,
+        // Item de conhecimento sem uso sai sozinho, em lote (só ele: função de ação continua saindo só com a capacidade).
+        ...(conhecimentoPorId.size ? { conhecimento: { ids: new Set(conhecimentoPorId.keys()), fixos: refsDoConhecimento.fixos } } : {}),
+      });
       // Proteção do despejo (costura.js): o que o loop do Jev trouxe NESTE turno e o que a seleção trouxe de volta com
       // sinal forte não saem. `refsAcompanhantesDoTurno` NÃO serve aqui (parte de `tools.hydrate`, que traz as `fixa`).
       const { marcados } = protecaoDoDespejo({
@@ -4195,6 +4854,7 @@ export function criarOrquestrador(config) {
         capacidades: config.capacidades,
         hidratadas: prepared.discoverResult?.tools?.hydrate ?? [],
         sinalForte: sinalForteAgora,
+        emUsoPorCarga,
       });
       if (marcados.capacidades.length || marcados.funcoes.length) {
         const medidas = entrada.medidasDoCache ?? {};
@@ -4265,7 +4925,12 @@ export function criarOrquestrador(config) {
       // Cauda efêmera: manuais que a seleção trouxe e ainda não foram usados. Vazia = `renderizarCauda`
       // devolve '' e o prompt-builder descarta a seção (desligado, nada muda).
       extrasDoTurno: [
-        { nome: 'manuais_do_turno', conteudo: renderizarCauda(caudaDoTurno) },
+        {
+          nome: 'manuais_do_turno',
+          conteudo: renderizarCauda(caudaDoTurno, conhecimentoPorId.size
+            ? { ehItem: ehItemDeConhecimento, ...(config.nomes?.itemDeConhecimento ? { tagDoItem: config.nomes.itemDeConhecimento } : {}) }
+            : undefined),
+        },
         { nome: 'descartadas', conteudo: textoDoAviso },
         // Aceite de contribuição: habilidade declarada que não foi fixada no fecho anterior (vazio fora do caso).
         { nome: 'nao_fixadas', conteudo: notaDeNaoFixadasDoTurno },
@@ -4330,7 +4995,11 @@ export function criarOrquestrador(config) {
           ? { chaves: { doTurno: chavesDesteTurno, entraram: refsComChaveQueEntraram, ficaram: refsComChaveQueFicaram } }
           : {}),
         // Carga por chave: o que cada chave do turno carregou (só com `config.cargaPorChave`).
-        ...(cargaDoTurno ? { cargaPorChave: cargaDoTurno.porChave } : {}),
+        ...(config.cargaPorChave ? { cargaPorChave: cargaDoTurno.porChave } : {}),
+        // Carga por fato: as referências que o fato do turno carregou (só com `config.cargaPorFato`).
+        ...(config.cargaPorFato ? { cargaPorFato: cargaDoTurno.porFato } : {}),
+        // Tetos por tipo: o que o teto de funções e o de itens (por tamanho) cortaram neste turno (só com conhecimento).
+        ...(tetosDoTurno ? { conhecimento: tetosDoTurno } : {}),
         // Corte de função: as decisões deste turno (só com `config.corteDeFuncao`).
         ...(corteDoTurno ? { corteDeFuncao: corteDoTurno.registro } : {}),
         discover: prepared.discoverResult,
@@ -4447,6 +5116,9 @@ export function criarOrquestrador(config) {
      * turno, de novo, pagando a volta perdida que a legenda manda evitar.
      */
     const carregadasNoTurno = new Set();
+    // Capacidades de conhecimento que o modelo pediu PELO ID neste turno. Sem item fixo, o id não resolve a nenhuma
+    // função e `carregadasNoTurno` não a veria: o fecho a promove por este conjunto (`comProvidersNoTurno`).
+    const conhecimentoPedidoNoTurno = new Set();
     // Funções que o guarda recusou neste turno (`manual_nao_carregado`) — não contam como uso (spec §4.2).
     const recusadasNoTurno = new Set();
 
@@ -4589,7 +5261,18 @@ export function criarOrquestrador(config) {
           // registry e descarta o que não existe.
           if (evento.toolName === 'load_capability') {
             const refs = evento.args?.refs ?? evento.args?.args?.refs;
-            for (const r of Array.isArray(refs) ? refs : []) carregadasNoTurno.add(r);
+            for (const r of Array.isArray(refs) ? refs : []) {
+              // Conhecimento que o host nega não é promovido nem hidratado: a ref pedida entraria aqui sem ter carregado,
+              // e o fecho renderizaria o texto no system (B1).
+              if (conhecimentoNegado(r, ctx)) continue;
+              const capDeConhecimento = typeof r === 'string' ? conhecimentoPorId.get(r) : undefined;
+              if (!capDeConhecimento) { carregadasNoTurno.add(r); continue; }
+              // O id traz a capacidade e os itens fixos dela (carregar a capacidade traz os fixos): os fixos entram pela ref, como pedido de função.
+              conhecimentoPedidoNoTurno.add(r);
+              for (const item of itensDe(capDeConhecimento)) {
+                if (item.fixo === true && itemPodeParaOHost(capDeConhecimento, item, ctx)) carregadasNoTurno.add(`${r}/tool/${item.id}`);
+              }
+            }
           }
           const c = abrir(evento.toolName, evento.args);
           avisar(config.aoChamada, { fase: 'inicio', ...c });
@@ -4738,6 +5421,7 @@ export function criarOrquestrador(config) {
       // discover deste turno e precisa entrar no estado por outro caminho.
       let usadas = [];
       let usadasDoJevDeclaradas = [];
+      let itensDeclaradosNoTurno = [];
       let usadasRefs = new Set();
       let usadasCaps = new Set();
       let providersDoModelo = new Set();
@@ -4760,7 +5444,7 @@ export function criarOrquestrador(config) {
         // Pedido do modelo conta como uso (spec §4.2): o que ele carregou por `load_capability` neste turno, mesmo
         // que a função já viesse na seleção (por isso a resolução parte de um discover VAZIO, não do `fechadoPeloModelo`).
         const pedidoPeloModelo = comCarregadasNoTurno({ providers: { load: [] }, tools: { hydrate: [], conscious: [] } }, carregadasNoTurno, manager);
-        providersDoModelo = new Set(pedidoPeloModelo.providers?.load ?? []);
+        providersDoModelo = new Set([...(pedidoPeloModelo.providers?.load ?? []), ...conhecimentoPedidoNoTurno]);
         const carregadasPeloModelo = (pedidoPeloModelo.tools?.hydrate ?? []).map((ref) => ({ ref, capId: ref.split('/')[0] }));
         // Consultas do Jev declaradas pelo modelo contam como uso (spec Igris 2026-11-25 §3.2). Turno cancelado não
         // promove nada (mesma regra do host: habilidade não fixa em turno cancelado) — nem lê as declarações.
@@ -4769,9 +5453,30 @@ export function criarOrquestrador(config) {
           try { declaradasNoTurno = config.idsDeclaradosNoTurno(ctx) ?? []; } catch { declaradasNoTurno = []; }
         }
         usadasDoJevDeclaradas = funcoesDoJevDeclaradas(oferecidasDoTurno, declaradasNoTurno);
-        ({ usadas, usadasRefs, usadasCaps } = usadasDoTurno({ operacoes, recusadas: recusadasNoTurno, nomeParaRef, carregadasPeloModelo: [...carregadasPeloModelo, ...usadasDoJevDeclaradas] }));
+        // Item de conhecimento declarado pelo modelo (nome exposto, o do índice) conta como uso, se estava ao alcance dele:
+        // no system, na cauda ou pedido neste turno.
+        itensDeclaradosNoTurno = declaradasNoTurno.length && conhecimentoPorId.size
+          ? itensDeclarados(
+            [
+              ...acumulacao.system.capacidades.flatMap((c) => c.funcoes.filter((f) => f.manual)),
+              ...caudaDoTurno.flatMap((c) => c.funcoes.filter((f) => f.manual)),
+            ].filter((f) => ehItemDeConhecimento(f.ref)).map((f) => ({ nome: f.nome, ref: f.ref })),
+            declaradasNoTurno,
+          )
+          : [];
+        ({ usadas, usadasRefs, usadasCaps } = usadasDoTurno({
+          operacoes,
+          recusadas: recusadasNoTurno,
+          nomeParaRef,
+          carregadasPeloModelo: [...carregadasPeloModelo, ...usadasDoJevDeclaradas, ...itensDeclaradosNoTurno],
+          emUsoPorCarga,
+        }));
       }
-      const fechadoPeloModelo = comCarregadasNoTurno(prepared.discoverResult, carregadasNoTurno, manager);
+      const fechadoPeloModelo = comProvidersNoTurno(
+        comCarregadasNoTurno(prepared.discoverResult, carregadasNoTurno, manager),
+        conhecimentoPedidoNoTurno,
+        manager,
+      );
       const kairosFechado = applySessionPolicy(
         estadoAnterior.kairos,
         fechadoPeloModelo,
@@ -4803,6 +5508,8 @@ export function criarOrquestrador(config) {
           caudaLigada: despejoCfg.cauda,
           m: despejoCfg.m,
           turno: estadoAnterior.turno,
+          // O que o host nega não sobe junto para o estado: o manual não volta ao system no turno seguinte (B1).
+          refNegada: (ref) => funcaoNegadaPeloHost(ref, ctx),
         });
         kairosFinal = fecho.kairos;
         estadoDoDespejoNovo = fecho.estadoDoDespejo;
@@ -4858,7 +5565,9 @@ export function criarOrquestrador(config) {
         resultado,
         texto,
         // Carga por chave: o que cada chave do turno carregou (só com `config.cargaPorChave`).
-        ...(cargaDoTurno ? { cargaPorChave: cargaDoTurno.porChave } : {}),
+        ...(config.cargaPorChave ? { cargaPorChave: cargaDoTurno.porChave } : {}),
+        // Carga por fato: as referências que o fato do turno carregou (só com `config.cargaPorFato`).
+        ...(config.cargaPorFato ? { cargaPorFato: cargaDoTurno.porFato } : {}),
         // Corte de função: as decisões deste turno (só com `config.corteDeFuncao`).
         ...(corteDoTurno ? { corteDeFuncao: corteDoTurno.registro } : {}),
         // A-I6: `true` quando o laço estourou `maxIteracoes` e o turno foi concluído por
@@ -4916,7 +5625,7 @@ export function criarOrquestrador(config) {
         // fecho do turno, junto do `_contribuicoes_usadas`). Desligado a saída não ganha a chave.
         // `funcoesDeclaradas` (só quando há): refs de consultas do Jev que o modelo declarou e que contaram como uso (spec Igris
         // 2026-11-25 §3.2). Sem declaração a saída é a de antes, byte a byte.
-        ...(comportamentoDoTurno ? { comportamento: { ...comportamentoDoTurno, ...(usadasDoJevDeclaradas.length ? { funcoesDeclaradas: usadasDoJevDeclaradas.map((u) => u.ref) } : {}) } } : {}),
+        ...(comportamentoDoTurno ? { comportamento: { ...comportamentoDoTurno, ...(usadasDoJevDeclaradas.length ? { funcoesDeclaradas: usadasDoJevDeclaradas.map((u) => u.ref) } : {}), ...(itensDeclaradosNoTurno.length ? { itensDeclarados: itensDeclaradosNoTurno.map((u) => u.ref) } : {}) } } : {}),
         // Task 11 (R11/§3.4): `{ msTotal, degradado, porAnel: { <ring>: { enviados, respondidos,
         // ms, degradado, mudancas } } }` — mesmo valor entregue a `config.aoMontar` (ver
         // comentário lá, e o bloco `const refino = (() => {...})()` mais acima, onde é

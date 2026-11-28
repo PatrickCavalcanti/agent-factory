@@ -46,6 +46,9 @@ export function sobeJuntoNaEntrada({ cauda, capacidades, carregados }) {
 
 /**
  * Proteção do despejo (spec §5): do que `descartaveis` marcou, sai só o que o turno não acabou de pedir.
+ * - O que a chave ou o fato trouxe NESTE turno (`emUsoPorCarga`, só conhecimento) não sai: o registro só vê o uso até o
+ *   turno anterior, e um item parado há muito que a chave acaba de pedir de novo seria despejado no mesmo turno em que
+ *   o host o determinou.
  * - O loop do Jev trouxe a ref NESTE turno (executada, `paraOModelo`, intenção) ou é acompanhante DESSAS refs: o
  *   registro só vê o uso até o turno anterior, e despejar deixaria o modelo sem o manual que acabou de ganhar. Entram
  *   só as refs do loop — o pino da `fixa` (`tools.hydrate`) faria a acompanhante parecer "do loop" e a capacidade
@@ -53,12 +56,13 @@ export function sobeJuntoNaEntrada({ cauda, capacidades, carregados }) {
  * - A seleção trouxe a capacidade com sinal forte agora: despejar tiraria o manual que o discover acabou de pedir.
  *
  * @param {{ marcadosBrutos: { capacidades: string[], funcoes: string[] }, refsDoLoop: Iterable<string>, capacidades: any[],
- *   hidratadas?: Iterable<string>, sinalForte: (capId: string) => boolean }} e
+ *   hidratadas?: Iterable<string>, sinalForte: (capId: string) => boolean,
+ *   emUsoPorCarga?: Array<{ ref: string | null, capId: string }> }} e
  *   `hidratadas` = `tools.hydrate` do discover deste turno (as `fixa` ficam de fora do filtro das funções).
  * @returns {{ marcados: { capacidades: string[], funcoes: string[] }, doLoop: Set<string>, capsDoLoop: Set<string>, protegidasPeloLoop: string[] }}
  *   `protegidasPeloLoop` = capacidades ociosas que só o loop salvou (diagnóstico).
  */
-export function protecaoDoDespejo({ marcadosBrutos, refsDoLoop, capacidades, hidratadas = [], sinalForte }) {
+export function protecaoDoDespejo({ marcadosBrutos, refsDoLoop, capacidades, hidratadas = [], sinalForte, emUsoPorCarga = [] }) {
   const refs = [...refsDoLoop];
   const doLoop = new Set([...refs, ...refsAcompanhantes({ capacidades, refs })]);
   const capsDoLoop = new Set([...doLoop].map(provDaRef));
@@ -67,9 +71,11 @@ export function protecaoDoDespejo({ marcadosBrutos, refsDoLoop, capacidades, hid
   // não conta (hidrata pelo pino, não pelo ranking).
   const hidratadasAgora = new Set([...hidratadas].filter((ref) => !refEhFixa(ref, capacidades)));
   const protegidasPeloLoop = marcadosBrutos.capacidades.filter((id) => capsDoLoop.has(id) && !sinalForte(id));
+  const capsPorCarga = new Set(emUsoPorCarga.map((u) => u.capId));
+  const refsPorCarga = new Set(emUsoPorCarga.map((u) => u.ref).filter((ref) => typeof ref === 'string'));
   const marcados = {
-    capacidades: marcadosBrutos.capacidades.filter((id) => !capsDoLoop.has(id) && !sinalForte(id)),
-    funcoes: marcadosBrutos.funcoes.filter((ref) => !doLoop.has(ref) && !(hidratadasAgora.has(ref) && sinalForte(provDaRef(ref)))),
+    capacidades: marcadosBrutos.capacidades.filter((id) => !capsDoLoop.has(id) && !sinalForte(id) && !capsPorCarga.has(id)),
+    funcoes: marcadosBrutos.funcoes.filter((ref) => !doLoop.has(ref) && !refsPorCarga.has(ref) && !(hidratadasAgora.has(ref) && sinalForte(provDaRef(ref)))),
   };
   return { marcados, doLoop, capsDoLoop, protegidasPeloLoop };
 }
@@ -98,13 +104,25 @@ export function caudaDoTurnoComHerdada({ continuacaoCurta, estadoDoDespejo, prop
 
 /**
  * Uso do turno (spec §4.2): o que o MODELO executou (`usosDoTurno`) mais o que ele carregou por `load_capability`
- * (conta como uso mesmo que a função já viesse na seleção).
- * @param {{ operacoes: any[], recusadas?: Set<string>, nomeParaRef: Map<string, string>, carregadasPeloModelo?: Array<{ ref: string, capId: string }> }} e
+ * (conta como uso mesmo que a função já viesse na seleção) e, desde a 0.4.0, o que a chave ou o fato do host TROUXE neste
+ * turno (`emUsoPorCarga`): o item e a capacidade de conhecimento que o host determina continuam valendo enquanto ele os
+ * determinar, e por isso não envelhecem para o despejo. `ref` nulo = a capacidade inteira (sem item).
+ * @param {{ operacoes: any[], recusadas?: Set<string>, nomeParaRef: Map<string, string>,
+ *   carregadasPeloModelo?: Array<{ ref: string, capId: string }>,
+ *   emUsoPorCarga?: Array<{ ref: string | null, capId: string }> }} e
  */
-export function usadasDoTurno({ operacoes, recusadas, nomeParaRef, carregadasPeloModelo = [] }) {
+export function usadasDoTurno({ operacoes, recusadas, nomeParaRef, carregadasPeloModelo = [], emUsoPorCarga = [] }) {
   const usadas = [...usosDoTurno({ operacoes, recusadas, nomeParaRef })];
   for (const c of carregadasPeloModelo) if (!usadas.some((u) => u.ref === c.ref)) usadas.push(c);
-  return { usadas, usadasRefs: new Set(usadas.map((u) => u.ref)), usadasCaps: new Set(usadas.map((u) => u.capId)) };
+  for (const c of emUsoPorCarga) {
+    const ref = typeof c.ref === 'string' ? c.ref : null;
+    if (!usadas.some((u) => u.ref === ref && (ref !== null || u.capId === c.capId))) usadas.push({ ref, capId: c.capId });
+  }
+  return {
+    usadas,
+    usadasRefs: new Set(usadas.map((u) => u.ref).filter((ref) => typeof ref === 'string')),
+    usadasCaps: new Set(usadas.map((u) => u.capId)),
+  };
 }
 
 const comManual = (system) => new Set(system.capacidades.flatMap((c) => c.funcoes.filter((f) => f.manual).map((f) => f.ref)));
@@ -128,14 +146,18 @@ const comManual = (system) => new Set(system.capacidades.flatMap((c) => c.funcoe
  * @param {boolean} e.caudaLigada cauda ligada (`config.despejo.cauda`): só então há "sobe junto"
  * @param {number} e.m limiar de cauda sem uso
  * @param {number} e.turno número do turno
+ * @param {(ref: string) => boolean} [e.refNegada] o `can` do host nega a função? O que ele nega não sobe junto: o manual
+ *   dela não pode entrar no estado de sessão (e dali no system do turno seguinte). Sem ele, nada é negado (como era).
  * @returns {{ kairos: any, estadoDoDespejo: any, sobeJunto: string[] }}
  */
 export function fecharTurnoDoDespejo({
   kairos, estadoDoDespejo, system, systemEnviado, cauda: propria, caudaDoTurno, cortadasPorSinal = [],
-  despejadas, usadas, providersDoModelo = new Set(), capacidades, caudaLigada, m, turno,
+  despejadas, usadas, providersDoModelo = new Set(), capacidades, caudaLigada, m, turno, refNegada = () => false,
 }) {
   const usadasRefs = new Set(usadas.map((u) => u.ref));
   const usadasCaps = new Set(usadas.map((u) => u.capId));
+  // `ref` nulo = uso da capacidade inteira (carga por chave ou fato): conta para a capacidade, não promove função nenhuma.
+  const usadasComRef = usadas.filter((u) => typeof u.ref === 'string');
   // Só capacidade que NÃO está no system sai de `loadedProviders`: uma capacidade do system pode ter manual novo na
   // cauda (corte de carregada deixou passar) e continua carregada.
   const noSystemAgora = new Set(system.capacidades.map((c) => c.id));
@@ -155,16 +177,17 @@ export function fecharTurnoDoDespejo({
   // Promoção: a fonte é o registro de uso, não `tools.hydrate`. Toda função usada (ou carregada) que ainda não tem manual
   // no system entra em `hydratedTools`, e o provider dela em `loadedProviders`, qualquer que tenha sido o caminho.
   const jaComManual = comManual(system);
-  const aPromover = usadas.filter((u) => !jaComManual.has(u.ref));
+  const aPromover = usadasComRef.filter((u) => !jaComManual.has(u.ref));
   // "Sobe junto" (§4.2): com a capacidade no system (já estava, ou o modelo a promoveu agora), as fixas dela e as
   // acompanhantes — de fixa ou de função usada/carregada — sobem junto. Não transitivo, e nunca traz capacidade.
-  const sobeJunto = caudaLigada
+  let sobeJunto = caudaLigada
     ? refsQueSobemJunto({
       capacidades,
       noSystem: new Set([...(novoKairos.loadedProviders ?? []), ...aPromover.map((u) => u.capId)]),
-      usadas: usadas.map((u) => u.ref),
+      usadas: usadasComRef.map((u) => u.ref),
     })
     : { refs: [] };
+  sobeJunto = { ...sobeJunto, refs: sobeJunto.refs.filter((ref) => !refNegada(ref)) };
   novoKairos = promoverNoKairos(novoKairos, {
     providers: aPromover.map((u) => u.capId),
     refs: [...aPromover.map((u) => u.ref), ...sobeJunto.refs],
@@ -176,7 +199,7 @@ export function fecharTurnoDoDespejo({
   const itens = { ...registrado.itens };
   for (const u of usadas) {
     if (!itens[u.capId]) itens[u.capId] = { tipo: 'capacidade', capId: u.capId, entrouEm: turno, ultimoUso: turno };
-    if (!itens[u.ref]) itens[u.ref] = { tipo: 'funcao', capId: u.capId, entrouEm: turno, ultimoUso: turno };
+    if (typeof u.ref === 'string' && !itens[u.ref]) itens[u.ref] = { tipo: 'funcao', capId: u.capId, entrouEm: turno, ultimoUso: turno };
   }
   // A cauda deste turno que ninguém usou vale por mais UM turno (só a PRÓPRIA: o herdado não é herdado de novo, e o
   // herdado também não entra em `caudaIds` acima, para não punir duas vezes). Herdada e sem uso: não soma, mas também

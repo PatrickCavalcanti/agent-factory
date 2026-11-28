@@ -56,8 +56,9 @@ function montarEstado({ anel, input, enviados, contexto, extras }) {
  *   pergunta `noul` (chave da resposta + instructions) para cada item enviado
  * @param {(ctx: { noul: number, item: object, input: object }) => 'full'|'candidate'|'discard'} p.classificar
  *   converte a resposta `noul` (0–1) do item em tier
- * @param {{ full?: number }} [p.tetos] teto de itens `full` por turno; o que exceder (por ordem
- *   de confiança) é rebaixado a `candidate`, nunca descartado
+ * @param {{ full?: number, contam?: (item: object) => boolean }} [p.tetos] teto de itens `full` por turno; o que exceder (por ordem
+ *   de confiança) é rebaixado a `candidate`, nunca descartado. `contam` (opcional) diz quais itens entram na conta do teto:
+ *   o que ele recusa não conta e nunca é rebaixado por ele (ex.: o item de conhecimento, que tem teto próprio por tamanho)
  * @param {number} [p.prazoMs] prazo macio da chamada ao Jev; default `input.budgetMs`
  * @param {(t: { anel: string, msReal: number, ms: number, degradado: false|string }) => void} [p.aoChegarTarde]
  *   (`ms` = prazo interno em que o refinador desistiu; `msReal` = quando a resposta chegou)
@@ -152,7 +153,7 @@ export function criarRefinadorJev({ anel, cliente, seletor, pergunta, classifica
       const tier = classificar({ noul: n, item: it, input });
       tierDe.set(it.ref, tier);
       explain[it.ref] = { reason: `jev: noul ${n.toFixed(2)} (cache)`, confidence: n };
-      respondidos.push({ ref: it.ref, noul: n, tier, proposedTierDoMotor: it.proposedTier });
+      respondidos.push({ ref: it.ref, noul: n, tier, proposedTierDoMotor: it.proposedTier, item: it });
     }
 
     // Extras (Task 1): cabem até a sobra do teto de perguntas depois dos itens a perguntar.
@@ -267,7 +268,7 @@ export function criarRefinadorJev({ anel, cliente, seletor, pergunta, classifica
           const tier = classificar({ noul: n, item: it, input });
           tierDe.set(it.ref, tier);
           explain[it.ref] = { reason: `jev: noul ${n.toFixed(2)}`, confidence: n };
-          respondidos.push({ ref: it.ref, noul: n, tier, proposedTierDoMotor: it.proposedTier });
+          respondidos.push({ ref: it.ref, noul: n, tier, proposedTierDoMotor: it.proposedTier, item: it });
           respostasDoAnel[it.ref] = n;
         }
         if (typeof aoResponder === 'function' && Object.keys(respostasDoAnel).length) {
@@ -297,7 +298,7 @@ export function criarRefinadorJev({ anel, cliente, seletor, pergunta, classifica
     // mais alto). O motor (R2: "o refinador não citar em full/candidates vira discard") já
     // fez a triagem inicial; o teto do turno é para limitar QUANTOS itens novos o Jev pode
     // promover a `full`, não para desalojar quem o motor e o Jev já concordam que é `full`.
-    const fulls = respondidos.filter((r) => r.tier === 'full').sort((a, b) => (
+    const fulls = respondidos.filter((r) => r.tier === 'full' && (typeof tetos.contam !== 'function' || tetos.contam(r.item))).sort((a, b) => (
       (b.proposedTierDoMotor === 'full' ? 1 : 0) - (a.proposedTierDoMotor === 'full' ? 1 : 0)
       || b.noul - a.noul
     ));

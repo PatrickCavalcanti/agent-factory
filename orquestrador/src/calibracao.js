@@ -6,6 +6,7 @@
 import { createManager } from '@okds/kairos/resolve';
 import { registrarCapacidadesNoManager } from './index.js';
 import { toolEhFixa } from './capacidades.js';
+import { ehConhecimento } from './conhecimento/declaracao.js';
 
 export const PARAMETROS_PADRAO = Object.freeze({ minExemplos: 20, percentilCarregar: 0.10, percentilCandidato: 0.02, percentilTool: 0.10 });
 
@@ -47,6 +48,32 @@ export function exemplosDasCapacidades(capacidades) {
   return saida;
 }
 
+/**
+ * Exemplos dos ITENS de conhecimento não fixos (0.4.0), separados dos de função: item não fixo é o que a semântica traz,
+ * e o exemplo diz que frase de quem pede deve trazê-lo. Item fixo não disputa o ranking (entra com a capacidade) e fica de
+ * fora. Capacidade `calibravel: false` fica fora, como nas funções. `semExemplos` lista `<capacidade>/<item>` dos não
+ * fixos sem nenhuma frase: NÃO é recusa (diferente da função, o item sem exemplo não trava o cálculo dos limiares).
+ * @param {Array<object>} capacidades
+ * @returns {{ exemplos: Array<{ texto: string, capacidade: string, item: string }>, semExemplos: string[], temConhecimento: boolean }}
+ */
+export function exemplosDosItens(capacidades) {
+  const exemplos = [];
+  const semExemplos = [];
+  let temConhecimento = false;
+  for (const cap of capacidades ?? []) {
+    if (!ehConhecimento(cap)) continue;
+    temConhecimento = true;
+    if (cap.calibravel === false) continue;
+    for (const item of Array.isArray(cap.itens) ? cap.itens : []) {
+      if (item?.fixo === true) continue;
+      const frases = Array.isArray(item?.exemplos) ? item.exemplos : [];
+      if (!frases.length) semExemplos.push(`${cap.id}/${item?.id}`);
+      for (const texto of frases) exemplos.push({ texto, capacidade: cap.id, item: item.id });
+    }
+  }
+  return { exemplos, semExemplos, temConhecimento };
+}
+
 const scoreDoProvider = (e) => e?.scores?.z;
 const scoreDaTool = (e) => e?.scores?.final;
 const nomeDaTool = (ref) => String(ref).split('/tool/')[1];
@@ -59,8 +86,14 @@ export async function calibrarLimiares({ capacidades, embedder, padrao, parametr
   // só na estatística à parte (`resumo.exemplosHabilidades`, abaixo).
   const exemplos = todosExemplos.filter((e) => e.funcao !== undefined);
   const exemplosHabilidades = todosExemplos.length - exemplos.length;
+  // Itens de conhecimento (0.4.0): lista própria no resumo, só com capacidade de conhecimento no catálogo (sem ela o
+  // resumo é o de antes, byte a byte). Os exemplos de item não entram nos percentis de provider e de função.
+  const doItem = exemplosDosItens(capacidades);
+  const resumoDosItens = doItem.temConhecimento
+    ? { exemplosDeItens: doItem.exemplos.length, itensSemExemplos: doItem.semExemplos.slice(0, 10), itensSemExemplosTotal: doItem.semExemplos.length }
+    : {};
   if (!embedder || exemplos.length < par.minExemplos) {
-    return { limiares: { ...padrao }, origem: 'padrao', motivo: !embedder ? 'sem-embedder' : `exemplos ${exemplos.length} < ${par.minExemplos}`, resumo: { exemplos: exemplos.length, exemplosHabilidades }, porExemplo: [], conflitos: [] };
+    return { limiares: { ...padrao }, origem: 'padrao', motivo: !embedder ? 'sem-embedder' : `exemplos ${exemplos.length} < ${par.minExemplos}`, resumo: { exemplos: exemplos.length, exemplosHabilidades, ...resumoDosItens }, porExemplo: [], conflitos: [] };
   }
   // Spec 2026-10-01 M1 + revisão do conjunto (I2): o manager DE CALIBRAÇÃO só conhece as capacidades
   // `calibravel !== false`. Registrar o genérico aqui o poria na dispersão do z (o kairos pontua todo
@@ -181,6 +214,7 @@ export async function calibrarLimiares({ capacidades, embedder, padrao, parametr
   const resumo = {
     exemplos: n,
     exemplosHabilidades,
+    ...resumoDosItens,
     // Quantos exemplos entram na medida de poder (capacidade `piso: false`); `acertoCapacidade`
     // divide por ele — `null` (não NaN) quando nenhum exemplo disputa o ranking.
     exemplosNoRanking: doRanking.length,

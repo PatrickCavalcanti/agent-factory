@@ -30,6 +30,14 @@ test('funcoesSugeridasDaCapacidade: só anel tool da capacidade, full|candidate,
   assert.deepEqual(funcoesSugeridasDaCapacidade(explain, 'gcal', 2), ['gcal/tool/b', 'gcal/tool/d']);
 });
 
+test('funcoesSugeridasDaCapacidade: o que o host nega sai ANTES do corte em max (M3)', () => {
+  const t = (ref, nota) => ({ ring: 'tool', ref, tier: 'candidate', scores: { final: nota } });
+  const explain = [t('c/tool/a', 0.9), t('c/tool/b', 0.8), t('c/tool/c', 0.7), t('c/tool/d', 0.6), t('c/tool/e', 0.5), t('c/tool/f', 0.4)];
+  const negadas = new Set(['c/tool/a', 'c/tool/b', 'c/tool/c', 'c/tool/d', 'c/tool/e']);
+  assert.deepEqual(funcoesSugeridasDaCapacidade(explain, 'c', 5, (ref) => !negadas.has(ref)), ['c/tool/f']);
+  assert.deepEqual(funcoesSugeridasDaCapacidade(explain, 'c', 2), ['c/tool/a', 'c/tool/b'], 'sem filtro nada muda');
+});
+
 test('funcoesSugeridasDaCapacidade: sem nota vai para o fim; explain ausente ou sem a capacidade = []', () => {
   assert.deepEqual(funcoesSugeridasDaCapacidade([tool('c/tool/sem', 'candidate'), tool('c/tool/com', 'candidate', 0.1)], 'c'), ['c/tool/com', 'c/tool/sem']);
   assert.deepEqual(funcoesSugeridasDaCapacidade(undefined, 'c'), []);

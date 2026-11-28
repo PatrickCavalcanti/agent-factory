@@ -511,6 +511,9 @@ function nivelDoBloco(destino) {
  *   manual carregado deixar de aparecer duas vezes.
  * @property {string} item cada função, dentro do grupo "disponíveis" (com manual completo).
  *   O grupo "carregáveis" não usa tag — é linha `- nome — descrição`.
+ * @property {string} conhecimento o bloco que reúne as capacidades de CONHECIMENTO carregadas (0.4.0). Sai em duas
+ *   seções com a mesma tag: as de piso (estável) e as carregadas (volátil). Só existe com `conhecimento` na config.
+ * @property {string} itemDeConhecimento cada item de conhecimento com texto carregado, dentro da capacidade.
  * @property {string} fixas `system:fixed` — não muda dentro da janela de cache.
  * @property {string} dinamicas `system:dynamic` — troca quase todo turno; tende a vazio.
  * @property {string} efemeras contribuições EFÊMERAS, na mensagem do turno.
@@ -528,6 +531,9 @@ export const NOMES_PADRAO = {
   capacidadeExtra: 'capability_extra',
   indice: 'functions',
   item: 'function',
+  // Capacidade de conhecimento (0.4.0): o bloco próprio e o item (texto que o modelo lê, não função).
+  conhecimento: 'knowledge',
+  itemDeConhecimento: 'item',
   fixas: 'fixed_info',
   dinamicas: 'current_info',
   efemeras: 'turn_context',
@@ -765,6 +771,22 @@ function legendasPadrao(n, { mecanicaNoCatalogo = false, estrategia } = {}) {
  *   congelada quando entra — hidratar um manual ou carregar uma capacidade só ACRESCENTA ao fim, e o
  *   prefixo já enviado fica byte a byte igual. O que é chamável não muda: vem de `capacidades`, não
  *   do texto.
+ * @property {{ ids: ReadonlySet<string>, piso: ReadonlySet<string>, prioridade: number, prioridadeDoPiso: number,
+ *   fixos?: ReadonlySet<string>, ordem?: ReadonlyMap<string, readonly string[]>,
+ *   classe?: 'estavel' | 'volatil', classeDoPiso?: 'estavel' | 'volatil' }} [conhecimento]
+ *   Capacidades de CONHECIMENTO (0.4.0, `conhecimento/declaracao.js`): `ids` são as capacidades que saem de
+ *   `<capabilities>` e vão para o bloco próprio (`nomes.conhecimento`); `piso` é o subconjunto de piso. O bloco sai em
+ *   duas seções com a mesma tag: a dos guias de PISO (posição `prioridadeDoPiso`, classe `classeDoPiso`, padrão
+ *   'estavel') e a dos CARREGADOS (posição `prioridade`, classe `classe`, padrão 'volatil'). O LUGAR e a CLASSE de cada
+ *   bloco são do host: a fábrica (`conhecimento/config.js`) passa os valores já normalizados; 'volatil' faz o corte
+ *   do system (`separarSystemVolatil`) cair antes da seção.
+ *   `fixos` são as refs (`<capacidade>/tool/<item>`) dos itens FIXOS. Com ele, a seção do guia de piso leva só o
+ *   texto-base e os fixos; o item não fixo carregado de capacidade de piso vai para a seção dos carregados, num
+ *   `<capability>` só de itens (senão o item pedido no meio do trabalho mudaria o prefixo cacheável). Sem `fixos`, o guia
+ *   de piso fica inteiro na sua seção (o contrato anterior). `ordem` = refs dos itens na ORDEM DECLARADA, por
+ *   capacidade: os itens saem nela (não na ordem em que chegaram); o que não está na lista vai depois, na ordem em que
+ *   chegou. Ausente, ou com `ids` vazio, nada muda. Só o layout `agrupado` trata conhecimento: os outros recusam na
+ *   criação do construtor.
  * @property {boolean} [separarSystemVolatil] Default `false`. `true` = `montar` emite DUAS mensagens `developer` quando o
  *   system tem uma parte volátil: `id: 'sys'` com tudo até antes da primeira seção volátil e `id: 'sys-volatil'` dali em
  *   diante. A volátil é a primeira seção que vem de uma contribuição cuja ref está em `EntradaDaMontagem.refsVolateis`,
@@ -888,6 +910,12 @@ export function criarConstrutorDePrompt(config) {
   // As instruções de execução só têm lugar no layout agrupado; nos outros elas seriam perdidas em silêncio.
   if (mecanicaNoCatalogo && layoutDasCapacidades !== 'agrupado') {
     throw new Error(`mecanicaNoCatalogo só é suportada no layout 'agrupado' (pedido: '${layoutDasCapacidades}')`)
+  }
+  // Conhecimento (0.4.0): só o layout agrupado o desenha. Nos outros, as capacidades de conhecimento sairiam do bloco de
+  // capacidades e não entrariam em lugar nenhum — o texto sumiria do prompt sem erro.
+  const conhecimento = config.conhecimento && config.conhecimento.ids.size > 0 ? config.conhecimento : null
+  if (conhecimento && layoutDasCapacidades !== 'agrupado') {
+    throw new Error(`conhecimento só é suportado no layout 'agrupado' (pedido: '${layoutDasCapacidades}')`)
   }
   /** No nativo com a mecânica no catálogo, o manual é endereço (`ref`), não definição de tool (`name`). */
   const atributoDoManual = mecanicaNoCatalogo && config.estrategia?.registraCapacidades === false ? 'ref' : 'name'
@@ -1376,6 +1404,82 @@ export function criarConstrutorDePrompt(config) {
   }
 
   /**
+   * Os itens com texto de uma capacidade de CONHECIMENTO, na ordem declarada (`conhecimento.ordem`) ou, sem ela, na
+   * ordem em que a capacidade os listou. O que não está em `ordem` vai depois dos declarados, na ordem em que chegou.
+   * @param {CapacidadeAcumulada} cap
+   * @returns {FuncaoAcumulada[]}
+   */
+  function itensEmOrdem(cap) {
+    const comTexto = cap.funcoes.filter(f => f.manual)
+    const declarada = conhecimento?.ordem?.get(cap.id)
+    if (!declarada) return comTexto
+    const posicao = (/** @type {FuncaoAcumulada} */ f) => {
+      const i = declarada.indexOf(f.ref)
+      return i < 0 ? Infinity : i
+    }
+    return comTexto
+      .map((f, ordemDeChegada) => ({ f, ordemDeChegada }))
+      .sort((a, b) => (posicao(a.f) - posicao(b.f)) || (a.ordemDeChegada - b.ordemDeChegada))
+      .map(x => x.f)
+  }
+
+  /**
+   * Uma capacidade de CONHECIMENTO carregada, ou a parte dela que cabe a uma das duas seções. `parte`:
+   * 'tudo' (texto-base e todos os itens com texto), 'base-e-fixos' (o que é estável numa capacidade de piso) ou
+   * 'so-carregados' (os itens não fixos de uma capacidade de piso, sem repetir o texto-base). Item sem texto não
+   * aparece: a linha dele mora no índice de conhecimento, que é estável e não se repete aqui. `null` quando não há
+   * nada a mostrar (a capacidade não gera bloco vazio).
+   * @param {CapacidadeAcumulada} cap
+   * @param {'tudo' | 'base-e-fixos' | 'so-carregados'} parte
+   * @returns {string | null}
+   */
+  function renderizarConhecimento(cap, parte) {
+    /** @type {string[]} */
+    const partes = []
+    if (parte !== 'so-carregados' && cap.descricao) partes.push(cap.descricao.trim())
+    for (const f of itensEmOrdem(cap)) {
+      const fixo = conhecimento?.fixos?.has(f.ref) === true
+      if (parte === 'base-e-fixos' && !fixo) continue
+      if (parte === 'so-carregados' && fixo) continue
+      partes.push(tag(nomes.itemDeConhecimento, { name: f.nome }, /** @type {string} */ (f.manual)))
+    }
+    return partes.length > 0 ? tag(nomes.capacidade, { name: cap.id }, partes.join('\n\n')) : null
+  }
+
+  /**
+   * As capacidades de conhecimento (as `ids` de `config.conhecimento`) já renderizadas, em duas listas, cada uma por
+   * `prioridade` da capacidade: o que vai na seção dos guias de PISO e o que vai na dos CARREGADOS. Capacidade fora do
+   * piso vai inteira para os carregados. Capacidade de piso vai para os dois lados quando o construtor sabe quais itens
+   * são fixos (`fixos`): o texto-base e os fixos na seção de piso, os demais itens na dos carregados. Vazio quando não
+   * há conhecimento configurado.
+   * @param {SystemAcumulado} acumulado
+   * @returns {{ doPiso: string[], carregadas: string[] }}
+   */
+  function conhecimentoRenderizado(acumulado) {
+    /** @type {{ doPiso: string[], carregadas: string[] }} */
+    const saida = { doPiso: [], carregadas: [] }
+    if (!conhecimento) return saida
+    const caps = [...acumulado.capacidades].filter(c => conhecimento.ids.has(c.id)).sort((a, b) => a.prioridade - b.prioridade)
+    for (const cap of caps) {
+      if (!conhecimento.piso.has(cap.id)) {
+        const texto = renderizarConhecimento(cap, 'tudo')
+        if (texto !== null) saida.carregadas.push(texto)
+        continue
+      }
+      if (!conhecimento.fixos) {
+        const texto = renderizarConhecimento(cap, 'tudo')
+        if (texto !== null) saida.doPiso.push(texto)
+        continue
+      }
+      const estavel = renderizarConhecimento(cap, 'base-e-fixos')
+      if (estavel !== null) saida.doPiso.push(estavel)
+      const carregado = renderizarConhecimento(cap, 'so-carregados')
+      if (carregado !== null) saida.carregadas.push(carregado)
+    }
+    return saida
+  }
+
+  /**
    * @param {string} nome
    * @param {ContribuicaoAcumulada[]} itens
    * @returns {SecaoDoPrompt | null}
@@ -1387,6 +1491,31 @@ export function criarConstrutorDePrompt(config) {
       destino: 'system',
       conteudo: tag(nome, {}, itens.map(c => tag('info', { source: c.ref }, c.conteudo)).join('\n\n')),
     }
+  }
+
+  /**
+   * As duas seções do bloco de conhecimento na faixa estável: a de PISO (`conhecimento-piso`, estável por padrão) e a
+   * das capacidades CARREGADAS (`conhecimento`, volátil por padrão). Só entram com conteúdo. A posição e a classe de
+   * cada uma são as que o host declarou; o `ref` não existe (não são contribuição), por isso o corte olha `volatil`.
+   * @param {SystemAcumulado} acumulado
+   * @returns {Array<{ prioridade: number, volatil?: boolean, ref?: undefined, secao: SecaoDoPrompt }>}
+   */
+  function secoesDeConhecimento(acumulado) {
+    if (!conhecimento) return []
+    const { doPiso, carregadas } = conhecimentoRenderizado(acumulado)
+    const secao = (/** @type {string} */ nome, /** @type {string[]} */ textos) => ({
+      nome,
+      destino: /** @type {const} */ ('system'),
+      conteudo: tag(nomes.conhecimento, {}, textos.join('\n\n')),
+    })
+    return [
+      ...(doPiso.length > 0
+        ? [{ prioridade: conhecimento.prioridadeDoPiso, volatil: conhecimento.classeDoPiso === 'volatil', secao: secao('conhecimento-piso', doPiso) }]
+        : []),
+      ...(carregadas.length > 0
+        ? [{ prioridade: conhecimento.prioridade, volatil: (conhecimento.classe ?? 'volatil') === 'volatil', secao: secao('conhecimento', carregadas) }]
+        : []),
+    ]
   }
 
   /**
@@ -1430,7 +1559,12 @@ export function criarConstrutorDePrompt(config) {
     //    para o que é mais estável que uma capacidade: um anexo grande entra em
     //    10, paga o cache uma vez, e nenhuma capacidade nova o invalida.
     const instrucoesDeCapacidades = mecanicaNoCatalogo ? (contexto.__instrucoesDeCapacidades || '') : ''
-    const blocoDeCapacidades = acumulado.capacidades.length > 0 || instrucoesDeCapacidades
+    // Conhecimento (0.4.0) tem bloco próprio: sai de `<capabilities>`. Sem a configuração, `capacidadesDeAcao` é o próprio
+    // `acumulado.capacidades` e o bloco é o de sempre, byte a byte.
+    const capacidadesDeAcao = conhecimento
+      ? acumulado.capacidades.filter(c => !conhecimento.ids.has(c.id))
+      : acumulado.capacidades
+    const blocoDeCapacidades = capacidadesDeAcao.length > 0 || instrucoesDeCapacidades
       ? {
         prioridade: prioridadeDasCapacidades,
         secao: {
@@ -1461,7 +1595,7 @@ export function criarConstrutorDePrompt(config) {
               // `acharOuCriar` (append puro) — `sort` é ESTÁVEL, então em caso de
               // empate (não deveria acontecer: `proximaPrioridadeLivre` garante
               // unicidade) o desempate cai na ordem de chegada mesmo assim.
-              [...acumulado.capacidades]
+              [...capacidadesDeAcao]
                 .sort((a, b) => a.prioridade - b.prioridade)
                 .map(renderizarCapacidade)
                 .join('\n\n')
@@ -1490,10 +1624,13 @@ export function criarConstrutorDePrompt(config) {
         },
       })),
       ...(blocoDeCapacidades ? [blocoDeCapacidades] : []),
+      ...secoesDeConhecimento(acumulado),
     ].sort((a, b) => a.prioridade - b.prioridade)
 
+    // O corte estável é a primeira seção volátil da faixa: uma contribuição declarada volátil ou o bloco de guias
+    // carregados (`volatil: true`, que só conta quando o host separa o system — `refsVolateis` nulo = não separa).
     if (corte === null) {
-      const i = naFaixa.findIndex(x => ehVolatil(x.ref))
+      const i = naFaixa.findIndex(x => (refsVolateis !== null && x.volatil === true) || ehVolatil(x.ref))
       if (i >= 0) corte = secoes.length + i
     }
     secoes.push(...naFaixa.map(x => x.secao))
