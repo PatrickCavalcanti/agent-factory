@@ -97,6 +97,9 @@ de cada peça está em [`orquestrador/CAPACIDADES.md`](./orquestrador/CAPACIDADE
 - **Cartão: o que o host nega sai antes do corte em 5 sugestões (M3).** `funcoesSugeridasDaCapacidade` ganhou o 4º
   parâmetro `permitida`; antes o filtro vinha depois do corte e podia deixar o cartão sem sugestão.
 
+- **Removido `capacidadesDaCarga` (`orquestrador/src/carga-por-chave.js`, M4):** não tinha chamador desde que a carga passou a
+  ser calculada por `resolverCarga` (chave e fato juntos). Não fazia parte do contrato público (o snapshot não mudou).
+
 ### Atenção
 
 - Em `0.x` o `^` não atravessa minor: o host que estava em `^0.3.0` precisa trocar para `^0.4.0`.
