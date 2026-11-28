@@ -27,6 +27,9 @@ export const ehConhecimento = (cap) => cap?.tipo === 'conhecimento';
 
 const textoNaoVazio = (v) => typeof v === 'string' && v.trim() !== '';
 
+/** Limite do Kairos para o nome exposto (`<capacidade>__<função ou item>`, `core/names.js`). */
+const LIMITE_DO_NOME_EXPOSTO = 64;
+
 /**
  * Recusas R12 e R13 (REGRAS.md). Devolve as mensagens — vazio = ok. Só olha capacidade que declara `tipo`
  * ou `itens`: catálogo sem conhecimento não passa por nenhuma regra nova.
@@ -35,8 +38,10 @@ const textoNaoVazio = (v) => typeof v === 'string' && v.trim() !== '';
  *   `tools` não vazio (K8: os tipos não se misturam); `itens` em capacidade que não é de conhecimento;
  *   conhecimento sem texto-base e sem item (o bloco ficaria vazio e o host acharia que entregou regra).
  * R13 — item inválido: `id` fora do padrão, com `__` ou repetido; `resumo` vazio ou com quebra de linha;
- *   `texto` que não é texto não vazio nem função; `fixo` que não é booleano. O `id` vira nome que o modelo
- *   copia; resumo de várias linhas quebra o índice de uma linha por item.
+ *   `texto` que não é texto não vazio nem função; `fixo` que não é booleano; `titulo` vazio ou com quebra de linha;
+ *   `semanticText` vazio; `exemplos` ou `requires` que não são lista de textos não vazios; nome exposto
+ *   (`<capacidade>__<item>`) acima de 64 caracteres (o limite do Kairos, que senão estoura no registro, sem nomear o
+ *   item). O `id` vira nome que o modelo copia; resumo de várias linhas quebra o índice de uma linha por item.
  *
  * @param {Array<object>} capacidades
  * @returns {string[]}
@@ -96,6 +101,82 @@ export function validarConhecimento(capacidades) {
       if (item?.fixo !== undefined && typeof item.fixo !== 'boolean') {
         erros.push(`R13: ${onde}: fixo, quando presente, deve ser booleano.`);
       }
+      if (item?.titulo !== undefined && (!textoNaoVazio(item.titulo) || /[\r\n]/.test(item.titulo))) {
+        erros.push(`R13: ${onde}: titulo, quando presente, deve ser um texto não vazio, de uma linha só (entra na linha do índice).`);
+      }
+      if (item?.semanticText !== undefined && !textoNaoVazio(item.semanticText)) {
+        erros.push(`R13: ${onde}: semanticText, quando presente, deve ser um texto não vazio (é o texto do embedding).`);
+      }
+      if (item?.exemplos !== undefined && !(Array.isArray(item.exemplos) && item.exemplos.every(textoNaoVazio))) {
+        erros.push(`R13: ${onde}: exemplos, quando presente, deve ser uma lista de textos não vazios (frases de quem pede).`);
+      }
+      if (item?.requires !== undefined && !(Array.isArray(item.requires) && item.requires.every(textoNaoVazio))) {
+        erros.push(`R13: ${onde}: requires, quando presente, deve ser uma lista de textos não vazios (a mesma regra das funções).`);
+      }
+      if (typeof idDoItem === 'string' && typeof id === 'string' && `${id}__${idDoItem}`.length > LIMITE_DO_NOME_EXPOSTO) {
+        erros.push(
+          `R13: ${onde}: o nome exposto "${id}__${idDoItem}" tem ${`${id}__${idDoItem}`.length} caracteres e o limite do Kairos é ${LIMITE_DO_NOME_EXPOSTO} — encurte o id da capacidade ou o do item.`,
+        );
+      }
+    }
+  }
+  return erros;
+}
+
+/**
+ * Recusa R17: colisão de nomes com capacidade de conhecimento. Devolve as mensagens (vazio = ok).
+ *
+ * O `load_capability` aceita o id de uma capacidade de conhecimento e o nome de uma função/item. Se o id de uma
+ * capacidade de conhecimento for igual ao nome exposto de uma função (capacidade de ação com `prefixarTools: false`)
+ * ou de um item (capacidade de conhecimento com `prefixarTools: false`), o pedido é ambíguo e o id da capacidade
+ * sequestra o da função: o modelo pede a função e recebe o guia. Também recusa o item sem prefixo cujo nome é igual ao
+ * de uma função ou de outro item. Só olha o que envolve conhecimento (a colisão entre funções é conferida à parte).
+ *
+ * Puro: o `nomeExposto` da fábrica entra por parâmetro (este módulo não importa nada).
+ * @param {Array<object>} capacidades
+ * @param {(capId: string, nome: string, opcoes?: { prefixar?: boolean }) => string} nomeExposto
+ * @returns {string[]}
+ */
+export function validarNomesDeConhecimento(capacidades, nomeExposto) {
+  const caps = capacidades ?? [];
+  const conhecimento = caps.filter(ehConhecimento);
+  if (conhecimento.length === 0) return [];
+  const seguro = (capId, nome, prefixar) => {
+    try { return nomeExposto(capId, nome, { prefixar }); } catch { return null; } // acima de 64: a R13 já diz
+  };
+  /** @type {Map<string, string[]>} */
+  const funcoes = new Map();
+  for (const cap of caps) {
+    if (ehConhecimento(cap) || !Array.isArray(cap?.tools)) continue;
+    for (const tool of cap.tools) {
+      const nome = seguro(cap.id, tool?.name, cap.prefixarTools !== false);
+      if (nome) funcoes.set(nome, [...(funcoes.get(nome) ?? []), `a função "${tool.name}" da capacidade "${cap.id}"`]);
+    }
+  }
+  /** @type {Map<string, string[]>} */
+  const itens = new Map();
+  for (const cap of conhecimento) {
+    for (const item of Array.isArray(cap.itens) ? cap.itens : []) {
+      if (typeof item?.id !== 'string') continue;
+      const nome = seguro(cap.id, item.id, cap.prefixarTools !== false);
+      if (nome) itens.set(nome, [...(itens.get(nome) ?? []), `o item "${item.id}" da capacidade de conhecimento "${cap.id}"`]);
+    }
+  }
+  const erros = [];
+  for (const cap of conhecimento) {
+    const colide = [...(funcoes.get(cap.id) ?? []), ...(itens.get(cap.id) ?? [])];
+    if (colide.length) {
+      erros.push(
+        `R17: o id da capacidade de conhecimento "${cap.id}" é igual ao nome exposto de ${colide.join(' e de ')} — pedir "${cap.id}" com load_capability é ambíguo, e o id da capacidade sequestraria o pedido. Renomeie a capacidade.`,
+      );
+    }
+  }
+  for (const [nome, donos] of itens) {
+    const todos = [...donos, ...(funcoes.get(nome) ?? [])];
+    if (todos.length > 1) {
+      erros.push(
+        `R17: o nome exposto "${nome}" é de mais de um item ou função (${todos.join('; ')}) — o modelo não teria como distingui-los. Use o prefixo (prefixarTools) ou renomeie.`,
+      );
     }
   }
   return erros;

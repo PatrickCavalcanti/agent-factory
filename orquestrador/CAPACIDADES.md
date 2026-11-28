@@ -612,7 +612,9 @@ inteiro*: 40 mil caracteres de documentação de 26 componentes para um pedido q
 ```
 
 Campos do item (`ItemDeConhecimento`, JSDoc em `capacidades.js`): `id`, `titulo` (padrão: o `id`), `resumo`,
-`texto`, `semanticText`, `exemplos`, `fixo`, `requires`. Forma e recusas R12 e R13 em `REGRAS.md`.
+`texto`, `semanticText`, `exemplos`, `fixo`, `requires`. Forma e recusas R12, R13 e R17 em `REGRAS.md` (R17: o id de
+uma capacidade de conhecimento não pode ser igual ao nome exposto de uma função, que é o que `prefixarTools: false`
+produz; o id é tratado antes do Kairos e sequestraria o pedido).
 
 **Como funciona por baixo.** O item é registrado no Kairos **como uma função sem execução** (`itemParaTool` em
 `src/conhecimento/declaracao.js`): o `contract` é o texto do item (sem a seção de argumentos — item não tem

@@ -27,7 +27,7 @@ import { avisoDeDescartadas } from './despejo/aviso.js';
 import { separarPreparadas, conteudoDaHabilidadeSugerida, ofertaDoTurno, saidaDoComportamento, notaDeNaoFixadas, funcoesDoJevDoTurno, funcoesDoJevDeclaradas } from './despejo/comportamento.js';
 import { formatoDoCartao, funcoesSugeridasDaCapacidade, conteudoComFuncoesSugeridas, legendaDoCartao } from './cartao-sugerido.js';
 import { montarProviders, toolsExpostas, sinonimosCrus, tudoPiso, nomeExposto } from './capacidades.js';
-import { ehConhecimento, validarConhecimento, recusaDeItem, refsDeConhecimento } from './conhecimento/declaracao.js';
+import { ehConhecimento, validarConhecimento, validarNomesDeConhecimento, recusaDeItem, refsDeConhecimento } from './conhecimento/declaracao.js';
 import { normalizarConhecimento, validarConfigDeConhecimento } from './conhecimento/config.js';
 import { textoDoItem, textoDaCapacidade, semLinhaDeExecucao, textoNaoDisponivel, textoItemInexistente } from './conhecimento/pedido.js';
 import { contribuicaoDoIndiceDeCapacidades, foraDoPisoComFuncao } from './indice-de-capacidades.js';
@@ -1740,6 +1740,7 @@ export function criarOrquestrador(config) {
       // roda para quem usa o campo; sem ele não há o que conferir e o host não muda.
       const errosDeConhecimento = [
         ...validarConhecimento(config.capacidades),
+        ...validarNomesDeConhecimento(config.capacidades, nomeExposto),
         ...validarConfigDeConhecimento({
           bruto: config.conhecimento,
           cargaPorFato: config.cargaPorFato,

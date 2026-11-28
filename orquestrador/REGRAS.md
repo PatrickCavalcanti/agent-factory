@@ -157,10 +157,14 @@ item.
 
 - **R13 — item inválido** (mesma função). A montagem recusa: `id` fora de `/^[a-z0-9_]+$/`, com `__` ou
   repetido na capacidade; `resumo` que não é texto não vazio ou tem quebra de linha; `texto` que não é texto
-  não vazio nem função; `fixo` presente que não é booleano. O porquê: o `id` vira o nome que o modelo copia
-  (`<capacidade>__<item>`, e `__` é o separador, então um `id` com ele não teria fronteira); o `resumo` é a
-  linha do índice, e resumo de várias linhas quebra o "uma linha por item"; `fixo: 'sim'` seria lido como
-  verdadeiro por `if (item.fixo)` e viraria pino sem o host ter escolhido.
+  não vazio nem função; `fixo` presente que não é booleano; `titulo` presente vazio ou com quebra de linha;
+  `semanticText` presente vazio; `exemplos` ou `requires` presentes que não são lista de textos não vazios; e o
+  nome exposto `<capacidade>__<item>` com mais de 64 caracteres. O porquê: o `id` vira o nome que o modelo copia
+  (`<capacidade>__<item>`, e `__` é o separador, então um `id` com ele não teria fronteira); o `resumo` e o
+  `titulo` entram na linha do índice, e uma quebra de linha quebra o "uma linha por item"; `fixo: 'sim'` seria
+  lido como verdadeiro por `if (item.fixo)` e viraria pino sem o host ter escolhido; `exemplos: 'uma frase'` ou
+  `requires: 'admin'` seriam lidos como lista de letras; e o nome acima de 64 caracteres só estouraria no
+  registro do Kairos, sem dizer qual item é.
 
 - **R15 — configuração de conhecimento fora do domínio** (`src/conhecimento/config.js`,
   `validarConfigDeConhecimento`). A montagem recusa: `cargaPorFato` que não é função; `conhecimento` que não é
@@ -177,11 +181,19 @@ item.
   porquê: campo ligado sem efeito esconde esquecimento (a mesma lógica da R9): o host acharia que a carga de
   guias funciona sem existir guia nenhum.
 
+- **R17 — nome de conhecimento que colide** (`src/conhecimento/declaracao.js`, `validarNomesDeConhecimento`). A
+  montagem recusa: o id de uma capacidade de conhecimento igual ao nome exposto de uma função (capacidade de ação
+  com `prefixarTools: false`) ou de um item (capacidade de conhecimento com `prefixarTools: false`); e item sem
+  prefixo cujo nome é igual ao de uma função ou de outro item. O porquê: o `load_capability` aceita o id de uma
+  capacidade de conhecimento e o nome de uma função ou item, e a fábrica trata o id **antes** do Kairos; com o
+  mesmo nome nos dois lados o id sequestra o pedido da função (o modelo pede a função e recebe o guia). Função
+  prefixada (o padrão) não colide, porque o nome exposto é `<capacidade>__<função>`.
+
 A R9 **não muda**: ela e o índice de capacidades olham só capacidade de ação (`foraDoPisoComFuncao` ignora a de
 conhecimento); o índice de conhecimento tem a condição dele (há item listável ou capacidade de conhecimento fora do piso)
 e não é recusado quando vazio, porque só existe quando há o que listar.
 
-R12 a R16 vêm juntas, num erro só (`capacidade de conhecimento inválida: …`), na montagem do catálogo, depois
+R12 a R17 vêm juntas, num erro só (`capacidade de conhecimento inválida: …`), na montagem do catálogo, depois
 da R10. Capacidade de conhecimento **com** a configuração ausente (valem os padrões) também é conferida contra o
 empate de prioridade; host sem capacidade de conhecimento e sem os campos não passa por nenhuma delas.
 
