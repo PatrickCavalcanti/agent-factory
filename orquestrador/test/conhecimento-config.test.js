@@ -24,8 +24,14 @@ test('normalizarConhecimento: o padrão acompanha prioridadeDasCapacidades do ho
 });
 
 test('normalizarConhecimento: o host troca o lugar de cada bloco (K20) e o teto; zero é valor válido', () => {
-  const n = normalizarConhecimento({ prioridade: 40, prioridadeDoPiso: 41, prioridadeDoIndice: 39, tetoSemantico: 0, cabecalhoDoIndice: 'X' });
-  assert.deepEqual(n, { prioridade: 40, prioridadeDoPiso: 41, prioridadeDoIndice: 39, tetoSemantico: 0, cabecalhoDoIndice: 'X' });
+  const n = normalizarConhecimento({
+    prioridade: 40, prioridadeDoPiso: 41, prioridadeDoIndice: 39, tetoSemantico: 0, cabecalhoDoIndice: 'X',
+    classe: 'estavel', classeDoPiso: 'volatil', classeDoIndice: 'volatil',
+  });
+  assert.deepEqual(n, {
+    prioridade: 40, prioridadeDoPiso: 41, prioridadeDoIndice: 39, tetoSemantico: 0, cabecalhoDoIndice: 'X',
+    classe: 'estavel', classeDoPiso: 'volatil', classeDoIndice: 'volatil',
+  });
 });
 
 test('normalizarConhecimento: valor fora do domínio NÃO é corrigido (a validação o recusa)', () => {

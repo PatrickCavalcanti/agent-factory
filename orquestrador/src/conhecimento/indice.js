@@ -57,9 +57,11 @@ export function renderizarIndiceDeConhecimento(capacidades = [], { cabecalho } =
  * Contribuição de piso `system:stable` com o índice, ou `null` quando não há o que listar (host sem conhecimento
  * não ganha contribuição nenhuma). O texto é calculado uma vez, na criação.
  * @param {Array<object>} capacidades
- * @param {{ prioridade?: number, cabecalho?: string }} [opcoes] `prioridade` padrão 49,6 (bloco de capacidades − 0,4)
+ * @param {{ prioridade?: number, cabecalho?: string, classe?: 'estavel' | 'volatil' }} [opcoes] `prioridade` padrão 49,6
+ *   (bloco de capacidades − 0,4); `classe` padrão 'estavel' (o host pode marcar o índice volátil: o corte do system
+ *   cai antes dele).
  */
-export function contribuicaoDoIndiceDeConhecimento(capacidades, { prioridade = 49.6, cabecalho } = {}) {
+export function contribuicaoDoIndiceDeConhecimento(capacidades, { prioridade = 49.6, cabecalho, classe = 'estavel' } = {}) {
   const texto = renderizarIndiceDeConhecimento(capacidades, { cabecalho });
   if (!texto) return null;
   return {
@@ -67,7 +69,7 @@ export function contribuicaoDoIndiceDeConhecimento(capacidades, { prioridade = 4
     kind: 'knowledge',
     description: 'knowledge-index',
     floor: true,
-    volatil: false,
+    volatil: classe === 'volatil',
     destination: 'system:stable',
     priority: prioridade,
     read: async () => texto,

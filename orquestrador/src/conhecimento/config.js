@@ -9,13 +9,19 @@
 //   guias de piso                P + 0.25  estável, logo depois das capacidades
 //   guias carregados             P + 0.5   VOLÁTIL: com `separarSystemVolatil` o corte estável cai antes dele
 //
-// Posição NÃO é classe: o índice e os guias de piso são sempre estáveis, e os guias carregados são sempre
-// voláteis — isso decorre do que cada um é. O host escolhe a ordem, e paga o custo de cache dela (quem pôs um bloco
-// estável depois de um volátil, ou o contrário, lê a mudança de prefixo no `corte` do system).
+// A CLASSE de cada bloco (estável ou volátil) também é do host, com o padrão acima: `classeDoIndice` e `classeDoPiso`
+// são 'estavel', `classe` (os guias carregados) é 'volatil'. Estável = dentro do prefixo cacheável; volátil = o corte
+// do system (`separarSystemVolatil`) cai antes dele. Posição e classe são escolhas separadas, e o host paga o custo de
+// cache da combinação que escolher (um bloco estável depois de um volátil, ou um guia carregado marcado estável, muda
+// o prefixo a cada item novo: o efeito se lê no `corte` do system). A fábrica só confere que o valor é um dos dois.
 //
 // Puro: não importa nada de fora do módulo.
 
 export const TETO_SEMANTICO_PADRAO = 8000;
+
+/** Classe padrão de cada bloco: o que o bloco É decide o padrão (o host troca). */
+export const CLASSES_PADRAO = Object.freeze({ classeDoIndice: 'estavel', classeDoPiso: 'estavel', classe: 'volatil' });
+const CLASSES_VALIDAS = ['estavel', 'volatil'];
 
 /** Posição padrão do bloco de capacidades de ação (a do prompt-builder). */
 const PRIORIDADE_DAS_CAPACIDADES_PADRAO = 50;
@@ -26,7 +32,8 @@ const PRIORIDADE_DAS_CAPACIDADES_PADRAO = 50;
  * @param {object | undefined} bruto `config.conhecimento`
  * @param {{ prioridadeDasCapacidades?: number }} [base]
  * @returns {{ prioridade: number, prioridadeDoPiso: number, prioridadeDoIndice: number,
- *             tetoSemantico: number, cabecalhoDoIndice: string | undefined }}
+ *             tetoSemantico: number, cabecalhoDoIndice: string | undefined,
+ *             classe: 'estavel' | 'volatil', classeDoPiso: 'estavel' | 'volatil', classeDoIndice: 'estavel' | 'volatil' }}
  */
 export function normalizarConhecimento(bruto, { prioridadeDasCapacidades = PRIORIDADE_DAS_CAPACIDADES_PADRAO } = {}) {
   const c = bruto !== null && typeof bruto === 'object' ? bruto : {};
@@ -36,6 +43,9 @@ export function normalizarConhecimento(bruto, { prioridadeDasCapacidades = PRIOR
     prioridadeDoIndice: c.prioridadeDoIndice === undefined ? prioridadeDasCapacidades - 0.4 : c.prioridadeDoIndice,
     tetoSemantico: c.tetoSemantico === undefined ? TETO_SEMANTICO_PADRAO : c.tetoSemantico,
     cabecalhoDoIndice: c.cabecalhoDoIndice,
+    classe: c.classe === undefined ? CLASSES_PADRAO.classe : c.classe,
+    classeDoPiso: c.classeDoPiso === undefined ? CLASSES_PADRAO.classeDoPiso : c.classeDoPiso,
+    classeDoIndice: c.classeDoIndice === undefined ? CLASSES_PADRAO.classeDoIndice : c.classeDoIndice,
   };
 }
 
@@ -50,6 +60,7 @@ const ehNumero = (v) => typeof v === 'number' && Number.isFinite(v);
  *   outro bloco do mesmo nível (capacidades de ação, índice de conhecimento, guias de piso, guias carregados) ou
  *   à de uma contribuição de piso estável do host. O empate estoura no `acumular`, no meio da sessão, quando o
  *   segundo bloco ganha conteúdo; aqui ele vira erro de montagem.
+ *   `classe`, `classeDoPiso` e `classeDoIndice` que não são 'estavel' nem 'volatil' (a classe de cada bloco é do host).
  * R16 — `conhecimento` ou `cargaPorFato` sem nenhuma capacidade de conhecimento: campo ligado sem efeito esconde
  *   esquecimento (a mesma lógica da R9).
  *
@@ -85,6 +96,11 @@ export function validarConfigDeConhecimento({
   }
   if (normalizado.cabecalhoDoIndice !== undefined && typeof normalizado.cabecalhoDoIndice !== 'string') {
     erros.push('R15: conhecimento.cabecalhoDoIndice deve ser um texto.');
+  }
+  for (const campo of ['classe', 'classeDoPiso', 'classeDoIndice']) {
+    if (!CLASSES_VALIDAS.includes(normalizado[campo])) {
+      erros.push(`R15: conhecimento.${campo} deve ser 'estavel' ou 'volatil' (recebido ${JSON.stringify(normalizado[campo])}).`);
+    }
   }
   const posicoes = [
     ['prioridade', normalizado.prioridade],

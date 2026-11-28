@@ -1470,14 +1470,21 @@ export function criarOrquestrador(config) {
   const { ids: idsDeConhecimento } = refsDeConhecimento(config.capacidades);
   const conhecimentoDoConstrutor = idsDeConhecimento.size > 0
     ? (() => {
-      const { prioridade, prioridadeDoPiso } = normalizarConhecimento(config.conhecimento, {
+      const { prioridade, prioridadeDoPiso, classe, classeDoPiso } = normalizarConhecimento(config.conhecimento, {
         prioridadeDasCapacidades: config.prioridadeDasCapacidades,
       });
+      const { fixos, ordem } = refsDeConhecimento(config.capacidades);
       return {
         ids: idsDeConhecimento,
         piso: new Set(config.capacidades.filter((c) => ehConhecimento(c) && c.piso !== false).map((c) => c.id)),
         prioridade,
         prioridadeDoPiso,
+        classe,
+        classeDoPiso,
+        // Os fixos e a ordem declarada vão ao construtor: a seção estável do guia de piso leva só o texto-base e os
+        // fixos (o item pedido no meio do trabalho não mexe no prefixo cacheável), e os itens saem na ordem declarada.
+        fixos,
+        ordem,
       };
     })()
     : null;
@@ -1626,10 +1633,12 @@ export function criarOrquestrador(config) {
    */
   function contribuicaoDoIndiceDeConhecimentoDoCatalogo() {
     if (conhecimentoPorId.size === 0) return null;
-    const { prioridadeDoIndice, cabecalhoDoIndice } = normalizarConhecimento(config.conhecimento, {
+    const { prioridadeDoIndice, cabecalhoDoIndice, classeDoIndice } = normalizarConhecimento(config.conhecimento, {
       prioridadeDasCapacidades: config.prioridadeDasCapacidades,
     });
-    return contribuicaoDoIndiceDeConhecimento(config.capacidades, { prioridade: prioridadeDoIndice, cabecalho: cabecalhoDoIndice });
+    return contribuicaoDoIndiceDeConhecimento(config.capacidades, {
+      prioridade: prioridadeDoIndice, cabecalho: cabecalhoDoIndice, classe: classeDoIndice,
+    });
   }
 
   function montarCatalogo() {

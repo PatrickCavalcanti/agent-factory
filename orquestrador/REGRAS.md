@@ -165,7 +165,8 @@ item.
 - **R15 — configuração de conhecimento fora do domínio** (`src/conhecimento/config.js`,
   `validarConfigDeConhecimento`). A montagem recusa: `cargaPorFato` que não é função; `conhecimento` que não é
   objeto; `tetoSemantico` que não é inteiro ≥ 0; prioridade (`prioridade`, `prioridadeDoPiso`,
-  `prioridadeDoIndice`) que não é número; e **empate de prioridade** entre o bloco de capacidades de ação, o
+  `prioridadeDoIndice`) que não é número; classe (`classe`, `classeDoPiso`, `classeDoIndice`) que não é
+  `'estavel'` nem `'volatil'`; e **empate de prioridade** entre o bloco de capacidades de ação, o
   índice de conhecimento, os guias de piso, os guias carregados e as contribuições de piso estáveis do host. O
   porquê: o empate de prioridade estoura no `acumular`, no meio da sessão, quando o segundo bloco ganha
   conteúdo (`chaves.js`, mesma razão da recusa de prioridade das contribuições por chave); aqui vira erro de

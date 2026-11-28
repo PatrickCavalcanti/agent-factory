@@ -668,13 +668,16 @@ negado devolve a mesma frase. O fecho do turno também não promove o que o host
 índice de capacidades lista a capacidade que o host nega, e `search_capabilities` mostra o nome e o resumo de item
 de capacidade negada; o **texto** do item nunca sai.
 
-**A posição de cada bloco no prompt é do host (K20).** `config.conhecimento` aceita `prioridadeDoIndice`,
+**A posição e a classe de cada bloco no prompt são do host.** `config.conhecimento` aceita `prioridadeDoIndice`,
 `prioridadeDoPiso` e `prioridade` (guias carregados), em relação à posição do bloco de capacidades de ação
-(`prioridadeDasCapacidades`, padrão 50): índice 49,6, guias de piso 50,25, guias carregados 50,5. O que é
-estável (índice, guias de piso) e o que é volátil (guias carregados) decorre do que cada um é; o host escolhe a
-ordem e lê o custo de cache dela no corte estável do system. Regra que orienta o padrão: o mais estável vem
-antes. `tetoSemantico` (padrão 8000 caracteres) limita o que a semântica traz. Valor inválido ou empate de
-prioridade: R15 (`REGRAS.md`).
+(`prioridadeDasCapacidades`, padrão 50): índice 49,6, guias de piso 50,25, guias carregados 50,5. E aceita a **classe**
+de cada um, `classeDoIndice`, `classeDoPiso` e `classe` (guias carregados), cada uma `'estavel'` ou `'volatil'`.
+Estável é o que fica dentro do prefixo cacheável; volátil é o que o corte do system (`separarSystemVolatil`) deixa
+depois dele. Os padrões seguem a regra "o mais estável vem antes": índice e guias de piso estáveis, guias carregados
+voláteis. Posição e classe são escolhas separadas, e o host paga o custo de cache da combinação que escolher (quem
+marca o guia carregado como estável reescreve o prefixo a cada item novo; quem põe um bloco volátil antes das
+capacidades de ação move o corte para cima delas). A fábrica só confere que o valor é um dos dois. `tetoSemantico`
+(padrão 8000 caracteres) limita o que a semântica traz. Valor inválido ou empate de prioridade: R15 (`REGRAS.md`).
 
 ### 13.2 Onde o conhecimento aparece no prompt
 
@@ -685,20 +688,24 @@ itens que **não** estão carregados mora no índice de conhecimento (estável, 
 
 ```
 <capabilities> …capacidades de ação… </capabilities>            prioridade P        (50)
-<knowledge> …guias de PISO… </knowledge>                        prioridade P + 0.25  estável
-<knowledge> …guias carregados… </knowledge>                     prioridade P + 0.5   VOLÁTIL
+<knowledge> …texto-base e fixos dos guias de PISO… </knowledge> prioridade P + 0.25  estável (classeDoPiso)
+<knowledge> …guias carregados… </knowledge>                     prioridade P + 0.5   VOLÁTIL (classe)
 ```
 
 - **Por que o guia carregado é volátil (K12).** O conhecimento carregado varia com o trabalho. Se ficasse antes do
   corte estável, cada combinação de itens reescreveria o prefixo inteiro. Com `separarSystemVolatil`, o corte
   estável cai antes dele: o prefixo comum aos jobs do mesmo papel (base, pisos, capacidades de ação) continua
   igual seja qual for a combinação de guias.
-- **Por que o guia de piso é estável.** Capacidade de piso carrega sempre; o texto dela não varia dentro da sessão.
-- **Dentro da seção a ordem é estável:** capacidades por `prioridade`; em cada uma, o texto-base e depois os itens
-  na ordem em que a capacidade os declarou. Não há ordem de chegada: quem declara põe os fixos primeiro.
-- **A posição é do host (K20).** `config.conhecimento.prioridade` e `.prioridadeDoPiso` mudam a posição das duas
-  seções (a fábrica só traz o padrão acima, que segue a regra "o mais estável vem antes"). Posição não é classe:
-  o guia de piso continua estável e o carregado continua volátil, onde o host os puser. Quem põe um guia carregado
+- **Por que o guia de piso é estável.** Capacidade de piso carrega sempre; o texto-base e os itens fixos dela não
+  variam dentro da sessão. **Só isso fica na seção estável:** o item **não fixo** de uma capacidade de piso, quando o
+  modelo o pede ou a chave o traz, vai para a seção dos carregados (volátil), num `<capability name="…">` que só tem
+  itens (o texto-base não se repete). Sem essa separação, o item pedido no meio do trabalho entraria no prefixo
+  cacheável e o reescreveria. Cada item é fixo ou não por si (`fixo`), e a fábrica passa essa lista ao construtor.
+- **Dentro da seção a ordem é estável e é a declarada:** capacidades por `prioridade`; em cada uma, o texto-base e
+  depois os itens na ordem em que a capacidade os declarou, nunca na ordem em que chegaram ao prompt (a ordem de
+  chegada mudaria o texto, e o prefixo, conforme a conversa). Quem declara põe os fixos primeiro.
+- **O lugar e a classe são do host.** `config.conhecimento.prioridade`/`.prioridadeDoPiso` mudam a posição das duas
+  seções e `.classe`/`.classeDoPiso` mudam a classe (a fábrica só traz o padrão acima). Quem põe um guia carregado
   antes das capacidades de ação faz o corte estável cair antes delas, e o custo de cache disso está no `corte`.
 - **Só o layout `agrupado`.** Os layouts `diario` e `lista-fixa` não têm onde pôr o bloco: recusam conhecimento na
   criação do construtor, em vez de deixar o texto sumir do prompt sem erro.
@@ -738,6 +745,7 @@ conhecimento carregado: o bloco mostra só o que tem texto, e a linha de quem n�
 - **Capacidade de piso** só aparece quando tem item listável (a linha dela serve para agrupar os itens); a de
   fora do piso aparece sempre, mesmo com todos os itens fixos, porque o id dela se pede e traz o texto-base e os
   fixos.
-- **A posição é do host (K20):** `conhecimento.prioridadeDoIndice` (padrão `prioridadeDasCapacidades - 0.4`).
+- **A posição e a classe são do host:** `conhecimento.prioridadeDoIndice` (padrão `prioridadeDasCapacidades - 0.4`)
+  e `conhecimento.classeDoIndice` (padrão `'estavel'`; `'volatil'` faz o corte do system cair antes do índice).
   Entra na mesma validação de empate das demais contribuições estáveis (R15).
 - **Sem item listável e sem capacidade fora do piso, o bloco não existe.**

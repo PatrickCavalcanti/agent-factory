@@ -771,13 +771,22 @@ function legendasPadrao(n, { mecanicaNoCatalogo = false, estrategia } = {}) {
  *   congelada quando entra — hidratar um manual ou carregar uma capacidade só ACRESCENTA ao fim, e o
  *   prefixo já enviado fica byte a byte igual. O que é chamável não muda: vem de `capacidades`, não
  *   do texto.
- * @property {{ ids: ReadonlySet<string>, piso: ReadonlySet<string>, prioridade: number, prioridadeDoPiso: number }} [conhecimento]
+ * @property {{ ids: ReadonlySet<string>, piso: ReadonlySet<string>, prioridade: number, prioridadeDoPiso: number,
+ *   fixos?: ReadonlySet<string>, ordem?: ReadonlyMap<string, readonly string[]>,
+ *   classe?: 'estavel' | 'volatil', classeDoPiso?: 'estavel' | 'volatil' }} [conhecimento]
  *   Capacidades de CONHECIMENTO (0.4.0, `conhecimento/declaracao.js`): `ids` são as capacidades que saem de
- *   `<capabilities>` e vão para o bloco próprio (`nomes.conhecimento`); `piso` é o subconjunto de piso. As de piso
- *   formam uma seção ESTÁVEL na posição `prioridadeDoPiso`; as demais, uma seção VOLÁTIL na posição `prioridade` —
- *   com `separarSystemVolatil` o corte estável cai antes dela. O lugar de cada bloco é do host (K20): a fábrica
- *   (`conhecimento/config.js`) passa os números já normalizados. Ausente, ou com `ids` vazio, nada muda. Só o layout
- *   `agrupado` trata conhecimento: os outros recusam na criação do construtor.
+ *   `<capabilities>` e vão para o bloco próprio (`nomes.conhecimento`); `piso` é o subconjunto de piso. O bloco sai em
+ *   duas seções com a mesma tag: a dos guias de PISO (posição `prioridadeDoPiso`, classe `classeDoPiso`, padrão
+ *   'estavel') e a dos CARREGADOS (posição `prioridade`, classe `classe`, padrão 'volatil'). O LUGAR e a CLASSE de cada
+ *   bloco são do host (K20): a fábrica (`conhecimento/config.js`) passa os valores já normalizados; 'volatil' faz o corte
+ *   do system (`separarSystemVolatil`) cair antes da seção.
+ *   `fixos` são as refs (`<capacidade>/tool/<item>`) dos itens FIXOS. Com ele, a seção do guia de piso leva só o
+ *   texto-base e os fixos; o item não fixo carregado de capacidade de piso vai para a seção dos carregados, num
+ *   `<capability>` só de itens (senão o item pedido no meio do trabalho mudaria o prefixo cacheável). Sem `fixos`, o guia
+ *   de piso fica inteiro na sua seção (o contrato anterior). `ordem` = refs dos itens na ORDEM DECLARADA, por
+ *   capacidade: os itens saem nela (não na ordem em que chegaram); o que não está na lista vai depois, na ordem em que
+ *   chegou. Ausente, ou com `ids` vazio, nada muda. Só o layout `agrupado` trata conhecimento: os outros recusam na
+ *   criação do construtor.
  * @property {boolean} [separarSystemVolatil] Default `false`. `true` = `montar` emite DUAS mensagens `developer` quando o
  *   system tem uma parte volátil: `id: 'sys'` com tudo até antes da primeira seção volátil e `id: 'sys-volatil'` dali em
  *   diante. A volátil é a primeira seção que vem de uma contribuição cuja ref está em `EntradaDaMontagem.refsVolateis`,
@@ -1395,25 +1404,54 @@ export function criarConstrutorDePrompt(config) {
   }
 
   /**
-   * Uma capacidade de CONHECIMENTO carregada: o texto-base e os itens com texto, na ordem em que a capacidade os
-   * declarou (a do índice). Item sem texto não aparece: a linha dele mora no índice de conhecimento, que é estável e
-   * não se repete aqui. `null` quando não há nada a mostrar (a capacidade não gera bloco vazio).
+   * Os itens com texto de uma capacidade de CONHECIMENTO, na ordem declarada (`conhecimento.ordem`) ou, sem ela, na
+   * ordem em que a capacidade os listou. O que não está em `ordem` vai depois dos declarados, na ordem em que chegou.
    * @param {CapacidadeAcumulada} cap
+   * @returns {FuncaoAcumulada[]}
+   */
+  function itensEmOrdem(cap) {
+    const comTexto = cap.funcoes.filter(f => f.manual)
+    const declarada = conhecimento?.ordem?.get(cap.id)
+    if (!declarada) return comTexto
+    const posicao = (/** @type {FuncaoAcumulada} */ f) => {
+      const i = declarada.indexOf(f.ref)
+      return i < 0 ? Infinity : i
+    }
+    return comTexto
+      .map((f, ordemDeChegada) => ({ f, ordemDeChegada }))
+      .sort((a, b) => (posicao(a.f) - posicao(b.f)) || (a.ordemDeChegada - b.ordemDeChegada))
+      .map(x => x.f)
+  }
+
+  /**
+   * Uma capacidade de CONHECIMENTO carregada, ou a parte dela que cabe a uma das duas seções. `parte`:
+   * 'tudo' (texto-base e todos os itens com texto), 'base-e-fixos' (o que é estável numa capacidade de piso) ou
+   * 'so-carregados' (os itens não fixos de uma capacidade de piso, sem repetir o texto-base). Item sem texto não
+   * aparece: a linha dele mora no índice de conhecimento, que é estável e não se repete aqui. `null` quando não há
+   * nada a mostrar (a capacidade não gera bloco vazio).
+   * @param {CapacidadeAcumulada} cap
+   * @param {'tudo' | 'base-e-fixos' | 'so-carregados'} parte
    * @returns {string | null}
    */
-  function renderizarConhecimento(cap) {
+  function renderizarConhecimento(cap, parte) {
     /** @type {string[]} */
     const partes = []
-    if (cap.descricao) partes.push(cap.descricao.trim())
-    for (const f of cap.funcoes) {
-      if (f.manual) partes.push(tag(nomes.itemDeConhecimento, { name: f.nome }, f.manual))
+    if (parte !== 'so-carregados' && cap.descricao) partes.push(cap.descricao.trim())
+    for (const f of itensEmOrdem(cap)) {
+      const fixo = conhecimento?.fixos?.has(f.ref) === true
+      if (parte === 'base-e-fixos' && !fixo) continue
+      if (parte === 'so-carregados' && fixo) continue
+      partes.push(tag(nomes.itemDeConhecimento, { name: f.nome }, /** @type {string} */ (f.manual)))
     }
     return partes.length > 0 ? tag(nomes.capacidade, { name: cap.id }, partes.join('\n\n')) : null
   }
 
   /**
-   * As capacidades de conhecimento (as `ids` de `config.conhecimento`) já renderizadas, em duas listas (piso e
-   * carregadas), cada uma por `prioridade` da capacidade. Vazio quando não há conhecimento configurado.
+   * As capacidades de conhecimento (as `ids` de `config.conhecimento`) já renderizadas, em duas listas, cada uma por
+   * `prioridade` da capacidade: o que vai na seção dos guias de PISO e o que vai na dos CARREGADOS. Capacidade fora do
+   * piso vai inteira para os carregados. Capacidade de piso vai para os dois lados quando o construtor sabe quais itens
+   * são fixos (`fixos`): o texto-base e os fixos na seção de piso, os demais itens na dos carregados. Vazio quando não
+   * há conhecimento configurado.
    * @param {SystemAcumulado} acumulado
    * @returns {{ doPiso: string[], carregadas: string[] }}
    */
@@ -1423,9 +1461,20 @@ export function criarConstrutorDePrompt(config) {
     if (!conhecimento) return saida
     const caps = [...acumulado.capacidades].filter(c => conhecimento.ids.has(c.id)).sort((a, b) => a.prioridade - b.prioridade)
     for (const cap of caps) {
-      const texto = renderizarConhecimento(cap)
-      if (texto === null) continue
-      saida[conhecimento.piso.has(cap.id) ? 'doPiso' : 'carregadas'].push(texto)
+      if (!conhecimento.piso.has(cap.id)) {
+        const texto = renderizarConhecimento(cap, 'tudo')
+        if (texto !== null) saida.carregadas.push(texto)
+        continue
+      }
+      if (!conhecimento.fixos) {
+        const texto = renderizarConhecimento(cap, 'tudo')
+        if (texto !== null) saida.doPiso.push(texto)
+        continue
+      }
+      const estavel = renderizarConhecimento(cap, 'base-e-fixos')
+      if (estavel !== null) saida.doPiso.push(estavel)
+      const carregado = renderizarConhecimento(cap, 'so-carregados')
+      if (carregado !== null) saida.carregadas.push(carregado)
     }
     return saida
   }
@@ -1445,9 +1494,9 @@ export function criarConstrutorDePrompt(config) {
   }
 
   /**
-   * As duas seções do bloco de conhecimento na faixa estável: a de PISO (`conhecimento-piso`, estável) e a das
-   * capacidades CARREGADAS (`conhecimento`, volátil). Só entram com conteúdo. A posição de cada uma é a que o host
-   * declarou (K20); o `ref` não existe (não são contribuição), por isso o corte olha `volatil`.
+   * As duas seções do bloco de conhecimento na faixa estável: a de PISO (`conhecimento-piso`, estável por padrão) e a
+   * das capacidades CARREGADAS (`conhecimento`, volátil por padrão). Só entram com conteúdo. A posição e a classe de
+   * cada uma são as que o host declarou (K20); o `ref` não existe (não são contribuição), por isso o corte olha `volatil`.
    * @param {SystemAcumulado} acumulado
    * @returns {Array<{ prioridade: number, volatil?: boolean, ref?: undefined, secao: SecaoDoPrompt }>}
    */
@@ -1460,8 +1509,12 @@ export function criarConstrutorDePrompt(config) {
       conteudo: tag(nomes.conhecimento, {}, textos.join('\n\n')),
     })
     return [
-      ...(doPiso.length > 0 ? [{ prioridade: conhecimento.prioridadeDoPiso, secao: secao('conhecimento-piso', doPiso) }] : []),
-      ...(carregadas.length > 0 ? [{ prioridade: conhecimento.prioridade, volatil: true, secao: secao('conhecimento', carregadas) }] : []),
+      ...(doPiso.length > 0
+        ? [{ prioridade: conhecimento.prioridadeDoPiso, volatil: conhecimento.classeDoPiso === 'volatil', secao: secao('conhecimento-piso', doPiso) }]
+        : []),
+      ...(carregadas.length > 0
+        ? [{ prioridade: conhecimento.prioridade, volatil: (conhecimento.classe ?? 'volatil') === 'volatil', secao: secao('conhecimento', carregadas) }]
+        : []),
     ]
   }
 

@@ -132,22 +132,27 @@ export function itemParaTool(item, cap) {
 /**
  * Refs do catálogo de conhecimento, no formato do Kairos (`<cap>/tool/<item>`).
  * `tamanhos`: `texto.length` quando o texto é string; `null` quando é função (tamanho só se sabe ao ler).
- * @returns {{ ids: Set<string>, refs: Set<string>, fixos: Set<string>, tamanhos: Map<string, number|null> }}
+ * `ordem`: por capacidade, as refs dos itens na ordem em que ela os declarou.
+ * @returns {{ ids: Set<string>, refs: Set<string>, fixos: Set<string>, tamanhos: Map<string, number|null>,
+ *             ordem: Map<string, string[]> }}
  */
 export function refsDeConhecimento(capacidades) {
   const ids = new Set();
   const refs = new Set();
   const fixos = new Set();
   const tamanhos = new Map();
+  const ordem = new Map();
   for (const cap of capacidades ?? []) {
     if (!ehConhecimento(cap)) continue;
     ids.add(cap.id);
+    ordem.set(cap.id, []);
     for (const item of cap.itens ?? []) {
       const ref = `${cap.id}/tool/${item.id}`;
       refs.add(ref);
+      ordem.get(cap.id).push(ref);
       if (item.fixo === true) fixos.add(ref);
       tamanhos.set(ref, typeof item.texto === 'string' ? item.texto.length : null);
     }
   }
-  return { ids, refs, fixos, tamanhos };
+  return { ids, refs, fixos, tamanhos, ordem };
 }
