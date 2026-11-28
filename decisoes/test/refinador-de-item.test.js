@@ -52,7 +52,7 @@ test('o refinador pergunta pelo item com a pergunta de item e pela função com 
   assert.match(perguntas['it_guia/tool/data'].instructions, /vai ser necessário/);
 });
 
-test('o item sobe a full pela resposta do Jev, como a função, sob o mesmo teto', async () => {
+test('o item sobe a full pela resposta do Jev, como a função', async () => {
   const cliente = clienteFake({ 'it_guia/tool/data': 0.9, 'fn_agenda/tool/listar': 0.1 });
   const refinar = refinadorDeFuncoes({ cliente });
   const out = await refinar(entrada(
@@ -78,4 +78,32 @@ test('sem a marca de conhecimento nada muda: a pergunta é a de função (host s
   const refinar = refinadorDeFuncoes({ cliente });
   await refinar(entrada([item('agenda/tool/listar', 0, 'candidate', { description: 'lista' })], { full: [], candidates: ['agenda/tool/listar'] }));
   assert.deepEqual(Object.keys(cliente.chamadas[0].questions), ['fn_agenda/tool/listar']);
+});
+
+test('maxFull conta só funções: o item com nota alta não toma a vaga de uma função (e não é rebaixado pelo teto)', async () => {
+  const cliente = clienteFake({ 'fn_a/tool/f1': 0.8, 'fn_a/tool/f2': 0.8, 'fn_a/tool/f3': 0.8, 'it_g/tool/i1': 0.95, 'it_g/tool/i2': 0.95 });
+  const refinar = refinadorDeFuncoes({ cliente, config: { maxFull: 2 } });
+  const out = await refinar(entrada(
+    [
+      item('a/tool/f1', 0, 'full'), item('a/tool/f2', 1, 'full'), item('a/tool/f3', 2, 'candidate'),
+      item('g/tool/i1', 3, 'candidate', { conhecimento: true }), item('g/tool/i2', 4, 'candidate', { conhecimento: true }),
+    ],
+    { full: ['a/tool/f1', 'a/tool/f2'], candidates: ['a/tool/f3', 'g/tool/i1', 'g/tool/i2'] },
+  ));
+  assert.deepEqual(out.full.filter((r) => r.startsWith('a/')), ['a/tool/f1', 'a/tool/f2'], 'as duas funções do teto, as do motor');
+  assert.deepEqual(out.full.filter((r) => r.startsWith('g/')).sort(), ['g/tool/i1', 'g/tool/i2'], 'os itens ficam full: o teto deles é por tamanho (da fábrica)');
+  assert.ok(out.candidates.includes('a/tool/f3'));
+});
+
+test('enviar conta só funções: o item vai ao Jev depois delas, mesmo com a lista cheia de funções', async () => {
+  const cliente = clienteFake({});
+  const refinar = refinadorDeFuncoes({ cliente, config: { enviar: 2 } });
+  await refinar(entrada(
+    [
+      item('g/tool/i1', 0, 'candidate', { conhecimento: true }),
+      item('a/tool/f1', 1, 'full'), item('a/tool/f2', 2, 'full'), item('a/tool/f3', 3, 'candidate'),
+    ],
+    { full: ['a/tool/f1', 'a/tool/f2'], candidates: ['a/tool/f3', 'g/tool/i1'] },
+  ));
+  assert.deepEqual(Object.keys(cliente.chamadas[0].questions), ['fn_a/tool/f1', 'fn_a/tool/f2', 'it_g/tool/i1'], 'duas funções (enviar) e o item, nessa ordem');
 });

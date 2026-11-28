@@ -1972,25 +1972,41 @@ export function criarOrquestrador(config) {
       // Item de conhecimento no anel `tool` (0.4.0): o Kairos o trata como função e o refinador do host o vê como item de
       // `tool`. A fábrica o MARCA (`meta.conhecimento`) para o decisor perguntar "o texto vai ser necessário?" em vez de "a
       // função vai ser chamada?". Só com capacidade de conhecimento e refinador de `tool`; sem eles o objeto é o de antes.
-      // O refinador do host vê das FUNÇÕES o mesmo que veria sem conhecimento no catálogo (B2 da revisão da Fase 2): as
-      // `limiteDeTools` de maior nota como propostas e as demais como candidatas. O orçamento ampliado (soma dos dois
-      // tipos) é só da fábrica; sem isto o refinador veria funções a mais e a escolha das funções mudaria só porque o
-      // catálogo ganhou conhecimento. Item vai inteiro (o refinador decide o que é dele).
+      // O refinador do host vê das FUNÇÕES o mesmo que veria sem conhecimento no catálogo (B2 da revisão da Fase 2 e B da
+      // revisão 2): as funções vêm PRIMEIRO, na ordem do anel, com as posições contadas como se o item não existisse; as
+      // `limiteDeTools` de maior nota como propostas e as demais como candidatas; `caps` sem a parte que o item acrescentou ao
+      // tamanho do anel. O item vem DEPOIS, com as posições seguintes (o refinador decide o que é dele). O orçamento ampliado
+      // (soma dos dois tipos) é só da fábrica; sem isto o refinador veria funções a mais, em posição deslocada, e a escolha das
+      // funções mudaria só porque o catálogo ganhou conhecimento.
       const comOrcamentoDeFuncao = (input) => {
         const itens = input?.items ?? [];
+        const doConhecimento = itens.filter((it) => ehItemDeConhecimento(it?.ref));
+        if (doConhecimento.length === 0) return input;
+        const funcoes = itens.filter((it) => !ehItemDeConhecimento(it?.ref));
         const cheias = input?.proposal?.full ?? [];
         const fixas = new Set(itens.filter((it) => it?.meta?.pinned).map((it) => it.ref));
         const fora = new Set(cheias.filter((ref) => !ehItemDeConhecimento(ref) && !fixas.has(ref)).slice(Math.max(0, limiteDeTools)));
-        if (fora.size === 0) return input;
-        const candidatas = new Set([...fora, ...(input.proposal.candidates ?? [])]);
+        const cheiasFinal = new Set(cheias.filter((ref) => !fora.has(ref)));
+        const candidatas = new Set([...fora, ...(input.proposal?.candidates ?? [])]);
+        const lista = [...funcoes, ...doConhecimento].map((it, posicao) => ({ ...it, position: posicao, ...(fora.has(it.ref) ? { proposedTier: 'candidate' } : {}) }));
+        const semOItem = (n) => (typeof n === 'number' ? Math.max(0, n - doConhecimento.length) : n);
+        const caps = input.caps
+          ? {
+            ...input.caps,
+            maxFull: semOItem(input.caps.maxFull),
+            maxCandidates: semOItem(input.caps.maxCandidates),
+            ...(input.caps.hard ? { hard: { ...input.caps.hard, maxFull: semOItem(input.caps.hard.maxFull), maxCandidates: semOItem(input.caps.hard.maxCandidates) } } : {}),
+          }
+          : input.caps;
         return {
           ...input,
-          items: itens.map((it) => (fora.has(it.ref) ? { ...it, proposedTier: 'candidate' } : it)),
+          items: lista,
+          ...(caps ? { caps } : {}),
           proposal: {
             ...input.proposal,
-            full: cheias.filter((ref) => !fora.has(ref)),
-            // na ordem do anel (nota decrescente), como o Kairos monta a lista de candidatas
-            candidates: itens.filter((it) => candidatas.has(it.ref)).map((it) => it.ref),
+            // funções na ordem em que o Kairos as entregou, depois o item; candidatas na ordem do anel (nota decrescente)
+            full: [...cheias.filter((ref) => cheiasFinal.has(ref) && !ehItemDeConhecimento(ref)), ...cheias.filter((ref) => cheiasFinal.has(ref) && ehItemDeConhecimento(ref))],
+            candidates: lista.filter((it) => candidatas.has(it.ref)).map((it) => it.ref),
           },
         };
       };

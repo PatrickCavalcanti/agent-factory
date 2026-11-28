@@ -14,9 +14,13 @@
 // ITEM de conhecimento (fábrica 0.4.0): o Kairos o trata como uma função sem execução e o põe neste mesmo anel. A
 // fábrica marca o item em `meta.conhecimento` (embrulha o refinador do host, `orquestrador/src/index.js`), e a pergunta
 // ao Jev passa a ser "o texto vai ser necessário?" em vez de "a função vai ser chamada?": item não se chama, se lê.
+// O item não disputa vaga com a função: `enviar` e `maxFull` contam só funções, e o item vai depois delas (o teto dele é por
+// tamanho, aplicado pela fábrica).
 import { criarRefinadorJev } from './criar-refinador-jev.js';
 
 export const PADRAO_TOOL = { corteFull: 0.7, maxFull: 4, enviar: 30 };
+
+const ehItemDeConhecimento = (it) => it?.meta?.conhecimento === true;
 
 // Task 2 (2026-09-21-ajustes-de-uso-da-fabrica): extraída para fora de `refinadorDeFuncoes`
 // porque `provider.js` reusa a MESMA pergunta para as funções que manda como extras na
@@ -75,12 +79,18 @@ export function refinadorDeFuncoes({ cliente, config = {}, prazoMs, estadoDoHost
     config: c,
     cache,
     aoResponder,
-    seletor: (items) => items.filter((it) => !it.meta?.hasManual && !it.meta?.pinned).slice(0, c.enviar),
-    pergunta: (it) => (it.meta?.conhecimento === true
+    // `enviar` e `maxFull` contam só FUNÇÕES: o item de conhecimento vai depois delas (a fábrica já entrega a lista assim) e tem
+    // o próprio teto, por tamanho. Sem isto um item tomaria vaga de pergunta e de `full` de uma função, e a escolha das funções
+    // mudaria só porque o catálogo ganhou conhecimento.
+    seletor: (items) => {
+      const perguntaveis = items.filter((it) => !it.meta?.hasManual && !it.meta?.pinned);
+      return [...perguntaveis.filter((it) => !ehItemDeConhecimento(it)).slice(0, c.enviar), ...perguntaveis.filter(ehItemDeConhecimento)];
+    },
+    pergunta: (it) => (ehItemDeConhecimento(it)
       ? perguntaDeItem(it.ref, it.meta?.description)
       : perguntaDeFuncao(it.ref, it.meta?.description)),
     // abaixo do corte MANTÉM o proposto: quem decide manual por score é o motor; o Jev só acrescenta
     classificar: ({ noul, item }) => (noul >= c.corteFull ? 'full' : item.proposedTier),
-    tetos: { full: c.maxFull },
+    tetos: { full: c.maxFull, contam: (it) => !ehItemDeConhecimento(it) },
   });
 }
