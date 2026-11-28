@@ -142,6 +142,26 @@ Cada uma vale só para quem liga o campo correspondente: sem ele, nada roda e o 
   propósito (defesa na medição), e sem a recusa quem digitou o valor errado ficaria sem teto e sem aviso.
   O teto em si continua sendo aviso, não recusa (`ARCHITECTURE.md` §3).
 
+### Recusas da 0.4.0 — capacidade de conhecimento (só para quem declara `tipo` ou `itens`)
+
+Valem só para quem usa a capacidade de conhecimento (`CAPACIDADES.md` §13). Sem `tipo: 'conhecimento'` e sem
+`itens`, nada disto roda e o host não muda. As mensagens saem juntas, num erro só, e nomeiam a capacidade e o
+item.
+
+- **R12 — capacidade de conhecimento mal formada** (`src/conhecimento/declaracao.js`, `validarConhecimento`).
+  A montagem recusa: `tipo` fora de `acao | conhecimento`; capacidade de conhecimento com `tools` não vazio;
+  `itens` em capacidade que não é de conhecimento; `itens` que não é lista; capacidade de conhecimento sem
+  texto-base (`instrucoes` com texto) **e** sem item. O porquê: os tipos não se misturam (K8) — função tem
+  execução, item é só texto, e misturar os dois deixaria o modelo executar texto ou ler função; e uma
+  capacidade sem texto-base nem item carregaria um bloco vazio, e o host acharia que entregou regra.
+
+- **R13 — item inválido** (mesma função). A montagem recusa: `id` fora de `/^[a-z0-9_]+$/`, com `__` ou
+  repetido na capacidade; `resumo` que não é texto não vazio ou tem quebra de linha; `texto` que não é texto
+  não vazio nem função; `fixo` presente que não é booleano. O porquê: o `id` vira o nome que o modelo copia
+  (`<capacidade>__<item>`, e `__` é o separador, então um `id` com ele não teria fronteira); o `resumo` é a
+  linha do índice, e resumo de várias linhas quebra o "uma linha por item"; `fixo: 'sim'` seria lido como
+  verdadeiro por `if (item.fixo)` e viraria pino sem o host ter escolhido.
+
 ## Outras garantias do motor (não são recusa)
 
 ### Legenda do catálogo tem default

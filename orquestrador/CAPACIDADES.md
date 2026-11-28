@@ -571,3 +571,67 @@ refinador do host: o corte vale depois dele. Não entra nos anéis `provider`, `
 parte que decide, o refinador embrulhado, a base do fim do turno anterior e o registro por chamada dependem
 do estado do kairos e do `prepareTurn`, que são da fábrica; o que muda de host para host (as listas e os
 números) é parâmetro.
+
+
+## 13. Capacidade de conhecimento (0.4.0)
+
+Isto vale para quem tem **texto de regra ou de manual que o modelo precisa ler, mas não executar**: padrões de
+tela, formato de relatório, documentação de componente. Sem `tipo: 'conhecimento'` e sem `itens`, nada muda: o
+prompt e os retornos são os de antes, byte a byte.
+
+**O problema.** Uma regra que não serve a TODO trabalho já entra por chave, pela semântica ou a pedido. Mas
+só a *capacidade inteira* sabia entrar assim, e só se tivesse função. O host que queria "carregar a regra do
+gráfico só quando o trabalho tem gráfico" montava o seu mecanismo ao lado da fábrica: o texto escapava da
+conta de cache, do despejo e da cauda (no chat do Ariadne, o que a chave carregou foi para a cauda da
+mensagem, fora do prefixo cacheável, e o prompt cresceu em vez de encolher). E a chave trazia o *grupo
+inteiro*: 40 mil caracteres de documentação de 26 componentes para um pedido que usa 5.
+
+**O que é.** Um terceiro tipo de capacidade, ao lado da de ação:
+
+| | Capacidade de ação | Capacidade de conhecimento |
+|---|---|---|
+| Unidade menor | função (tem execução) | **item** (só texto) |
+| O que carrega junto | `instrucoes` | **texto-base** (o mesmo campo: `instrucoes`) |
+| "Sempre com a capacidade" | `fixa` (herda o piso) | `fixo` (**padrão `false`**, também em capacidade de piso) |
+| O modelo executa | sim | **nunca**: tentar devolve `item_de_conhecimento` |
+
+```js
+{
+  id: 'guia-cadastro',
+  tipo: 'conhecimento',
+  descricao: 'Padrões de tela de cadastro.',
+  semanticText: '…',                       // como em qualquer capacidade semântica
+  instrucoes: 'os padrões do grupo…',      // texto-base: entra sempre que a capacidade carrega
+  itens: [
+    { id: 'form_date_input', titulo: 'FormDateInput',
+      resumo: 'campo de data, civil ou instante',     // UMA linha: é a linha do índice
+      texto: '…documentação completa…',                // ou () => string | Promise<string>
+      semanticText: '…', exemplos: ['…'], fixo: false, requires: [] },
+  ],
+}
+```
+
+Campos do item (`ItemDeConhecimento`, JSDoc em `capacidades.js`): `id`, `titulo` (padrão: o `id`), `resumo`,
+`texto`, `semanticText`, `exemplos`, `fixo`, `requires`. Forma e recusas R12 e R13 em `REGRAS.md`.
+
+**Como funciona por baixo.** O item é registrado no Kairos **como uma função sem execução** (`itemParaTool` em
+`src/conhecimento/declaracao.js`): o `contract` é o texto do item (sem a seção de argumentos — item não tem
+parâmetros), `effect: 'read'`, `pinned` só com `fixo: true`, e o `handler` só recusa. Assim o item ganha, sem
+mecanismo novo, nota própria no anel de funções, hidratação, `load_capability`, `search_capabilities` e o
+estado de sessão. O Kairos não muda. A fábrica só trata o que difere: validação, o que `toolsExpostas` pula
+(item nunca é executável em protocolo nenhum), bloco próprio no system, índice, carga por chave e por fato,
+teto por tamanho e despejo por item (as partes seguintes desta seção).
+
+**Capacidade de conhecimento sem item** (só texto-base) registra um provedor com `tools: []`. O Kairos aceita
+e emite as instruções quando ela carrega (medido em `test/conhecimento-sonda-kairos.test.js`). Quem recusava
+era a fábrica; a recusa de "sem tools" vale só para a capacidade de ação.
+
+**Por que `fixo` não herda o piso (K9).** A função herda o piso porque o mínimo de uma capacidade quase
+sempre é necessário junto. Item não: se herdasse, "piso" voltaria a significar "tudo sempre" e a capacidade de
+conhecimento de piso carregaria todos os itens em todo turno, que é exatamente o problema. Quem quer um item
+sempre presente marca `fixo: true`, uma decisão por item (e, no Ariadne, uma conta medida: o item é fixo quando
+deixá-lo parado custa menos do que o turno a mais de pedi-lo).
+
+**Por que mora na fábrica.** A mecânica de carregar, pedir, indexar e despejar um trecho de texto é a mesma
+que a fábrica já faz para função, e depende do estado do Kairos, do acumulador do prompt e da conta de cache,
+que são daqui. O host só entrega o conteúdo (o que é cada item e quando vale).

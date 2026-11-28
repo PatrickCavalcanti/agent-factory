@@ -182,6 +182,19 @@ nada e os dois perfis o desligam (`prefixarTools: false`) — motivo registrado 
 `async-shadows/handlers/delivery.js` (que compara por igualdade estrita contra o nome cru) zerava a
 contagem de notificação em silêncio.
 
+### Capacidade de conhecimento (`capacidades.js`, `conhecimento/declaracao.js`, 0.4.0)
+
+`CapacidadeDeclarada` ganha `tipo?: 'acao' | 'conhecimento'` (padrão `'acao'`) e `itens?: ItemDeConhecimento[]`
+(só com `tipo: 'conhecimento'`); `tools` deixa de ser obrigatório para o tipo de conhecimento, que não o tem
+(K8: os tipos não se misturam). **O que é:** uma capacidade cujo conteúdo o modelo só lê — um texto-base
+(`instrucoes`) e itens com uma linha de índice (`resumo`) e o texto completo (`texto`). **Por que existe:** regra
+de domínio que não serve a todo trabalho precisava entrar por chave, por semântica ou a pedido como as funções,
+mas a fábrica só conhecia capacidade com função, então o host montava o mecanismo ao lado dela e o texto
+escapava da conta de cache e do despejo. **Por que mora na fábrica:** o acumulador do prompt, a hidratação e a
+conta de cache são daqui. Mecanismo: o item vira uma função do Kairos sem execução (`itemParaTool`), então o
+Kairos não muda. Recusas R12 e R13 (`REGRAS.md`); guia completo em `CAPACIDADES.md` §13. Sem o campo, o host
+não muda um byte (`test/conhecimento-declaracao.test.js` trava a forma de `montarProviders`).
+
 ### `FonteDeclarada` e `Selecao` (`capacidades.js`, spec [`2026-09-20-contrato-de-fonte-memoria-e-habilidades-design.md`](https://github.com/PatrickCavalcanti/igris/blob/430d2c9/docs/superpowers/specs/2026-09-20-contrato-de-fonte-memoria-e-habilidades-design.md))
 
 `CapacidadeDeclarada` ganhou um campo opcional `fonte: FonteDeclarada` — hoje só o poder `memoria`

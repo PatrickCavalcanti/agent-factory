@@ -19,6 +19,7 @@
 import { defineProvider } from '@okds/kairos/adapters/native';
 import { exposedName } from '@okds/kairos/core/names';
 import { contratoDeArgumentos } from './contrato.js';
+import { ehConhecimento, itemParaTool } from './conhecimento/declaracao.js';
 
 /**
  * @typedef {object} ToolDeclarada
@@ -80,6 +81,21 @@ import { contratoDeArgumentos } from './contrato.js';
  */
 
 /**
+ * @typedef {object} ItemDeConhecimento Unidade de uma capacidade de conhecimento (`tipo: 'conhecimento'`): um
+ *   texto que o modelo LÊ — nunca executa. Entra no Kairos como uma função sem execução (spec 2026-11-28, K7).
+ * @property {string} id chave do item: `/^[a-z0-9_]+$/`, sem `__` (regra do Kairos para função + o separador do
+ *   nome exposto `<capacidade>__<item>`). Recusa R13.
+ * @property {string} [titulo] nome que o modelo lê na linha do índice (ex.: "FormDateInput"). Padrão: o `id`.
+ * @property {string} resumo uma linha: é a linha do índice. Sem quebra de linha. Recusa R13.
+ * @property {string | (() => string | Promise<string>)} texto o conteúdo completo (vira o `contract` do item).
+ * @property {string} [semanticText] texto de embedding (padrão do Kairos: título + resumo).
+ * @property {string[]} [exemplos] frases de quem pede — calibração e vetores de consulta.
+ * @property {boolean} [fixo] entra junto sempre que a capacidade carrega (`pinned`). Padrão **false**, também em
+ *   capacidade de piso (K9): a função herda o piso, o item não.
+ * @property {string[]} [requires] mesma regra de permissão das funções.
+ */
+
+/**
  * @typedef {object} CapacidadeDeclarada
  * @property {string} id
  * @property {string} [descricao]
@@ -103,7 +119,10 @@ import { contratoDeArgumentos } from './contrato.js';
  *   SÓ quando a capacidade carrega (bloco `<cap>/instructions`). Ausente ou vazio: cai em
  *   `descricao`. Existe separado porque `descricao` é linha de índice/card (curta) e as
  *   instruções de uma capacidade real (o `prompt.md` de um power do Igris) são longas.
- * @property {ToolDeclarada[]} tools
+ * @property {'acao'|'conhecimento'} [tipo] default `'acao'`. Capacidade de **conhecimento** não tem `tools` (K8): tem o
+ *   texto-base (`instrucoes`, que entra sempre que ela carrega) e `itens`. Recusa R12 para o tipo desconhecido.
+ * @property {ItemDeConhecimento[]} [itens] só com `tipo: 'conhecimento'`.
+ * @property {ToolDeclarada[]} [tools] obrigatório e não vazio na capacidade de ação; ausente na de conhecimento.
  * @property {FonteDeclarada} [fonte] Contrato de fonte (spec 2 §3.1): `piso` (contribuições
  *   `floor: true` da fonte, somadas às de `config.contribuicoes` no catálogo — Task 5),
  *   `selecionar(ctx, { vetor1, embedar })` (roda a cada turno — Task 6), `skills()`
@@ -265,7 +284,11 @@ export function toolEhFixa(tool, capacidade) {
 export function montarProviders(capacidades) {
   return capacidades.map((cap) => {
     if (!cap.id) throw new Error('capacidade sem id');
-    if (!Array.isArray(cap.tools) || cap.tools.length === 0) {
+    // Conhecimento (K7): cada item vira uma função SEM execução; o texto-base é `instrucoes`. Provedor sem
+    // item (só texto-base) registra com `tools: []` — o Kairos aceita e emite as instruções (sonda 0.1).
+    // Capacidade de ação: a exigência de `tools` não vazio continua.
+    const conhecimento = ehConhecimento(cap);
+    if (!conhecimento && (!Array.isArray(cap.tools) || cap.tools.length === 0)) {
       throw new Error(`capacidade "${cap.id}" sem tools — não há o que registrar`);
     }
     const piso = cap.piso !== false;
@@ -283,7 +306,7 @@ export function montarProviders(capacidades) {
       ...(piso ? { loading: { always: true } } : {}),
       ...((cap.instrucoes || cap.descricao) ? { instructions: cap.instrucoes || cap.descricao } : {}),
       ...(cap.requires ? { requires: cap.requires } : {}),
-      tools: cap.tools.map((tool) => {
+      tools: conhecimento ? (cap.itens ?? []).map((item) => itemParaTool(item, cap)) : cap.tools.map((tool) => {
         const inputSchema = tool.inputSchema || SCHEMA_ABERTO;
         return {
           key: tool.name,
@@ -324,6 +347,8 @@ export function montarProviders(capacidades) {
 export function toolsExpostas(capacidades) {
   const expostas = [];
   for (const cap of capacidades) {
+    // Item de conhecimento não é executável em protocolo nenhum: não entra na face de execução.
+    if (ehConhecimento(cap)) continue;
     const prefixar = cap.prefixarTools !== false;
     for (const tool of cap.tools) {
       expostas.push({
