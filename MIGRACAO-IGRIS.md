@@ -352,13 +352,22 @@ Igris que este guia não leu está marcado **(conferir)**.
 
 - **Tudo é opt-in.** Sem `tipo: 'conhecimento'` na declaração de nenhuma capacidade, e sem `cargaPorFato`/`conhecimento`
   na config, o turno é o da `0.3.0`, byte a byte (`test/compat-sem-conhecimento.test.js`, três protocolos, cinco
-  variantes de configuração, valores gravados na `0.3.0`).
-- **Uma única mudança sem pedir (DA2):** o que `cargaPorChave` carrega conta como "no system" **no mesmo turno**, também
+  variantes de configuração, valores gravados na `0.3.0`), **com as duas exceções abaixo**: a DA2 e a correção do `can`.
+- **Duas mudanças sem pedir.** A primeira é a DA2: o que `cargaPorChave` carrega conta como "no system" **no mesmo turno**, também
   para capacidade de ação. Antes, com `despejo.cauda`, a capacidade carregada pela chave ia para a cauda da mensagem e só
   entrava no system no turno seguinte. **O Igris não é afetado hoje:** ele não declara `cargaPorChave` nem `chaves`
   (§3). Se um dia ligar a carga por chave junto com a cauda, o texto da capacidade carregada passa a estar no system do
   próprio turno. Como conferir na bancada: rodar o mesmo turno antes e depois e comparar onde o texto da capacidade
   aparece (`payload.system` × `payload.mensagemDoTurno`).
+- **A segunda é a correção do `can` (segurança).** O `can` do host passa a valer onde a `0.3.0` o ignorava: (1) na carga por
+  chave e no "sobe junto" da cauda, também para capacidade de ação; (2) no **nome pedido pelo modelo**: `load_capability` não
+  devolve o manual nem as instruções, `call_capability` responde `permissão negada para <ref>` sem executar e a chamada
+  direta pelo nome (envelope e fence) também; vale para o `requires` da **capacidade** e para o da função (o Kairos só
+  conferia o da função, e a chamada direta não conferia nenhum); (3) no **system acumulado**: a capacidade ou a função
+  que o `can` nega num turno **sai** do system no turno seguinte (cartão, instruções, índice e manual), em vez de ficar
+  até o fim da sessão. **Só muda o turno de quem tem `can` negando algo**; o host que não nega nada roda o mesmo turno, byte a byte (o Igris
+  só é afetado se declara `requires` em capacidade ou função e o `can` o nega **(conferir)**). Como conferir na bancada: rodar um turno
+  em que o `can` nega uma capacidade já carregada e olhar `payload.system` (não deve ter o texto dela).
 - **Quatro exports novos no contrato público** (`LEGENDA_CAUDA_COM_ITENS`, `perguntaDeItem`, `exemplosDosItens` e o
   subpath `@okds/agent-factory/conhecimento`): quem tem teste que lista os exports da fábrica vê a diferença **(conferir)**.
 - Peers: `@okds/kairos` `>=0.840.261021 <0.842.0` e `genos-orchestrator` `^0.3.12`. Não mudaram; o Igris já atende.
@@ -414,7 +423,11 @@ prompt, e a capacidade de conhecimento não substitui isso.
 4. **Exemplos e calibração.** Os `exemplos` dos itens entram no calibrador à parte: `resumo.exemplosDeItens` e
    `resumo.itensSemExemplos`. Item sem exemplo não é erro nem trava os limiares.
 5. **O decisor.** O refinador do anel `tool` de `decisoes/` já pergunta "o texto vai ser necessário?" para item: nada a
-   fazer. Se o Igris tem um refinador de `tool` próprio **(conferir)**, ele lê `meta.conhecimento` para fazer a pergunta certa.
+   fazer. Ele conta só **funções** em `maxFull` e em `enviar` (o item vai depois delas e tem o teto por tamanho), então a
+   escolha das funções é a mesma com e sem conhecimento. Se o Igris tem um refinador de `tool` próprio **(conferir)**, ele
+   lê `meta.conhecimento` para fazer a pergunta certa e recebe a lista com as funções primeiro (posições contadas como se o
+   item não existisse), o item depois, e `caps` sem a parte do item: a escolha das funções também é a mesma para ele,
+   inclusive se ele decide pela posição.
 6. **O teto.** `conhecimento.tetoSemantico` limita, em caracteres, o que a semântica traz por turno (padrão 8000). Comece
    no padrão e meça.
 7. **As legendas.** As legendas do Igris (`LEGENDAS` em `fabrica/perfil.js`, inclusive `candidatosFuncoesSugeridas` e
@@ -425,7 +438,8 @@ prompt, e a capacidade de conhecimento não substitui isso.
 ### 9.5 Lista de conferência
 
 - **Antes de declarar nada:** o turno da `0.4.0` é igual ao da `0.3.0` na mesma sessão (system, mensagens, retornos,
-  eventos, estado).
+  eventos, estado), **exceto onde o `can` nega algo** (§9.1: permissão negada ou revogada no meio da sessão), e onde a DA2
+  vale (só com `cargaPorChave` e cauda).
 - **Com uma capacidade de conhecimento:** `<knowledge_index>` aparece uma vez e é idêntico em todos os turnos da sessão;
   `<knowledge>` (guias carregados) fica **depois** do corte do system se o Igris usar `separarSystemVolatil` **(conferir)**;
   o item que o modelo pede chega no retorno da ferramenta e, no turno seguinte, no system.

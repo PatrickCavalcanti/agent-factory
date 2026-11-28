@@ -897,11 +897,19 @@ provider; com refinador, a ordem que vale é a do refinador, e reordenar pela no
   conjunto **e a ordem** das funções hidratadas são os do mesmo host sem conhecimento. O neutro não aparece no `refino`
   (que é o do refinador do host). **Custo:** o Kairos passa a pontuar também as funções das capacidades candidatas (até
   8) a cada turno.
-- **Refinador do host.** Ele vê das funções o mesmo que veria sem conhecimento (as `limiteDeTools` de maior nota como
-  propostas, as demais como candidatas): o orçamento ampliado é só da fábrica. O item vai inteiro. O resultado: o mesmo
-  host escolhe as mesmas funções com e sem conhecimento no catálogo, para o refinador que escolhe por ref (inclusive
-  um que inverte a lista). A exceção são refinadores que decidem pela **posição** na lista (por exemplo, "só os dois
-  primeiros"): se um item de nota maior passa à frente de uma função, a posição dela muda.
+- **Refinador do host.** Ele vê das funções o mesmo que veria sem conhecimento: a lista chega com as funções **primeiro**, na
+  ordem do anel e com as posições contadas como se o item não existisse; as `limiteDeTools` de maior nota como propostas e
+  as demais como candidatas; `caps` sem a parte que o item acrescentou ao anel. O item vem **depois**, com as posições
+  seguintes. O orçamento ampliado é só da fábrica. O resultado: o mesmo host escolhe as mesmas funções com e sem
+  conhecimento no catálogo, para o refinador que escolhe por ref (inclusive um que inverte a lista), o que promove
+  candidata, o que decide pela **posição** ("só os dois primeiros") e o `refinadorDeFuncoes` do Jev (`maxFull` e `enviar`
+  contam só funções; o item tem o teto por tamanho). Travado por `test/conhecimento-funcoes-iguais.test.js` (3 protocolos,
+  L de 1 a 6, oito refinadores). O `explain` e o `refino` também são os de um catálogo sem conhecimento: o que a fábrica
+  rebaixa no orçamento de funções não aparece como mudança do refinador (`proposedTier: 'candidate'` nessas funções).
+- **O que o neutro ainda deixa à mostra** (sem refinador do host): o `refiner.*` do neutro **não** entra em `eventosDoKairos`
+  (`aoMontar` e retorno). O `explain` do anel `tool` ganha `scores`, `tier`, `proposedTier` e entradas das candidatas, e o caso
+  de treino (`aoRegistrarCaso`) herda essas notas: é informação a mais, não mudança de escolha, e o cartão sugerido lê o mesmo
+  `explain` (filtrar o desfaria). O `can` do host também é chamado mais vezes nesse caminho (o Kairos pontua mais funções).
 
 Itens com mais de uma capacidade de conhecimento seguem a mesma ordem: o teto de tamanho mantém o de maior nota, e não o
 da capacidade declarada primeiro. Empate de nota segue a ordem do Kairos.

@@ -8,7 +8,8 @@ consumidas por `git+https://github.com./PatrickCavalcanti/agent-factory.git#semv
 **Capacidade de conhecimento.** Um terceiro tipo de capacidade, ao lado da de ação: texto que o modelo lê e não executa
 (padrões de tela, formato de relatório, documentação de componente), com um texto-base e **itens** que entram fixos, por
 chave, por fato, pela semântica ou a pedido, e saem pelo despejo. Tudo é opt-in: **host que não declara
-`tipo: 'conhecimento'` nem os campos novos roda o turno da 0.3.0, byte a byte, com uma exceção (em "Mudado")**. O porquê
+`tipo: 'conhecimento'` nem os campos novos roda o turno da 0.3.0, byte a byte, com duas exceções: a DA2 (em "Mudado") e a
+correção do `can` (em "Corrigido", só para quem tem `can` negando algo)**. O porquê
 de cada peça está em [`orquestrador/CAPACIDADES.md`](./orquestrador/CAPACIDADES.md) §13 e em
 [`orquestrador/ARCHITECTURE.md`](./orquestrador/ARCHITECTURE.md) §3; o guia de adoção para o Igris, em
 [`MIGRACAO-IGRIS.md`](./MIGRACAO-IGRIS.md) §9.
@@ -85,9 +86,9 @@ de cada peça está em [`orquestrador/CAPACIDADES.md`](./orquestrador/CAPACIDADE
   provider decidia, e com refinador a reordenação desfazia a escolha do refinador. Agora o corte é na ordem que o Kairos
   entregou. Sem refinador do host e com item não fixo, a fábrica registra um refinador de `tool` **neutro** (devolve a
   proposta do Kairos), o Kairos entrega na ordem da nota e a fábrica devolve a lista na ordem do host sem conhecimento.
-  O refinador do host vê das funções o mesmo que veria sem conhecimento. Resultado: o conjunto e a ordem das funções
-  hidratadas com `limiteDeTools = L` são os do mesmo host sem conhecimento, nos três protocolos, com e sem refinador do
-  host. **Custo:** com o neutro o Kairos pontua as funções das capacidades candidatas (até 8) a cada turno. O neutro não
+  O refinador do host vê das funções o mesmo que veria sem conhecimento (ver B, na revisão 2, abaixo). Resultado: o conjunto e
+  a ordem das funções hidratadas com `limiteDeTools = L` são os do mesmo host sem conhecimento, nos três protocolos, sem
+  refinador do host e com ele. **Custo:** com o neutro o Kairos pontua as funções das capacidades candidatas (até 8) a cada turno. O neutro não
   aparece em `refino`. O item cortado e a função cortada ganham `reason` no `explain` (`teto semântico` e `orçamento`).
   `aplicarTetosPorTipo` deixou de receber `notaPorRef`.
 
@@ -99,6 +100,35 @@ de cada peça está em [`orquestrador/CAPACIDADES.md`](./orquestrador/CAPACIDADE
 
 - **Removido `capacidadesDaCarga` (`orquestrador/src/carga-por-chave.js`, M4):** não tinha chamador desde que a carga passou a
   ser calculada por `resolverCarga` (chave e fato juntos). Não fazia parte do contrato público (o snapshot não mudou).
+
+### Corrigido (revisão 2 da Fase 2)
+
+- **Segurança: o `can` do host vale para o nome que o modelo pede e para o que já está no system (A).** O Kairos só confere o
+  `requires` da **função**: com o `requires` da **capacidade** negado, `load_capability` devolvia as instruções e o manual e
+  `call_capability` **executava** a função; nos protocolos envelope e fence a chamada direta pelo nome não conferia `requires`
+  nenhum. Agora a capacidade ou a função que o `can` nega não se carrega (texto vazio, o mesmo que o Kairos devolve para o nome
+  que recusa por permissão), não executa (`call_capability` responde `permissão negada para <ref>`, como o dispatcher do
+  Kairos) e não conta como uso; vale nos três protocolos e para as formas de nome que o Kairos aceita (ref, nome exposto,
+  chave). E o que o `can` nega **sai do system acumulado** no turno seguinte (permissão revogada no meio da sessão: cartão,
+  instruções, índice e manual), em vez de ficar até o fim da sessão. A mesma fuga existia na `0.3.0`. **Muda os bytes só de
+  quem tem `can` negando algo**; `compat-sem-conhecimento` não mudou.
+- **O refinador de `tool` escolhe as mesmas funções com e sem conhecimento no catálogo (B).** O item ocupava posição e vaga no
+  que o refinador via, e o `refinadorDeFuncoes` do Jev contava item e função juntos em `maxFull` e em `enviar`. Agora o
+  refinador do host recebe as funções **primeiro**, com as posições contadas como se o item não existisse, `caps` sem a parte
+  do item e o item **depois**; o do Jev conta só funções em `maxFull` e em `enviar` (o item tem o teto por tamanho, da
+  fábrica; `criarRefinadorJev` ganhou `tetos.contam`). Provado com três capacidades de função de notas próximas e uma de
+  conhecimento, nos três protocolos e L de 1 a 6, para o refinador neutro, o que promove candidata, o **posicional** ("os dois
+  primeiros") e o do Jev com `maxFull` 2 e 4: conjunto e ordem das funções iguais em todos (`conhecimento-funcoes-iguais`).
+  Quem decide pela posição também fica igual; a escolha só difere se o refinador decidir **por item** (o que ele faz com o
+  item é dele).
+- **`refino` e `explain` não contam como mudança do refinador o rebaixamento que a fábrica faz (C).** As funções além de
+  `limiteDeTools` voltam a candidatas antes de o refinador ver a lista, mas o `explain` as mostrava propostas como `full` e
+  finais como `candidate`, e o `refino.porAnel.tool.mudancas` as registrava. Agora o `proposedTier` delas é `candidate`.
+- **O refinador neutro da fábrica não aparece nos eventos que o host observa (D).** `eventosDoKairos` (no `aoMontar` e no
+  retorno) não traz o `refiner.applied`/`refiner.fallback` do anel `tool` quando o refinador é o neutro. **Fica à mostra, por
+  desenho:** o `explain` do anel `tool` ganha `scores`, `tier`, `proposedTier` e entradas das candidatas (o Kairos só estampa
+  nota no ramo "com refinador"; o cartão sugerido lê o mesmo `explain`), o caso de treino (`aoRegistrarCaso`) herda essas
+  notas e o `can` do host é chamado mais vezes. É informação a mais, não mudança de escolha.
 
 ### Atenção
 
