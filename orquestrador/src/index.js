@@ -27,7 +27,7 @@ import { avisoDeDescartadas } from './despejo/aviso.js';
 import { separarPreparadas, conteudoDaHabilidadeSugerida, ofertaDoTurno, saidaDoComportamento, notaDeNaoFixadas, funcoesDoJevDoTurno, funcoesDoJevDeclaradas } from './despejo/comportamento.js';
 import { formatoDoCartao, funcoesSugeridasDaCapacidade, conteudoComFuncoesSugeridas, legendaDoCartao } from './cartao-sugerido.js';
 import { montarProviders, toolsExpostas, sinonimosCrus, tudoPiso, nomeExposto } from './capacidades.js';
-import { ehConhecimento, validarConhecimento, recusaDeItem } from './conhecimento/declaracao.js';
+import { ehConhecimento, validarConhecimento, recusaDeItem, refsDeConhecimento } from './conhecimento/declaracao.js';
 import { normalizarConhecimento, validarConfigDeConhecimento } from './conhecimento/config.js';
 import { textoDaCapacidade, semLinhaDeExecucao } from './conhecimento/pedido.js';
 import { contribuicaoDoIndiceDeCapacidades, foraDoPisoComFuncao } from './indice-de-capacidades.js';
@@ -1464,6 +1464,22 @@ export function criarOrquestrador(config) {
   const legendasDoConstrutor = legendaDoFormato && !config.legendas?.candidatos
     ? { ...(config.legendas ?? {}), candidatos: legendaDoFormato }
     : config.legendas;
+  // Conhecimento (0.4.0): as capacidades de conhecimento saem de `<capabilities>` e ganham bloco próprio. A posição de
+  // cada bloco é a do host (K20) ou o padrão da fábrica. Sem capacidade de conhecimento, o construtor não recebe nada.
+  const { ids: idsDeConhecimento } = refsDeConhecimento(config.capacidades);
+  const conhecimentoDoConstrutor = idsDeConhecimento.size > 0
+    ? (() => {
+      const { prioridade, prioridadeDoPiso } = normalizarConhecimento(config.conhecimento, {
+        prioridadeDasCapacidades: config.prioridadeDasCapacidades,
+      });
+      return {
+        ids: idsDeConhecimento,
+        piso: new Set(config.capacidades.filter((c) => ehConhecimento(c) && c.piso !== false).map((c) => c.id)),
+        prioridade,
+        prioridadeDoPiso,
+      };
+    })()
+    : null;
   const construtor = criarConstrutorDePrompt({
     base: (ctx) => [...(ctx.__secoesExtra || []), ...config.base(ctx)],
     ...(mecanicaNoCatalogo ? { mecanicaNoCatalogo: true, estrategia } : {}),
@@ -1475,6 +1491,7 @@ export function criarOrquestrador(config) {
     ...(config.prioridadeDasCapacidades !== undefined ? { prioridadeDasCapacidades: config.prioridadeDasCapacidades } : {}),
     // Cache entre execuções: o system sai em duas mensagens (estável + volátil) para o provider marcar a fronteira.
     ...(config.separarSystemVolatil === true ? { separarSystemVolatil: true } : {}),
+    ...(conhecimentoDoConstrutor ? { conhecimento: conhecimentoDoConstrutor } : {}),
   });
   const decorar = config.decorarTool || IDENTIDADE;
   // Cauda efêmera / despejo (spec 2026-10-29): `config.despejo` ausente ou inválido = padrão (tudo desligado).

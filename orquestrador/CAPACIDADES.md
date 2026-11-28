@@ -665,3 +665,32 @@ estável (índice, guias de piso) e o que é volátil (guias carregados) decorre
 ordem e lê o custo de cache dela no corte estável do system. Regra que orienta o padrão: o mais estável vem
 antes. `tetoSemantico` (padrão 8000 caracteres) limita o que a semântica traz. Valor inválido ou empate de
 prioridade: R15 (`REGRAS.md`).
+
+### 13.2 Onde o conhecimento aparece no prompt
+
+A capacidade de conhecimento **não** entra em `<capabilities>`: tem bloco próprio, em `<knowledge>`
+(`nomes.conhecimento`), e cada item com texto carregado é um `<item name="<capacidade>__<item>">`
+(`nomes.itemDeConhecimento`). O bloco só mostra o que tem texto: o texto-base e os itens carregados. A linha dos
+itens que **não** estão carregados mora no índice de conhecimento (estável, uma linha por item), nunca aqui.
+
+```
+<capabilities> …capacidades de ação… </capabilities>            prioridade P        (50)
+<knowledge> …guias de PISO… </knowledge>                        prioridade P + 0.25  estável
+<knowledge> …guias carregados… </knowledge>                     prioridade P + 0.5   VOLÁTIL
+```
+
+- **Por que o guia carregado é volátil (K12).** O conhecimento carregado varia com o trabalho. Se ficasse antes do
+  corte estável, cada combinação de itens reescreveria o prefixo inteiro. Com `separarSystemVolatil`, o corte
+  estável cai antes dele: o prefixo comum aos jobs do mesmo papel (base, pisos, capacidades de ação) continua
+  igual seja qual for a combinação de guias.
+- **Por que o guia de piso é estável.** Capacidade de piso carrega sempre; o texto dela não varia dentro da sessão.
+- **Dentro da seção a ordem é estável:** capacidades por `prioridade`; em cada uma, o texto-base e depois os itens
+  na ordem em que a capacidade os declarou. Não há ordem de chegada: quem declara põe os fixos primeiro.
+- **A posição é do host (K20).** `config.conhecimento.prioridade` e `.prioridadeDoPiso` mudam a posição das duas
+  seções (a fábrica só traz o padrão acima, que segue a regra "o mais estável vem antes"). Posição não é classe:
+  o guia de piso continua estável e o carregado continua volátil, onde o host os puser. Quem põe um guia carregado
+  antes das capacidades de ação faz o corte estável cair antes delas, e o custo de cache disso está no `corte`.
+- **Só o layout `agrupado`.** Os layouts `diario` e `lista-fixa` não têm onde pôr o bloco: recusam conhecimento na
+  criação do construtor, em vez de deixar o texto sumir do prompt sem erro.
+- **O texto de um item é o que o host entregou**, sem moldura. As tags são configuráveis (`nomes`), e o texto
+  constante da fábrica (legendas, cabeçalho do índice) continua o dela.

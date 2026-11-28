@@ -231,7 +231,7 @@ test('pedir o id de uma capacidade de ação continua pelo caminho de antes (o K
 
 // ── o que fica para o turno seguinte ─────────────────────────────────────────────────────────────
 
-test('turno seguinte: o item pedido está no system (bloco provisório de capacidades até a 1.3)', async () => {
+test('turno seguinte: o item pedido está no system, no bloco de conhecimento e fora de <capabilities>', async () => {
   const { provider } = provedorDoEnvelope([{ tool: 'load_capability', args: { refs: ['guia-cadastro__form_date_input'] } }]);
   const o = montar({ provider });
   const t1 = await o.executarTurno({ texto: TEXTO_SEM_RELACAO, estado: ESTADO_INICIAL });
@@ -242,6 +242,22 @@ test('turno seguinte: o item pedido está no system (bloco provisório de capaci
   const bloco = t2.payload.system.match(/<capability name="guia-cadastro">[\s\S]*?<\/capability>/)?.[0] ?? '';
   assert.ok(bloco, 'a capacidade de conhecimento pedida no turno 1 sumiu do system do turno 2');
   assert.match(bloco, /DOC-FORM-DATE/);
+  const capacidades = t2.payload.system.match(/<capabilities>[\s\S]*?<\/capabilities>/)?.[0] ?? '';
+  assert.doesNotMatch(capacidades, /guia-cadastro/, 'conhecimento tem bloco próprio: sai de <capabilities>');
+  assert.match(t2.payload.system, /<knowledge>\n<capability name="guia-cadastro">/);
+});
+
+test('com separarSystemVolatil o guia carregado cai na parte volátil e o prefixo estável não o contém', async () => {
+  const { provider } = provedorDoEnvelope([{ tool: 'load_capability', args: { refs: ['guia-cadastro__form_date_input'] } }]);
+  const o = montar({ provider, extra: { separarSystemVolatil: true } });
+  const t1 = await o.executarTurno({ texto: TEXTO_SEM_RELACAO, estado: ESTADO_INICIAL });
+  const t2 = await o.executarTurno({ texto: 'preciso marcar outra reunião com o time na semana que vem', estado: t1.estado, historico: t1.historico });
+  await o.fechar();
+  const devs = t2.payload.mensagens.filter((m) => m.role === 'developer');
+  assert.equal(devs.length, 2, 'o corte estável existe');
+  assert.doesNotMatch(devs[0].content, /guia-cadastro|DOC-FORM-DATE/);
+  assert.match(devs[1].content, /^<knowledge>\n<capability name="guia-cadastro">/);
+  assert.equal(devs.map((m) => m.content).join('\n\n'), t2.payload.system);
 });
 
 test('turno seguinte: pedir o id carrega a capacidade e os itens fixos dela', async () => {
