@@ -455,3 +455,22 @@ prompt, e a capacidade de conhecimento não substitui isso.
 - **Cache:** medir o system por papel e a razão de cache antes e depois; o prefixo estável não deve mudar quando um item
   é carregado ou sai (teste de integração `orquestrador/test/conhecimento-integracao.test.js`).
 - Suíte do Igris inteira contra a mesma baseline de antes da subida.
+
+## 10. De `0.4.0` para `0.4.1`: capacidade de ação carregada na parte volátil
+
+A `0.4.1` acrescenta uma opção, `capacidadesCarregadas`, e **mais nada**. **O Igris não muda:** sem o campo, o turno é o da
+`0.4.0`, byte a byte (`test/compat-sem-conhecimento.test.js`). O que é, por que existe e o desenho estão em
+`orquestrador/CAPACIDADES.md` §14.
+
+- **O que faz.** Com `capacidadesCarregadas: { classe: 'volatil' }`, a capacidade de ação carregada (por chave, por fato,
+  pelo ranking ou pelo `load_capability` do modelo) deixa o `<capabilities>` estável e vai para uma seção volátil, depois do
+  corte do system. Serve ao host que corta o system (`separarSystemVolatil`) e quer a mensagem estável igual entre jobs com
+  chaves diferentes. Só a posição e a classe mudam.
+- **O Igris não pode ligar hoje.** `'volatil'` só funciona no layout `agrupado`, e o Igris usa `lista-fixa`
+  (`packages/executor/src/orchestration/fabrica/perfil.js`); com esse layout `criarOrquestrador` lança na criação. Além disso o
+  Igris não usa `cargaPorChave`, `cargaPorFato` nem `separarSystemVolatil` **(conferir)**, então não há mensagem estável a
+  proteger. Se um dia passar a usar as três coisas e o layout `agrupado`, a opção é a saída; a decisão é do Igris.
+- **Como conferir na bancada (quando adotar):** montar dois turnos com chaves diferentes e comparar a mensagem `developer` de
+  `id: 'sys'` (deve ser igual) e a de `id: 'sys-volatil'` (leva as capacidades carregadas); o `console.warn` do aviso S-1
+  não deve aparecer com as prioridades padrão.
+- Peers: `@okds/kairos` `>=0.840.261021 <0.842.0` e `genos-orchestrator` `^0.3.12`. Não mudaram.

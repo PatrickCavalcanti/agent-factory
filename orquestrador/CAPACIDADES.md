@@ -1001,3 +1001,68 @@ resumo é o de antes (sem esses campos).
 
 **Por que mora na fábrica.** A marca em `meta.conhecimento` só a fábrica pode pôr: o Kairos monta o `meta` do item
 sem saber que ele é conhecimento, e o decisor é do host. A calibração é a mesma função do calibrador de linha de comando.
+
+## 14. Capacidade de ação carregada na parte volátil (0.4.1)
+
+Isto vale para o host que carrega capacidade de **ação** por trabalho (`cargaPorChave`, `cargaPorFato`, ranking semântico ou
+pedido do modelo) **e** corta o system em duas mensagens (`separarSystemVolatil`). Sem `capacidadesCarregadas`, nada muda: o
+prompt é o da 0.4.0, byte a byte (`test/compat-sem-conhecimento.test.js` continua passando com os valores gravados na 0.3.0).
+
+**O problema.** A capacidade de ação carregada era desenhada dentro do bloco `<capabilities>`, que fica na parte **estável**
+do system (antes do corte). Dois jobs com chaves diferentes carregam capacidades diferentes, então a mensagem estável deles
+divergia a partir do ponto em que a primeira capacidade carregada aparece, e o cache de prompt entre jobs perdia esse
+trecho. A capacidade de conhecimento já evitava isso (§13.2: o guia carregado é volátil); a de ação não tinha a mesma
+saída. O Ariadne pegou o defeito com um teste que compara a mensagem estável (`id: 'sys'`) de dois jobs, `['cadastro']`
+contra `['cadastro', 'listagem']`, e exige igualdade.
+
+**O que é.**
+
+```js
+criarOrquestrador({
+  // …
+  separarSystemVolatil: true,
+  capacidadesCarregadas: { classe: 'volatil', prioridade: 50.75 },   // prioridade é opcional
+})
+```
+
+- **`classe: 'estavel'` (padrão):** o comportamento de antes. A capacidade carregada fica no `<capabilities>` estável.
+- **`classe: 'volatil'`:** o `<capabilities>` estável fica só com as capacidades **de piso** (`piso !== false`, as que estão
+  sempre no prompt). Toda capacidade de ação acumulada que não é de piso — a trazida por chave, por fato, pelo ranking ou
+  pedida pelo modelo com `load_capability` — vai para **uma seção própria, volátil**, depois do corte do system. A marcação é
+  a de sempre: a seção usa a tag `<capabilities>` e cada capacidade é `<capability name="…">`, com o mesmo conteúdo e a mesma
+  ordem (`prioridade` da capacidade) de quando estava no bloco estável.
+- **A posição** é `prioridade` (padrão `prioridadeDasCapacidades + 0.75`). O padrão cai depois dos três blocos do
+  conhecimento (`− 0.4`, `+ 0.25`, `+ 0.5`) e de uma contribuição estável com prioridade menor que ele. O lugar é escolha do host,
+  como no conhecimento; a `prioridade` só vale com `'volatil'` (com `'estavel'` não existe seção própria).
+- **O que não muda:** o que entra no prompt, as funções que o modelo pode chamar, o `can` do host, o despejo e a cauda, o
+  índice de capacidades (`<capability_index>` continua estável e só de capacidade fora do piso), o `aoMontar` e o retorno do
+  turno. **O acumulado continua append-only:** a capacidade carregada num turno continua nos turnos seguintes e só é
+  desenhada na parte volátil. Perder a permissão (`can`) tira a capacidade da seção, como tirava do bloco.
+
+**Por que a mensagem estável passa a ser a mesma entre jobs.** O corte do system é a primeira seção volátil da faixa
+(§13.2). Com `'volatil'`, tudo o que depende do trabalho (as carregadas) fica depois do corte, e a mensagem `sys` leva só o que
+vale para todo job do papel: base, piso, contribuições estáveis. Duas execuções com chaves diferentes mandam o mesmo `sys`, e o
+provider reaproveita o cache dele.
+
+**Sem capacidade de piso.** Se não há capacidade de piso nem instrução de mecânica (`mecanicaNoCatalogo`), o bloco estável de
+capacidades não existe. A legenda do catálogo (a explicação de `<capability>`, `<functions>`, "chame direto" e "carregue
+antes") abre então a seção volátil, uma vez, para o modelo ainda a ler.
+
+**Recusas e aviso.**
+
+- **R18** (`REGRAS.md`): valor que não é objeto, classe fora de `'estavel'`/`'volatil'`, prioridade que não é número, e, com
+  `'volatil'`, empate de prioridade com o bloco de capacidades de ação, com os blocos do conhecimento (quando há capacidade de
+  conhecimento) ou com uma contribuição de piso estável do host. Erro de montagem (`capacidadesCarregadas inválida: …`), não
+  estouro no meio da sessão.
+- **Layout:** `'volatil'` só no `agrupado`. Com `diario` ou `lista-fixa`, `criarOrquestrador` lança na criação, como na capacidade
+  de conhecimento (§13.2). **O Igris usa `lista-fixa`**, então hoje não pode ligar esta opção (§14.1).
+- **Aviso S-1** (`console.warn`, mesmo molde do conhecimento): quando o host declara o campo e um bloco que a fábrica conhece
+  e que ele declarou `'estavel'` (o bloco de capacidades de piso, o índice ou o guia de piso do conhecimento) fica **depois**
+  da seção volátil, ele vira volátil de fato e perde o cache. A fábrica só confere os blocos que conhece; uma contribuição
+  estável do host com prioridade acima da seção volátil também cai depois do corte, e isso o host confere no `corte` do
+  system (a volatilidade dela pode depender do turno).
+
+### 14.1 Quem adota
+
+Opt-in, nenhum host muda sem pedir. O Ariadne liga com `'volatil'` junto de `separarSystemVolatil`. O Igris (layout `lista-fixa`)
+não pode ligar enquanto a fábrica não tratar esse layout; `MIGRACAO-IGRIS.md` §10 diz o que conferir.

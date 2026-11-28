@@ -196,6 +196,17 @@ item.
   mesmo nome nos dois lados o id sequestra o pedido da função (o modelo pede a função e recebe o guia). Função
   prefixada (o padrão) não colide, porque o nome exposto é `<capacidade>__<função>`.
 
+- **R18 — `capacidadesCarregadas` fora do domínio ou com empate de prioridade** (`src/capacidades-carregadas.js`,
+  `validarConfigDeCapacidadesCarregadas`; 0.4.1). A montagem recusa: valor que não é objeto; `classe` que não é
+  `'estavel'` nem `'volatil'`; `prioridade` que não é número; e, com `classe: 'volatil'`, **empate de prioridade** com o
+  bloco de capacidades de ação, com os blocos do conhecimento (quando há capacidade de conhecimento) ou com uma
+  contribuição de piso estável do host. O porquê: o mesmo da R15 (o empate estoura no `acumular`, no meio da sessão, quando
+  o segundo bloco ganha conteúdo) e a mesma regra de não corrigir em silêncio uma escolha do host. Com `'estavel'` a
+  prioridade não posiciona nada (não existe seção própria) e não é conferida contra empate. Vem num erro só
+  (`capacidadesCarregadas inválida: …`), na montagem do catálogo, ao lado da R15. O layout que não é `agrupado` com
+  `'volatil'` lança na criação do orquestrador, como a capacidade de conhecimento (o `diario` e a `lista-fixa` não têm onde
+  pôr a seção).
+
 A R9 **não muda**: ela e o índice de capacidades olham só capacidade de ação (`foraDoPisoComFuncao` ignora a de
 conhecimento); o índice de conhecimento tem a condição dele (há item listável ou capacidade de conhecimento fora do piso)
 e não é recusado quando vazio, porque só existe quando há o que listar.
