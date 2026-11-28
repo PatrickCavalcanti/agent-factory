@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  normalizarConhecimento, validarConfigDeConhecimento, TETO_SEMANTICO_PADRAO,
+  normalizarConhecimento, validarConfigDeConhecimento, avisosDeClasseDoConhecimento, TETO_SEMANTICO_PADRAO,
 } from '../src/conhecimento/config.js';
 
 // `config.conhecimento` (spec §5.1) e recusas R15/R16 (§5.2). O LUGAR de cada bloco no prompt é do host.
@@ -123,4 +123,42 @@ test('R15: a posição do host vale em relação à prioridadeDasCapacidades del
   const msgs = validarConfigDeConhecimento({ ...entrada(), bruto: { prioridade: 70 }, normalizado: n, prioridadeDasCapacidades: 70 });
   assert.equal(msgs.length, 1);
   assert.match(msgs[0], /\(70\)/);
+});
+
+// S-1: bloco `estavel` depois de um `volatil` pela prioridade vira volátil de fato — aviso, nunca recusa.
+test('S-1: os padrões não avisam (estáveis antes do volátil)', () => {
+  assert.deepEqual(avisosDeClasseDoConhecimento(normalizarConhecimento(undefined)), []);
+});
+
+test('S-1: guia de piso estável com posição depois dos carregados (volátil) avisa, nomeando os dois', () => {
+  const avisos = avisosDeClasseDoConhecimento(normalizarConhecimento({ prioridadeDoPiso: 60 }));
+  assert.equal(avisos.length, 1, avisos.join(' | '));
+  assert.match(avisos[0], /guias de piso/);
+  assert.match(avisos[0], /guias carregados/);
+  assert.match(avisos[0], /volátil de fato/);
+  // não é recusa: a validação segue aceitando a combinação
+  const normalizado = normalizarConhecimento({ prioridadeDoPiso: 60 });
+  assert.deepEqual(validarConfigDeConhecimento({ bruto: { prioridadeDoPiso: 60 }, normalizado, temCapacidadeDeConhecimento: true }), []);
+});
+
+test('S-1: guias carregados marcados estáveis, ou tudo volátil, não avisam; classe inválida fica para a R15', () => {
+  assert.deepEqual(avisosDeClasseDoConhecimento(normalizarConhecimento({ classe: 'estavel' })), []);
+  assert.deepEqual(avisosDeClasseDoConhecimento(normalizarConhecimento({ classe: 'volatil', classeDoPiso: 'volatil', classeDoIndice: 'volatil' })), []);
+  assert.deepEqual(avisosDeClasseDoConhecimento(normalizarConhecimento({ classe: 'xx', prioridadeDoPiso: 60 })), []);
+});
+
+test('S-1: a montagem avisa no console e não recusa', async () => {
+  const { montarConhecimento, ESTADO_INICIAL, TEXTO_DO_TURNO } = await import('./helpers-conhecimento.js');
+  const avisos = [];
+  const original = console.warn;
+  console.warn = (...a) => { avisos.push(a.join(' ')); };
+  try {
+    const { o } = montarConhecimento({
+      capacidades: [{ id: 'guia', tipo: 'conhecimento', piso: true, descricao: 'd', semanticText: 'x', instrucoes: 'I', itens: [{ id: 'a', resumo: 'r', texto: 't' }] }],
+      extra: { conhecimento: { prioridadeDoPiso: 60 } },
+    });
+    await o.executarTurno({ texto: TEXTO_DO_TURNO, estado: ESTADO_INICIAL, ctx: {} });
+    await o.fechar();
+  } finally { console.warn = original; }
+  assert.ok(avisos.some((a) => /volátil de fato/.test(a)), avisos.join(' | '));
 });

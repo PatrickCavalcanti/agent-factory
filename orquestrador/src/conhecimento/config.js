@@ -129,3 +129,35 @@ export function validarConfigDeConhecimento({
   }
   return erros;
 }
+
+/**
+ * Avisos (não recusas) sobre a CLASSE declarada: um bloco `estavel` que, pela prioridade, cai DEPOIS de um bloco
+ * `volatil` do conhecimento fica depois do corte do system (o corte é a primeira seção volátil da faixa) e por isso
+ * vira volátil de fato — o host pediu cache e não o tem. Não recusa: a combinação é escolha do host (ver o cabeçalho).
+ * Só olha os três blocos do conhecimento (índice, guias de piso, guias carregados); posição inválida (R15) não gera
+ * aviso, porque a montagem já recusa.
+ *
+ * @param {ReturnType<typeof normalizarConhecimento>} normalizado
+ * @returns {string[]}
+ */
+export function avisosDeClasseDoConhecimento(normalizado) {
+  const blocos = [
+    ['índice (classeDoIndice/prioridadeDoIndice)', normalizado.classeDoIndice, normalizado.prioridadeDoIndice],
+    ['guias de piso (classeDoPiso/prioridadeDoPiso)', normalizado.classeDoPiso, normalizado.prioridadeDoPiso],
+    ['guias carregados (classe/prioridade)', normalizado.classe, normalizado.prioridade],
+  ];
+  if (blocos.some(([, classe, posicao]) => !CLASSES_VALIDAS.includes(classe) || !ehNumero(posicao))) return [];
+  const volateis = blocos.filter(([, classe]) => classe === 'volatil');
+  const avisos = [];
+  for (const [nome, classe, posicao] of blocos) {
+    if (classe !== 'estavel') continue;
+    const antes = volateis.find(([, , posicaoVolatil]) => posicaoVolatil < posicao);
+    if (antes) {
+      avisos.push(
+        `conhecimento: o bloco ${nome}, declarado 'estavel', fica depois de ${antes[0]} (volátil, posição ${antes[2]} < ${posicao}) `
+        + 'e por isso é volátil de fato — fica depois do corte do system e perde o cache. Mude a posição ou a classe.',
+      );
+    }
+  }
+  return avisos;
+}

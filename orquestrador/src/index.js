@@ -28,7 +28,7 @@ import { separarPreparadas, conteudoDaHabilidadeSugerida, ofertaDoTurno, saidaDo
 import { formatoDoCartao, funcoesSugeridasDaCapacidade, conteudoComFuncoesSugeridas, legendaDoCartao } from './cartao-sugerido.js';
 import { montarProviders, toolsExpostas, sinonimosCrus, tudoPiso, nomeExposto } from './capacidades.js';
 import { ehConhecimento, validarConhecimento, validarNomesDeConhecimento, recusaDeItem, refsDeConhecimento } from './conhecimento/declaracao.js';
-import { normalizarConhecimento, validarConfigDeConhecimento } from './conhecimento/config.js';
+import { avisosDeClasseDoConhecimento, normalizarConhecimento, validarConfigDeConhecimento } from './conhecimento/config.js';
 import { textoDoItem, textoDaCapacidade, semLinhaDeExecucao, textoNaoDisponivel, textoItemInexistente } from './conhecimento/pedido.js';
 import { contribuicaoDoIndiceDeCapacidades, foraDoPisoComFuncao } from './indice-de-capacidades.js';
 import { contribuicaoDoIndiceDeConhecimento } from './conhecimento/indice.js';
@@ -1767,6 +1767,13 @@ export function criarOrquestrador(config) {
           + 'lê, não função que executa; a declaração, a posição no prompt e a carga se conferem na montagem porque '
           + 'um erro aqui só apareceria como "o guia nunca carregou" ou como empate de prioridade no meio da sessão.',
         );
+      }
+      // S-1: bloco declarado `estavel` que a prioridade põe depois de um `volatil` vira volátil de fato. Aviso (não recusa), no canal
+      // da montagem (como o nome cru repetido): a combinação é escolha do host, mas ele precisa saber que perdeu o cache.
+      if (conhecimentoPorId.size > 0) {
+        for (const aviso of avisosDeClasseDoConhecimento(normalizarConhecimento(config.conhecimento, { prioridadeDasCapacidades: config.prioridadeDasCapacidades }))) {
+          console.warn(`[orquestrador] ${aviso}`);
+        }
       }
       // Teto do system: valor inválido desligaria o teto em silêncio (`conferirTetoDoSystem` o ignora de propósito).
       const errosDoTeto = validarTetoDoSystem(config.tetoDoSystem);
@@ -4325,7 +4332,10 @@ export function criarOrquestrador(config) {
     const refino = derivarRefino(prepared.discoverResult?.explain ?? [], eventosDoKairos);
 
     const nomeDaFuncao = (providerId, key) => nomeExposto(providerId, key, { prefixar: prefixarPorCapacidade.get(providerId) ?? true });
-    const contratosExtras = await contratosDeCarregadas(manager, estadoAnterior, blocks.turn, nomeDaFuncao);
+    // R-1 (revisão 2): conhecimento que o `can` do host nega AGORA não volta pelo estado salvo (o contrato é lido do
+    // registro, sem passar pelo `can`). Só conhecimento: ref de função de ação não é tocada (`conhecimentoNegado` dá `false`).
+    const estadoSemNegados = { kairos: { hydratedTools: (estadoAnterior?.kairos?.hydratedTools ?? []).filter((r) => !conhecimentoNegado(r, ctx)) } };
+    const contratosExtras = await contratosDeCarregadas(manager, estadoSemNegados, blocks.turn, nomeDaFuncao);
     // Correção B (fluxo de bug, spec 2026-09-22 §6.4): contrato das funções que o loop do Jev
     // executou com sucesso NESTE turno, e das que ele escolheu e não executou (`paraOModelo`,
     // revisão do conjunto 7fe31cb7), para as que a promoção acima (bloco do loop) não conseguiu

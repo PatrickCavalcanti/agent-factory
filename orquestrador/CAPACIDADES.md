@@ -690,10 +690,20 @@ se mostrar um problema real, a saída é uma marca do Kairos no hit do item, nã
 o host nega devolve só "não está disponível" (sem texto-base, sem item, sem a lista); numa capacidade liberada, o
 item que o host nega sai do texto dos fixos e da lista dos pedíveis. Pedir o **item** de capacidade ou de item
 negado devolve a mesma frase. O fecho do turno também não promove o que o host nega: nada negado vai para o
-`<knowledge>` do system, nem na volta do mesmo turno nem no turno seguinte. A frase é a mesma para "negado" e para
+`<knowledge>` do system, nem na volta do mesmo turno nem no turno seguinte. **O turno seguinte também vale quando o
+`can` muda entre os turnos** (ou quando o estado chega semeado): a retomada das refs guardadas em
+`estado.kairos.hydratedTools` descarta a ref de conhecimento que o `can` nega **agora** antes de ler o contrato do
+registro (R-1, revisão 2), nos três protocolos, com e sem despejo. Só conhecimento é filtrado: a ref de função de ação
+segue como antes, e uma capacidade de conhecimento negada que venha em `loadedProviders` do estado não leva texto
+nenhum ao bloco de piso. A frase é a mesma para "negado" e para
 "não existe para você"; o índice de conhecimento (§13.3) lista o nome e o resumo do item de qualquer forma, como o
 índice de capacidades lista a capacidade que o host nega, e `search_capabilities` mostra o nome e o resumo de item
 de capacidade negada; o **texto** do item nunca sai.
+
+**O id de conhecimento vence o alias cru de função.** No `load_capability`, o pedido que é o id de uma capacidade de
+conhecimento é tratado pela fábrica antes do Kairos. Se uma função de ação tem um alias cru (o nome sem prefixo, ver
+`sinonimosCrus`) igual a esse id, o pedido vai para a capacidade de conhecimento, não para a função: a R17 só confere
+o id contra o nome **exposto** das funções e dos itens, não contra o alias cru. Quem quer a função pede pelo nome exposto.
 
 **A posição e a classe de cada bloco no prompt são do host.** `config.conhecimento` aceita `prioridadeDoIndice`,
 `prioridadeDoPiso` e `prioridade` (guias carregados), em relação à posição do bloco de capacidades de ação
@@ -703,7 +713,12 @@ Estável é o que fica dentro do prefixo cacheável; volátil é o que o corte d
 depois dele. Os padrões seguem a regra "o mais estável vem antes": índice e guias de piso estáveis, guias carregados
 voláteis. Posição e classe são escolhas separadas, e o host paga o custo de cache da combinação que escolher (quem
 marca o guia carregado como estável reescreve o prefixo a cada item novo; quem põe um bloco volátil antes das
-capacidades de ação move o corte para cima delas). A fábrica só confere que o valor é um dos dois. `tetoSemantico`
+capacidades de ação move o corte para cima delas). A fábrica só confere que o valor é um dos dois. **Aviso de montagem
+(S-1):** bloco declarado `'estavel'` cuja prioridade o põe **depois** de um bloco `'volatil'` do conhecimento fica depois
+do corte e vira volátil de fato; a fábrica não recusa (a combinação é escolha do host), mas avisa uma vez na criação do
+orquestrador, por `console.warn` (`[orquestrador] conhecimento: o bloco … declarado 'estavel', fica depois de … e por
+isso é volátil de fato`), nomeando os dois blocos. Só olha os três blocos do conhecimento (índice, guias de piso, guias
+carregados), na função pura `avisosDeClasseDoConhecimento` (`src/conhecimento/config.js`). `tetoSemantico`
 (padrão 8000 caracteres) e `cargaPorFato` são **reservados**: a fábrica os aceita e valida (R15 e R16), mas ainda
 não têm efeito; entram na Fase 2 da 0.4.0 (o teto limitará o que a semântica traz, e `cargaPorFato` dirá ao host que
 referências carregar no turno). Valor inválido ou empate de prioridade: R15 (`REGRAS.md`).
@@ -784,6 +799,8 @@ conhecimento carregado: o bloco mostra só o que tem texto, e a linha de quem n�
 - **O índice lista o que o host nega, de propósito.** Como o índice de capacidades (§11), ele é calculado uma vez, na
   montagem, sem olhar o `can` do turno (que é por pedido e muda a cada ator): item e capacidade com `requires` aparecem
   nele com o nome e o resumo, para qualquer ator. O **texto** nunca sai sem o `can` (§13.1): o `load_capability` devolve
-  "não está disponível" para o que o host nega. Se o nome e o resumo do item também precisarem ficar escondidos de
-  quem não pode, o host monta o catálogo por ator (uma fábrica por perfil de permissão) em vez de depender do `can`.
+  "não está disponível" para o que o host nega. **O que o índice mostra da capacidade negada:** o nome, a linha dela
+  com a **primeira frase da `descricao`** da capacidade, e, para cada item, o nome e o resumo. Se a descrição, o nome ou
+  o resumo também precisarem ficar escondidos de quem não pode, o host monta o catálogo por ator (uma fábrica por perfil
+  de permissão) em vez de depender do `can`, e não põe nada sensível na `descricao` nem no `resumo`.
 - **Sem item listável e sem capacidade fora do piso, o bloco não existe.**
