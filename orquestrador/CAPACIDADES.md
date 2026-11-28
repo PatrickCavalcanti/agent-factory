@@ -577,7 +577,8 @@ números) é parâmetro.
 
 Isto vale para quem tem **texto de regra ou de manual que o modelo precisa ler, mas não executar**: padrões de
 tela, formato de relatório, documentação de componente. Sem `tipo: 'conhecimento'` e sem `itens`, nada muda: o
-prompt e os retornos são os de antes, byte a byte.
+prompt e os retornos são os de antes, byte a byte (`test/compat-sem-conhecimento.test.js` compara, com valores gravados
+na 0.3.0, o system, as mensagens, as requisições, os retornos, os erros, os eventos e o estado, nos três protocolos).
 
 **O problema.** Uma regra que não serve a TODO trabalho já entra por chave, pela semântica ou a pedido. Mas
 só a *capacidade inteira* sabia entrar assim, e só se tivesse função. O host que queria "carregar a regra do

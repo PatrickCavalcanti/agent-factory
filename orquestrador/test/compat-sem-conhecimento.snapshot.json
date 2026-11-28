@@ -1,0 +1,407 @@
+{
+ "nativo/basico/nada": {
+  "system": "b002db7c287e",
+  "msgs": "374ccaec631b",
+  "plog": "72c5b77938a9",
+  "res": "4f53cda18c2b",
+  "errs": "4f53cda18c2b",
+  "ev": "c2cc9dd62475",
+  "estado": "d73e5f5d781a"
+ },
+ "nativo/basico/agenda__listar": {
+  "system": "b002db7c287e",
+  "msgs": "374ccaec631b",
+  "plog": "033ad1a6cbf3",
+  "res": "492f0b9a0d3a",
+  "errs": "4f53cda18c2b",
+  "ev": "3c229d915b85",
+  "estado": "6f674a80c2b6"
+ },
+ "nativo/basico/agenda": {
+  "system": "b002db7c287e",
+  "msgs": "374ccaec631b",
+  "plog": "d3ae8ebdd3bb",
+  "res": "055539df4a0b",
+  "errs": "4f53cda18c2b",
+  "ev": "3c229d915b85",
+  "estado": "d73e5f5d781a"
+ },
+ "nativo/indice/nada": {
+  "system": "b9a38f368b91",
+  "msgs": "58dc9557b0b1",
+  "plog": "5f4b49815682",
+  "res": "4f53cda18c2b",
+  "errs": "4f53cda18c2b",
+  "ev": "c2cc9dd62475",
+  "estado": "feec4bb3cfec"
+ },
+ "nativo/indice/agenda__listar": {
+  "system": "b9a38f368b91",
+  "msgs": "58dc9557b0b1",
+  "plog": "5b3f393fd357",
+  "res": "492f0b9a0d3a",
+  "errs": "4f53cda18c2b",
+  "ev": "3c229d915b85",
+  "estado": "12231bfb96a5"
+ },
+ "nativo/indice/agenda": {
+  "system": "b9a38f368b91",
+  "msgs": "58dc9557b0b1",
+  "plog": "90a050d4d2d3",
+  "res": "055539df4a0b",
+  "errs": "4f53cda18c2b",
+  "ev": "3c229d915b85",
+  "estado": "feec4bb3cfec"
+ },
+ "nativo/volatil/nada": {
+  "system": "b002db7c287e",
+  "msgs": "374ccaec631b",
+  "plog": "72c5b77938a9",
+  "res": "4f53cda18c2b",
+  "errs": "4f53cda18c2b",
+  "ev": "c2cc9dd62475",
+  "estado": "d73e5f5d781a"
+ },
+ "nativo/volatil/agenda__listar": {
+  "system": "b002db7c287e",
+  "msgs": "374ccaec631b",
+  "plog": "033ad1a6cbf3",
+  "res": "492f0b9a0d3a",
+  "errs": "4f53cda18c2b",
+  "ev": "3c229d915b85",
+  "estado": "6f674a80c2b6"
+ },
+ "nativo/volatil/agenda": {
+  "system": "b002db7c287e",
+  "msgs": "374ccaec631b",
+  "plog": "d3ae8ebdd3bb",
+  "res": "055539df4a0b",
+  "errs": "4f53cda18c2b",
+  "ev": "3c229d915b85",
+  "estado": "d73e5f5d781a"
+ },
+ "nativo/chaves/nada": {
+  "system": "22ead90a8787",
+  "msgs": "59a3d9f2e92c",
+  "plog": "6258793a62e2",
+  "res": "4f53cda18c2b",
+  "errs": "4f53cda18c2b",
+  "ev": "c2cc9dd62475",
+  "estado": "6f69f13be9bf"
+ },
+ "nativo/chaves/agenda__listar": {
+  "system": "22ead90a8787",
+  "msgs": "59a3d9f2e92c",
+  "plog": "06f28e7dc8be",
+  "res": "492f0b9a0d3a",
+  "errs": "4f53cda18c2b",
+  "ev": "3c229d915b85",
+  "estado": "31b3bb63e239"
+ },
+ "nativo/chaves/agenda": {
+  "system": "22ead90a8787",
+  "msgs": "59a3d9f2e92c",
+  "plog": "290825e777c2",
+  "res": "055539df4a0b",
+  "errs": "4f53cda18c2b",
+  "ev": "3c229d915b85",
+  "estado": "6f69f13be9bf"
+ },
+ "nativo/despejo/nada": {
+  "system": "b002db7c287e",
+  "msgs": "374ccaec631b",
+  "plog": "72c5b77938a9",
+  "res": "4f53cda18c2b",
+  "errs": "4f53cda18c2b",
+  "ev": "c2cc9dd62475",
+  "estado": "b27ca8340502"
+ },
+ "nativo/despejo/agenda__listar": {
+  "system": "b002db7c287e",
+  "msgs": "374ccaec631b",
+  "plog": "033ad1a6cbf3",
+  "res": "492f0b9a0d3a",
+  "errs": "4f53cda18c2b",
+  "ev": "3c229d915b85",
+  "estado": "9d81a77a7d22"
+ },
+ "nativo/despejo/agenda": {
+  "system": "b002db7c287e",
+  "msgs": "374ccaec631b",
+  "plog": "d3ae8ebdd3bb",
+  "res": "055539df4a0b",
+  "errs": "4f53cda18c2b",
+  "ev": "3c229d915b85",
+  "estado": "b27ca8340502"
+ },
+ "envelope/basico/nada": {
+  "system": "e312837bbc8f",
+  "msgs": "7b764f639156",
+  "plog": "f452c304aadf",
+  "res": "4f53cda18c2b",
+  "errs": "4f53cda18c2b",
+  "ev": "c2cc9dd62475",
+  "estado": "d73e5f5d781a"
+ },
+ "envelope/basico/agenda__listar": {
+  "system": "e312837bbc8f",
+  "msgs": "7b764f639156",
+  "plog": "ed401f59eab7",
+  "res": "6355e2ad4496",
+  "errs": "4f53cda18c2b",
+  "ev": "3c229d915b85",
+  "estado": "6f674a80c2b6"
+ },
+ "envelope/basico/agenda": {
+  "system": "e312837bbc8f",
+  "msgs": "7b764f639156",
+  "plog": "e5d2596e48a7",
+  "res": "055539df4a0b",
+  "errs": "4f53cda18c2b",
+  "ev": "3c229d915b85",
+  "estado": "d73e5f5d781a"
+ },
+ "envelope/indice/nada": {
+  "system": "5b7aa2654371",
+  "msgs": "a311fc6c1652",
+  "plog": "a815468e177e",
+  "res": "4f53cda18c2b",
+  "errs": "4f53cda18c2b",
+  "ev": "c2cc9dd62475",
+  "estado": "feec4bb3cfec"
+ },
+ "envelope/indice/agenda__listar": {
+  "system": "5b7aa2654371",
+  "msgs": "a311fc6c1652",
+  "plog": "2fc064fb047d",
+  "res": "6355e2ad4496",
+  "errs": "4f53cda18c2b",
+  "ev": "3c229d915b85",
+  "estado": "12231bfb96a5"
+ },
+ "envelope/indice/agenda": {
+  "system": "5b7aa2654371",
+  "msgs": "a311fc6c1652",
+  "plog": "b86d7119da6c",
+  "res": "055539df4a0b",
+  "errs": "4f53cda18c2b",
+  "ev": "3c229d915b85",
+  "estado": "feec4bb3cfec"
+ },
+ "envelope/volatil/nada": {
+  "system": "e312837bbc8f",
+  "msgs": "7b764f639156",
+  "plog": "f452c304aadf",
+  "res": "4f53cda18c2b",
+  "errs": "4f53cda18c2b",
+  "ev": "c2cc9dd62475",
+  "estado": "d73e5f5d781a"
+ },
+ "envelope/volatil/agenda__listar": {
+  "system": "e312837bbc8f",
+  "msgs": "7b764f639156",
+  "plog": "ed401f59eab7",
+  "res": "6355e2ad4496",
+  "errs": "4f53cda18c2b",
+  "ev": "3c229d915b85",
+  "estado": "6f674a80c2b6"
+ },
+ "envelope/volatil/agenda": {
+  "system": "e312837bbc8f",
+  "msgs": "7b764f639156",
+  "plog": "e5d2596e48a7",
+  "res": "055539df4a0b",
+  "errs": "4f53cda18c2b",
+  "ev": "3c229d915b85",
+  "estado": "d73e5f5d781a"
+ },
+ "envelope/chaves/nada": {
+  "system": "207fd25f3839",
+  "msgs": "f74e7f82fd22",
+  "plog": "291f0a76a841",
+  "res": "4f53cda18c2b",
+  "errs": "4f53cda18c2b",
+  "ev": "c2cc9dd62475",
+  "estado": "6f69f13be9bf"
+ },
+ "envelope/chaves/agenda__listar": {
+  "system": "207fd25f3839",
+  "msgs": "f74e7f82fd22",
+  "plog": "16bd7c11713e",
+  "res": "6355e2ad4496",
+  "errs": "4f53cda18c2b",
+  "ev": "3c229d915b85",
+  "estado": "31b3bb63e239"
+ },
+ "envelope/chaves/agenda": {
+  "system": "207fd25f3839",
+  "msgs": "f74e7f82fd22",
+  "plog": "507fadc581a6",
+  "res": "055539df4a0b",
+  "errs": "4f53cda18c2b",
+  "ev": "3c229d915b85",
+  "estado": "6f69f13be9bf"
+ },
+ "envelope/despejo/nada": {
+  "system": "e312837bbc8f",
+  "msgs": "7b764f639156",
+  "plog": "f452c304aadf",
+  "res": "4f53cda18c2b",
+  "errs": "4f53cda18c2b",
+  "ev": "c2cc9dd62475",
+  "estado": "52b5857ce691"
+ },
+ "envelope/despejo/agenda__listar": {
+  "system": "e312837bbc8f",
+  "msgs": "7b764f639156",
+  "plog": "ed401f59eab7",
+  "res": "6355e2ad4496",
+  "errs": "4f53cda18c2b",
+  "ev": "3c229d915b85",
+  "estado": "61f10c5312d4"
+ },
+ "envelope/despejo/agenda": {
+  "system": "e312837bbc8f",
+  "msgs": "7b764f639156",
+  "plog": "e5d2596e48a7",
+  "res": "055539df4a0b",
+  "errs": "4f53cda18c2b",
+  "ev": "3c229d915b85",
+  "estado": "52b5857ce691"
+ },
+ "fence/basico/nada": {
+  "system": "ddb67a41b8e9",
+  "msgs": "7c209d9043f1",
+  "plog": "c212ce8e4ada",
+  "res": "4f53cda18c2b",
+  "errs": "4f53cda18c2b",
+  "ev": "c2cc9dd62475",
+  "estado": "d73e5f5d781a"
+ },
+ "fence/basico/agenda__listar": {
+  "system": "ddb67a41b8e9",
+  "msgs": "7c209d9043f1",
+  "plog": "9f6a682e8d89",
+  "res": "6355e2ad4496",
+  "errs": "4f53cda18c2b",
+  "ev": "3c229d915b85",
+  "estado": "6f674a80c2b6"
+ },
+ "fence/basico/agenda": {
+  "system": "ddb67a41b8e9",
+  "msgs": "7c209d9043f1",
+  "plog": "c4786630a32c",
+  "res": "055539df4a0b",
+  "errs": "4f53cda18c2b",
+  "ev": "3c229d915b85",
+  "estado": "d73e5f5d781a"
+ },
+ "fence/indice/nada": {
+  "system": "4d723d161901",
+  "msgs": "265bb404d4a3",
+  "plog": "ed7a294941f1",
+  "res": "4f53cda18c2b",
+  "errs": "4f53cda18c2b",
+  "ev": "c2cc9dd62475",
+  "estado": "feec4bb3cfec"
+ },
+ "fence/indice/agenda__listar": {
+  "system": "4d723d161901",
+  "msgs": "265bb404d4a3",
+  "plog": "003cc7d6cd9b",
+  "res": "6355e2ad4496",
+  "errs": "4f53cda18c2b",
+  "ev": "3c229d915b85",
+  "estado": "12231bfb96a5"
+ },
+ "fence/indice/agenda": {
+  "system": "4d723d161901",
+  "msgs": "265bb404d4a3",
+  "plog": "7e0cafa5cac0",
+  "res": "055539df4a0b",
+  "errs": "4f53cda18c2b",
+  "ev": "3c229d915b85",
+  "estado": "feec4bb3cfec"
+ },
+ "fence/volatil/nada": {
+  "system": "ddb67a41b8e9",
+  "msgs": "7c209d9043f1",
+  "plog": "c212ce8e4ada",
+  "res": "4f53cda18c2b",
+  "errs": "4f53cda18c2b",
+  "ev": "c2cc9dd62475",
+  "estado": "d73e5f5d781a"
+ },
+ "fence/volatil/agenda__listar": {
+  "system": "ddb67a41b8e9",
+  "msgs": "7c209d9043f1",
+  "plog": "9f6a682e8d89",
+  "res": "6355e2ad4496",
+  "errs": "4f53cda18c2b",
+  "ev": "3c229d915b85",
+  "estado": "6f674a80c2b6"
+ },
+ "fence/volatil/agenda": {
+  "system": "ddb67a41b8e9",
+  "msgs": "7c209d9043f1",
+  "plog": "c4786630a32c",
+  "res": "055539df4a0b",
+  "errs": "4f53cda18c2b",
+  "ev": "3c229d915b85",
+  "estado": "d73e5f5d781a"
+ },
+ "fence/chaves/nada": {
+  "system": "f6ad7dd11c2d",
+  "msgs": "5d7222749180",
+  "plog": "0a9509a8916f",
+  "res": "4f53cda18c2b",
+  "errs": "4f53cda18c2b",
+  "ev": "c2cc9dd62475",
+  "estado": "6f69f13be9bf"
+ },
+ "fence/chaves/agenda__listar": {
+  "system": "f6ad7dd11c2d",
+  "msgs": "5d7222749180",
+  "plog": "33fb35f1b365",
+  "res": "6355e2ad4496",
+  "errs": "4f53cda18c2b",
+  "ev": "3c229d915b85",
+  "estado": "31b3bb63e239"
+ },
+ "fence/chaves/agenda": {
+  "system": "f6ad7dd11c2d",
+  "msgs": "5d7222749180",
+  "plog": "7e51554b4a35",
+  "res": "055539df4a0b",
+  "errs": "4f53cda18c2b",
+  "ev": "3c229d915b85",
+  "estado": "6f69f13be9bf"
+ },
+ "fence/despejo/nada": {
+  "system": "ddb67a41b8e9",
+  "msgs": "7c209d9043f1",
+  "plog": "c212ce8e4ada",
+  "res": "4f53cda18c2b",
+  "errs": "4f53cda18c2b",
+  "ev": "c2cc9dd62475",
+  "estado": "f48140f9f4df"
+ },
+ "fence/despejo/agenda__listar": {
+  "system": "ddb67a41b8e9",
+  "msgs": "7c209d9043f1",
+  "plog": "9f6a682e8d89",
+  "res": "6355e2ad4496",
+  "errs": "4f53cda18c2b",
+  "ev": "3c229d915b85",
+  "estado": "bbebf45f637b"
+ },
+ "fence/despejo/agenda": {
+  "system": "ddb67a41b8e9",
+  "msgs": "7c209d9043f1",
+  "plog": "c4786630a32c",
+  "res": "055539df4a0b",
+  "errs": "4f53cda18c2b",
+  "ev": "3c229d915b85",
+  "estado": "f48140f9f4df"
+ }
+}
