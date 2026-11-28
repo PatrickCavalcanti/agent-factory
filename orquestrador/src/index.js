@@ -4589,6 +4589,29 @@ export function criarOrquestrador(config) {
     // carrega (contrato e estado de sessão) e continua no índice de conhecimento e no cartão.
     let tetosDoTurno = null;
     if (conhecimentoPorId.size > 0) {
+      // C da revisão 2: com o refinador do host o Kairos propõe como `full` as funções do orçamento SOMADO; a fábrica as
+      // rebaixou a candidatas antes de o refinador vê-las (`comOrcamentoDeFuncao`). O `explain` diz o que o refinador viu:
+      // `proposedTier: 'candidate'` nessas funções, e o `refino` deixa de contar o rebaixamento da fábrica como mudança dele.
+      // Sem refinador do host o neutro da fábrica não deixa `proposedTier` no que o host observa.
+      if (!refinadorNeutroInstalado) {
+        const cheiasDoKairos = [];
+        const vistas = new Set();
+        for (const e of prepared.discoverResult?.explain ?? []) {
+          if (e?.ring !== 'tool' || vistas.has(e.ref)) continue;
+          vistas.add(e.ref);
+          if (e.proposedTier === 'full' && !ehItemDeConhecimento(e.ref) && !refEhFixa(e.ref, config.capacidades)) cheiasDoKairos.push(e.ref);
+        }
+        const foraDoOrcamento = new Set(cheiasDoKairos.slice(Math.max(0, limiteDeTools)));
+        if (foraDoOrcamento.size > 0) {
+          prepared = {
+            ...prepared,
+            discoverResult: {
+              ...prepared.discoverResult,
+              explain: prepared.discoverResult.explain.map((e) => (e?.ring === 'tool' && foraDoOrcamento.has(e.ref) && e.proposedTier === 'full' ? { ...e, proposedTier: 'candidate' } : e)),
+            },
+          };
+        }
+      }
       const hidratadasDoDiscover = prepared.discoverResult?.tools?.hydrate ?? [];
       // A fábrica NUNCA reordena pela nota crua: corta na ordem em que o Kairos entregou `tools.hydrate` (a do refinador do
       // host, ou a da nota quando o refinador é o neutro da fábrica). Ver `conhecimento/tetos.js`.
