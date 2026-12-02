@@ -127,3 +127,21 @@ test('aoMontar traz a cauda do turno com o despejo ligado, para o host devolver 
   await o2.fechar();
   assert.equal(semDespejo.at(-1).cauda, undefined);
 });
+
+test('turno cancelado não lê o uso informado', async () => {
+  const controlador = new AbortController();
+  let chamadas = 0;
+  const provider = () => ({
+    name: 'fake', model: 'f',
+    capabilities: { streaming: false, usage: false, cancellation: false, structuredOutput: true, nativeTools: true, backgroundRuns: false, preferredToolProtocol: 'provider_native' },
+    async generate() { controlador.abort(); await new Promise((r) => setTimeout(r, 20)); return { text: 'fim', stopReason: 'completed' }; },
+  });
+  const { o } = montarConhecimento({
+    protocolo: 'nativo', capacidades: [AGENDA, GUIA],
+    extra: { provider, despejo: { cauda: true, despejo: true, x: 2, pausaMin: 0 }, usoInformadoPeloHost: () => { chamadas += 1; return ['guia/a']; } },
+  });
+  const t1 = await o.executarTurno({ texto: SEMANTICA, estado: ESTADO_INICIAL, ctx: {}, abortSignal: controlador.signal });
+  await o.fechar();
+  assert.equal(t1.resultado?.type ?? t1.type, 'cancelled');
+  assert.equal(chamadas, 0);
+});

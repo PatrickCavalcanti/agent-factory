@@ -21,7 +21,7 @@ turno seguinte. Campo novo e opcional; sem ele nada muda.
   (`ref: 'usoInformadoPeloHost'`) e o turno segue; turno cancelado não lê. Qualquer protocolo; só tem efeito com o despejo ligado.
   **Sem o campo o turno é byte a byte o de antes** (nenhum valor de `test/compat-sem-conhecimento.snapshot.json` mudou).
   Recusa **R19** (`REGRAS.md`) se não for função. Com o despejo ligado, `aoMontar` traz também `cauda` (o que o modelo recebe fora do system neste turno, na forma de
-  `capacidadesAcumuladas`), para o host devolver só o que o turno recebeu. `test/uso-informado-pelo-host.test.js` (11 testes). Detalhe:
+  `capacidadesAcumuladas`), para o host devolver só o que o turno recebeu. `test/uso-informado-pelo-host.test.js` (12 testes). Detalhe:
   `orquestrador/CAPACIDADES.md` §13.6 e `orquestrador/ARCHITECTURE.md` §3.
 
 ## [0.4.2] — 2026-12-02
