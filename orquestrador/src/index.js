@@ -3228,6 +3228,7 @@ export function criarOrquestrador(config) {
       const { nome: nomeDaDeclaracao, descricao } = declaracaoDeUso;
       const resolver = (nomePedido) => {
         const achados = itensPorForma.get(nomePedido) ?? [];
+        if (achados.length > 1) return { ambiguo: true };
         if (achados.length !== 1) return null;
         const { cap, item } = achados[0];
         return { nomeExposto: nomeDoItem(cap, item), ref: `${cap.id}/tool/${item.id}`, cap, item };
@@ -3242,7 +3243,7 @@ export function criarOrquestrador(config) {
             aoAlcance: itemJaTemTexto,
             negado: (ref) => {
               const achado = resolver(ref);
-              return achado ? !itemPodeParaOHost(achado.cap, achado.item, ctx) : true;
+              return achado && !('ambiguo' in achado) ? !itemPodeParaOHost(achado.cap, achado.item, ctx) : true;
             },
           });
           for (const m of marcados) aoDeclararUso(m.nome);

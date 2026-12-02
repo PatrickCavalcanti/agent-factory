@@ -67,7 +67,7 @@ export function normalizarDeclaracaoDeUso(valor, { protocolo, temConhecimento, d
  * Confere os nomes que o modelo marcou. Puro: quem diz o que é item, o que está ao alcance e o que o host nega é o chamador.
  *
  * @param {unknown} itens o argumento `itens` da chamada
- * @param {{ resolver: (nome: string) => { nomeExposto: string, ref: string } | null, aoAlcance: (nomeExposto: string) => boolean, negado: (ref: string) => boolean }} f
+ * @param {{ resolver: (nome: string) => { nomeExposto: string, ref: string } | { ambiguo: true } | null, aoAlcance: (nomeExposto: string) => boolean, negado: (ref: string) => boolean }} f
  * @returns {{ marcados: Array<{ nome: string, ref: string }>, ignorados: Array<{ item: string, motivo: string }> }}
  */
 export function conferirDeclaracao(itens, { resolver, aoAlcance, negado }) {
@@ -79,6 +79,7 @@ export function conferirDeclaracao(itens, { resolver, aoAlcance, negado }) {
     if (typeof bruto !== 'string' || bruto.trim() === '') { ignorados.push({ item: String(bruto), motivo: 'nome vazio' }); continue; }
     const achado = resolver(bruto.trim());
     if (!achado) { ignorados.push({ item: bruto, motivo: 'não é um item de conhecimento' }); continue; }
+    if ('ambiguo' in achado) { ignorados.push({ item: bruto, motivo: 'nome ambíguo: use o nome completo, como aparece no atributo `name`' }); continue; }
     if (negado(achado.ref)) { ignorados.push({ item: bruto, motivo: 'não está disponível' }); continue; }
     if (!aoAlcance(achado.nomeExposto)) { ignorados.push({ item: bruto, motivo: 'não está no seu contexto neste turno' }); continue; }
     if (!marcados.some((m) => m.ref === achado.ref)) marcados.push({ nome: achado.nomeExposto, ref: achado.ref });

@@ -1002,8 +1002,9 @@ calcular (no Ariadne, o código gravado). Onde ele não sabe, quem sabe é o mod
 em que o modelo diz quais itens de conhecimento do contexto do turno ele seguiu, pelo nome exposto. É o `_contribuicoes_usadas`
 do envelope para o protocolo que não tem envelope, e segue as mesmas regras:
 
-- só conta item que estava ao alcance do modelo neste turno (system, cauda ou trazido no turno) e que o `can` permite; a função
-  responde na hora o que marcou e o que ignorou, com o motivo;
+- só conta item que estava ao alcance do modelo neste turno e que o `can` permite; a função responde na hora o que marcou e o que
+  ignorou, com o motivo. No fecho conta o que está no system ou na cauda: o item que o modelo pediu pelo nome no meio do turno
+  já conta como uso pelo pedido, não pela marcação;
 - no fecho, os marcados entram por `itensDeclarados`, como a declaração do envelope: o item da cauda sobe ao system no turno
   seguinte; turno cancelado não conta;
 - marcar é opcional para o modelo: se ele esquecer, o item sai pelo despejo e volta quando a chave, o fato, a semântica ou o

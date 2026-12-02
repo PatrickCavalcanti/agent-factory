@@ -129,4 +129,6 @@ test('conferir: argumento que não é lista e repetidos', () => {
   const f = { resolver: (n) => (n === 'g__a' ? { nomeExposto: 'g__a', ref: 'g/tool/a' } : null), aoAlcance: () => true, negado: () => false };
   assert.deepEqual(conferirDeclaracao(['g__a', 'g__a'], f), { marcados: [{ nome: 'g__a', ref: 'g/tool/a' }], ignorados: [] });
   assert.equal(conferirDeclaracao('g__a', f).marcados.length, 0);
+  const ambiguo = conferirDeclaracao(['a'], { ...f, resolver: () => ({ ambiguo: true }) });
+  assert.match(ambiguo.ignorados[0].motivo, /ambíguo/);
 });
