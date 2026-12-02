@@ -39,6 +39,7 @@ import { contribuicaoDoIndiceDeConhecimento } from './conhecimento/indice.js';
 import { validarCargaPorChave } from './carga-por-chave.js';
 import { resolverCarga, normalizarRefDeCarga } from './conhecimento/carga.js';
 import { conferirTetoDoSystem, validarTetoDoSystem } from './teto-do-system.js';
+import { normalizarDeclaracaoDeUso, conferirDeclaracao } from './declaracao-de-uso.js';
 import { registrarCasoDoTurno, refsPorNomeChamado } from './registro-de-casos.js';
 import { normalizarCorte, validarCorteDeFuncao, embrulharRefinadorDeTool, carregadasNoInicioDoTurno } from './corte-de-funcao.js';
 import { resolverProtocolo } from './protocolo/index.js';
@@ -209,6 +210,12 @@ const ID_AVISO_DE_PRAZO = 'aviso-de-prazo';
  *   alcance ou negada vão para `renderErrors` (`ref: 'usoInformadoPeloHost'`) e o turno segue. Turno cancelado não lê. Só
  *   tem efeito com `despejo` ligado, em qualquer protocolo. Recusa R19 (não é função). `turno.numero` é o mesmo `turno` do `aoMontar` e
  *   `turno.operacoes` as operações dele. Ver CAPACIDADES.md §13.6.
+ * @property {true | { nome?: string, descricao?: string }} [declaracaoDeUso]
+ *   DECLARAÇÃO DE USO PELO MODELO NO NATIVO (0.4.4): registra uma função de controle (nome padrão `marcar_uso`) em que o modelo
+ *   diz quais itens de conhecimento do contexto deste turno ele seguiu. Conta como uso pelo caminho do `_contribuicoes_usadas`
+ *   do envelope (o item da cauda marcado sobe ao system no turno seguinte). A função responde na hora o que marcou e o que
+ *   ignorou (não é item, fora do contexto do turno, negado pelo `can`). Só no protocolo `nativo`, com capacidade de
+ *   conhecimento e com o despejo ligado: R20. Turno cancelado não conta. Ver CAPACIDADES.md §13.6.
  * @property {{ prioridade?: number, prioridadeDoPiso?: number, prioridadeDoIndice?: number, classe?: 'estavel'|'volatil', classeDoPiso?: 'estavel'|'volatil', classeDoIndice?: 'estavel'|'volatil', tetoSemantico?: number, cabecalhoDoIndice?: string }} [conhecimento]
  *   CONFIGURAÇÃO DA CAPACIDADE DE CONHECIMENTO (0.4.0). O LUGAR e a CLASSE de cada bloco no prompt (índice, guias de piso,
  *   guias carregados) são do host; a fábrica traz o padrão (`prioridadeDasCapacidades` − 0,4 / + 0,25 / + 0,5; índice e
@@ -1764,6 +1771,8 @@ export function criarOrquestrador(config) {
   const corteDoTurnoPorCtx = new WeakMap();
 
   let catalogo = null;
+  /** `config.declaracaoDeUso` normalizada na montagem do catálogo (R20); `null` = desligada. */
+  let declaracaoDeUso = null;
 
   /**
    * Contribuição do índice de capacidades (`config.indiceDeCapacidades`), ou `null` com o campo desligado.
@@ -1933,6 +1942,17 @@ export function criarOrquestrador(config) {
           + '`<capacidade>/<item>`). Um valor que não é função nunca seria lido, e o uso que o host sabe ficaria fora do despejo.',
         );
       }
+      // Declaração de uso pelo modelo no nativo (0.4.4): R20. Normalizada aqui (lança) e guardada para o registry do turno.
+      declaracaoDeUso = normalizarDeclaracaoDeUso(config.declaracaoDeUso, {
+        protocolo: config.protocolo,
+        temConhecimento: conhecimentoPorId.size > 0,
+        despejoLigado,
+        nomesOcupados: new Set([
+          ...META_TOOLS,
+          ...toolsExpostas(config.capacidades).flatMap((t) => [t.nome, t.cru].filter(Boolean)),
+          ...[...conhecimentoPorId.values()].flatMap((cap) => itensDe(cap).map((item) => nomeDoItem(cap, item))),
+        ]),
+      });
       // Capacidades de ação carregadas (0.4.1): R18 (valor fora do domínio e empate de prioridade) e o aviso S-1. Só roda para
       // quem declara o campo; sem ele não há o que conferir.
       if (config.capacidadesCarregadas !== undefined) {
@@ -2993,7 +3013,7 @@ export function criarOrquestrador(config) {
     return plano;
   }
 
-  function registryDoTurno(bridge, ctx, nomesComManual, registraCapacidades, manager, carregadasNoTurno, idsComInstrucoes = new Set(), recusadas = null, aoRetornar = null) {
+  function registryDoTurno(bridge, ctx, nomesComManual, registraCapacidades, manager, carregadasNoTurno, idsComInstrucoes = new Set(), recusadas = null, aoRetornar = null, aoDeclararUso = null) {
     const registry = new ToolRegistry();
     // O genos emite `tool.completed` sempre que o handler RETORNA, e o evento não carrega o retorno. Este embrulho (por
     // FORA da decoração do host: vê o que o genos vê) entrega o retorno de cada chamada a `aoRetornar`, para o registro
@@ -3201,6 +3221,36 @@ export function criarOrquestrador(config) {
     // tres meta-tools entram e a unica porta e `call_capability`. Em
     // `envelope`/`fence` o adapter nao manda `request.tools` — registrar e de
     // graca e o despacho depende disso.
+    // Declaração de uso pelo modelo (0.4.4, só no nativo — R20): função de controle da fábrica, anunciada junto das meta-tools.
+    // Confere na hora (item, contexto do turno, `can`) e devolve ao modelo o que marcou; o fecho do turno confere de novo pelo
+    // caminho do `_contribuicoes_usadas` (`itensDeclarados`).
+    if (declaracaoDeUso && aoDeclararUso) {
+      const { nome: nomeDaDeclaracao, descricao } = declaracaoDeUso;
+      const resolver = (nomePedido) => {
+        const achados = itensPorForma.get(nomePedido) ?? [];
+        if (achados.length > 1) return { ambiguo: true };
+        if (achados.length !== 1) return null;
+        const { cap, item } = achados[0];
+        return { nomeExposto: nomeDoItem(cap, item), ref: `${cap.id}/tool/${item.id}`, cap, item };
+      };
+      registry.register(nomeDaDeclaracao, observar(nomeDaDeclaracao, decorar(nomeDaDeclaracao, {
+        description: descricao,
+        argsSchema: z.object({ itens: z.array(z.string()) }).passthrough(),
+        effect: 'read',
+        handler: async (args) => {
+          const { marcados, ignorados } = conferirDeclaracao(args?.itens, {
+            resolver,
+            aoAlcance: itemJaTemTexto,
+            negado: (ref) => {
+              const achado = resolver(ref);
+              return achado && !('ambiguo' in achado) ? !itemPodeParaOHost(achado.cap, achado.item, ctx) : true;
+            },
+          });
+          for (const m of marcados) aoDeclararUso(m.nome);
+          return { ok: true, marcados: marcados.map((m) => m.nome), ...(ignorados.length ? { ignorados } : {}) };
+        },
+      })));
+    }
     if (!registraCapacidades) return registry;
 
     // N-guarda: pré-computado UMA vez por turno (não por tool, não por chamada)
@@ -5219,6 +5269,8 @@ export function criarOrquestrador(config) {
     const conhecimentoPedidoNoTurno = new Set();
     // Funções que o guarda recusou neste turno (`manual_nao_carregado`) — não contam como uso (spec §4.2).
     const recusadasNoTurno = new Set();
+    // Itens que o modelo marcou pela função de declaração de uso (0.4.4); lidos no fecho do turno.
+    const declaradasPelaFuncao = new Set();
 
     const abrir = (toolName, args) => {
       // Só a meta-tool `call_capability` embrulha `{ ref, args }`. Função com argumento próprio
@@ -5303,7 +5355,7 @@ export function criarOrquestrador(config) {
       // MEIO deste turno — ver o comentário no laço de `registryDoTurno` acima.
       // Gate (spec §4.3): terceira fonte de manual — as funções com manual na CAUDA deste turno executam
       // mesmo sem estar no system acumulado.
-      tools: registryDoTurno(bridge, ctx, nomesComManual, estrategia.registraCapacidades, manager, carregadasNoTurno, idsComInstrucoesNoPrompt(acumulacao, caudaDoTurno), recusadasNoTurno, guardarRetorno),
+      tools: registryDoTurno(bridge, ctx, nomesComManual, estrategia.registraCapacidades, manager, carregadasNoTurno, idsComInstrucoesNoPrompt(acumulacao, caudaDoTurno), recusadasNoTurno, guardarRetorno, (nome) => declaradasPelaFuncao.add(nome)),
       initialMessages: payload.mensagens,
       toolProtocol: estrategia.toolProtocol,
       outputMode,
@@ -5550,6 +5602,10 @@ export function criarOrquestrador(config) {
         if (comportamentoNoTurno && resultado?.type !== 'cancelled' && typeof config.idsDeclaradosNoTurno === 'function') {
           try { declaradasNoTurno = config.idsDeclaradosNoTurno(ctx) ?? []; } catch { declaradasNoTurno = []; }
         }
+        // Declaração de uso pelo modelo no nativo (0.4.4): os itens marcados pela função de controle entram pelo mesmo caminho.
+        if (declaradasPelaFuncao.size > 0 && resultado?.type !== 'cancelled') {
+          declaradasNoTurno = [...(Array.isArray(declaradasNoTurno) ? declaradasNoTurno : []), ...declaradasPelaFuncao];
+        }
         usadasDoJevDeclaradas = funcoesDoJevDeclaradas(oferecidasDoTurno, declaradasNoTurno);
         // Item de conhecimento declarado pelo modelo (nome exposto, o do índice) conta como uso, se estava ao alcance dele:
         // no system, na cauda ou pedido neste turno.
@@ -5759,6 +5815,8 @@ export function criarOrquestrador(config) {
         // fecho do turno, junto do `_contribuicoes_usadas`). Desligado a saída não ganha a chave.
         // `funcoesDeclaradas` (só quando há): refs de consultas do Jev que o modelo declarou e que contaram como uso (spec Igris
         // 2026-11-25 §3.2). Sem declaração a saída é a de antes, byte a byte.
+        // Declaração de uso pelo modelo no nativo (0.4.4): os itens que a função marcou e que contaram (só com o campo).
+        ...(declaracaoDeUso ? { declaracaoDeUso: { itens: itensDeclaradosNoTurno.map((u) => u.ref) } } : {}),
         ...(comportamentoDoTurno ? { comportamento: { ...comportamentoDoTurno, ...(usadasDoJevDeclaradas.length ? { funcoesDeclaradas: usadasDoJevDeclaradas.map((u) => u.ref) } : {}), ...(itensDeclaradosNoTurno.length ? { itensDeclarados: itensDeclaradosNoTurno.map((u) => u.ref) } : {}) } } : {}),
         // Task 11 (R11/§3.4): `{ msTotal, degradado, porAnel: { <ring>: { enviados, respondidos,
         // ms, degradado, mudancas } } }` — mesmo valor entregue a `config.aoMontar` (ver

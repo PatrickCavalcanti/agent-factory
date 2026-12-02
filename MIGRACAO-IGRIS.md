@@ -497,3 +497,12 @@ A `0.4.3` traz um campo novo e opcional e **mais nada**. **O Igris não muda:** 
   o uso do Igris vem das funções que o modelo executa e do que ele declara. Só interessa a host de protocolo `nativo` com
   conhecimento na cauda (o Ariadne).
 - Peers: não mudaram.
+
+## 13. De `0.4.3` para `0.4.4`: o modelo marca o uso no protocolo `nativo`
+
+A `0.4.4` traz um campo novo e opcional e **mais nada**. **O Igris não muda:** sem o campo o turno é o da `0.4.3`, byte a byte
+(`test/compat-sem-conhecimento.test.js`). O porquê está em `orquestrador/CAPACIDADES.md` §13.6.
+
+- **`declaracaoDeUso` (opcional).** Só no protocolo `nativo` (R20). **O Igris não precisa dele:** no envelope o modelo já declara
+  em `_contribuicoes_usadas`.
+- Peers: não mudaram.
