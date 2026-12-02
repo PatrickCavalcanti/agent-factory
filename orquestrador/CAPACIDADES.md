@@ -960,7 +960,8 @@ capacidade de conhecimento existe para evitar.
 - o modelo o **declarou** em `_contribuicoes_usadas` pelo nome exposto (só com `despejo.comportamento` e como na
   habilidade: vale se o item estava ao alcance dele neste turno, no system ou na cauda). A saída do turno traz
   `comportamento.itensDeclarados` (só quando há).
-- o **host informou** que o turno o usou (`usoInformadoPeloHost`, 0.4.3; abaixo).
+- o **host informou** que o turno o usou (`usoInformadoPeloHost`, 0.4.3; abaixo);
+- o modelo o **marcou** pela função de declaração de uso, no protocolo `nativo` (`declaracaoDeUso`, 0.4.4; abaixo).
 
 A capacidade de conhecimento inteira também conta como em uso enquanto a chave ou o fato a carregarem, mesmo sem item.
 **Desde a 0.4.2 a capacidade de ação carregada pela chave ou pelo fato também conta**, com a mesma regra: enquanto o host a
@@ -994,6 +995,24 @@ estava na cauda e foi informado sobe ao system no turno seguinte, e a capacidade
 
 O argumento `turno` é `{ numero, operacoes }`: o número é o mesmo `turno` do `aoMontar` e `operacoes` são as do turno (para o host
 conferir o que o modelo executou).
+
+**Declaração de uso pelo modelo no `nativo` (0.4.4, `declaracaoDeUso`).** O uso informado pelo host cobre o que o host sabe
+calcular (no Ariadne, o código gravado). Onde ele não sabe, quem sabe é o modelo. Com `declaracaoDeUso: true` (ou
+`{ nome?, descricao? }`) a fábrica registra uma função de controle (nome padrão `marcar_uso`), anunciada junto das meta-tools,
+em que o modelo diz quais itens de conhecimento do contexto do turno ele seguiu, pelo nome exposto. É o `_contribuicoes_usadas`
+do envelope para o protocolo que não tem envelope, e segue as mesmas regras:
+
+- só conta item que estava ao alcance do modelo neste turno (system, cauda ou trazido no turno) e que o `can` permite; a função
+  responde na hora o que marcou e o que ignorou, com o motivo;
+- no fecho, os marcados entram por `itensDeclarados`, como a declaração do envelope: o item da cauda sobe ao system no turno
+  seguinte; turno cancelado não conta;
+- marcar é opcional para o modelo: se ele esquecer, o item sai pelo despejo e volta quando a chave, o fato, a semântica ou o
+  pedido pelo nome o trouxerem de novo;
+- soma-se ao uso informado pelo host (os dois entram no mesmo registro de uso);
+- só no protocolo `nativo`, com capacidade de conhecimento e com o despejo ligado; recusa R20 (`REGRAS.md`).
+
+A descrição padrão da função é de `src/declaracao-de-uso.js`; o host pode trocar nome e descrição (texto do host, na língua
+e nas regras dele).
 
 **Quem não sai.** Piso nunca (nem o texto-base, nem os fixos); `sticky: true` e `evictAfterIdleTurns: null` valem para o
 item como para a capacidade; um número em `evictAfterIdleTurns` troca o `x` dos itens daquela capacidade; o item `fixo`

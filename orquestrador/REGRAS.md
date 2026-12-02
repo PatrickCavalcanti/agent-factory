@@ -213,6 +213,13 @@ item.
   (a função lança, resultado que não é lista, referência desconhecida, fora do alcance ou negada pelo `can`) **não** é
   recusa: vai para `renderErrors` e o turno segue.
 
+- **R20 — `declaracaoDeUso` inválida ou sem onde valer** (`src/declaracao-de-uso.js`, 0.4.4). A montagem recusa: valor que
+  não é `true` nem `{ nome?, descricao? }` (ou com outra chave), nome que não é nome de função, descrição vazia, protocolo que
+  não é `nativo` (no envelope o modelo já declara em `_contribuicoes_usadas`; no `fence` a função não é anunciada), nenhuma
+  capacidade de conhecimento (não há item para marcar), despejo desligado (marcar não mudaria nada e a função só custaria
+  texto) e nome já usado por meta-tool, função ou item. Marcação inválida em tempo de turno **não** é recusa: a função
+  devolve os ignorados com o motivo e o turno segue.
+
 A R9 **não muda**: ela e o índice de capacidades olham só capacidade de ação (`foraDoPisoComFuncao` ignora a de
 conhecimento); o índice de conhecimento tem a condição dele (há item listável ou capacidade de conhecimento fora do piso)
 e não é recusado quando vazio, porque só existe quando há o que listar.

@@ -3,6 +3,24 @@
 Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versões por tag `vX.Y.Z`,
 consumidas por `git+https://github.com./PatrickCavalcanti/agent-factory.git#semver:^X.Y.Z`.
 
+## [0.4.4] — 2026-12-02
+
+**O modelo pode marcar o que usou também no protocolo `nativo`.** No envelope ele declara o uso em `_contribuicoes_usadas`; no
+`nativo` não havia como, e o único gesto que contava era pedir o item pelo nome. Campo novo e opcional; sem ele nada muda.
+
+### Adicionado
+
+- **`config.declaracaoDeUso: true | { nome?, descricao? }`** (opcional, `src/declaracao-de-uso.js`). Registra uma função de
+  controle (nome padrão `marcar_uso`), anunciada junto das meta-tools, em que o modelo diz quais itens de conhecimento do contexto
+  deste turno ele seguiu (`itens`: nomes expostos). A função responde na hora `{ ok, marcados, ignorados? }` (ignorado: não é item,
+  fora do contexto do turno, negado pelo `can`). No fecho do turno os marcados entram pelo caminho do `_contribuicoes_usadas`
+  (`itensDeclarados`): o item da cauda marcado sobe ao system no turno seguinte. Turno cancelado não conta. A saída do turno ganha
+  `declaracaoDeUso: { itens: [refs] }` (só com o campo). Marcar é opcional para o modelo: sem marcar, o item sai pelo despejo e
+  volta quando for preciso. Recusa **R20** (`REGRAS.md`): valor inválido, protocolo que não é `nativo`, sem capacidade de
+  conhecimento, sem despejo, nome já usado. **Sem o campo o turno é byte a byte o de antes** (nenhum valor de
+  `test/compat-sem-conhecimento.snapshot.json` mudou). `test/declaracao-de-uso-no-nativo.test.js` (8 testes). Detalhe:
+  `orquestrador/CAPACIDADES.md` §13.6 e `orquestrador/ARCHITECTURE.md` §3.
+
 ## [0.4.3] — 2026-12-02
 
 **O host pode informar, ao fim do turno, o que o turno usou.** O item de conhecimento que a semântica traz vai para a cauda e só
