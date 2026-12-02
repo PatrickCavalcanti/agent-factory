@@ -3,6 +3,29 @@
 Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versões por tag `vX.Y.Z`,
 consumidas por `git+https://github.com./PatrickCavalcanti/agent-factory.git#semver:^X.Y.Z`.
 
+## [0.4.2] — 2026-12-02
+
+**A capacidade de ação carregada pela chave ou pelo fato conta como em uso para o despejo.** Antes só o conhecimento contava
+(`CAPACIDADES.md` §13.6). A capacidade de ação carregada pela chave saía depois de `x` mensagens sem uso do modelo e a chave a
+recarregava no turno seguinte: uma ida e volta que reescreve o prefixo do cache a cada ciclo, para um texto que o host disse que
+queria. Agora a chave que a carrega a segura: quando a chave sai, o relógio de `x` começa da última vez em que ela a segurou, e o que
+a chave trouxe **neste** turno não sai nele (`protecaoDoDespejo`). É a mesma regra do conhecimento, sem opção nova.
+
+### Mudado
+
+- `index.js`: `emUsoPorCarga` deixou de filtrar por capacidade de conhecimento; toda capacidade que a chave ou o fato carregou
+  entra (com `ref` nulo, a capacidade inteira). Só tem efeito com o despejo ligado (`usadasDoTurno` e `protecaoDoDespejo` só rodam
+  nele): **host sem `cargaPorChave`/`cargaPorFato` ou sem despejo roda byte a byte como na 0.4.1.**
+- Valor gravado de compatibilidade que mudou, e só ele: em `test/compat-sem-conhecimento.snapshot.json`, o campo `estado` do `v040`
+  das variantes `chavesCauda` e `chavesCaudaVolatil` (carga por chave + despejo com cauda; 18 valores: 3 protocolos x 2 variantes x 3
+  pedidos). O registro de uso do despejo, que vai no estado, passa a guardar o `ultimoUso` da capacidade carregada pela chave.
+  `system`, mensagens, requisições, retornos, erros e eventos dessas variantes seguem iguais, e os `v030` não foram regravados.
+
+### Adicionado
+
+- `test/carga-por-chave-acao-conta-como-uso.test.js` (6 testes): a capacidade de ação segurada pela chave ou pelo fato não sai sem
+  uso; solta, sai só depois de `x`; a que nenhuma chave segura segue saindo.
+
 ## [0.4.1] — 2026-11-28
 
 **Capacidade de ação carregada na parte volátil.** Opt-in: host que não declara `capacidadesCarregadas` roda o turno da

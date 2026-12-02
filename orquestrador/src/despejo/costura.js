@@ -46,9 +46,9 @@ export function sobeJuntoNaEntrada({ cauda, capacidades, carregados }) {
 
 /**
  * Proteção do despejo (spec §5): do que `descartaveis` marcou, sai só o que o turno não acabou de pedir.
- * - O que a chave ou o fato trouxe NESTE turno (`emUsoPorCarga`, só conhecimento) não sai: o registro só vê o uso até o
- *   turno anterior, e um item parado há muito que a chave acaba de pedir de novo seria despejado no mesmo turno em que
- *   o host o determinou.
+ * - O que a chave ou o fato trouxe NESTE turno (`emUsoPorCarga`: item, capacidade de conhecimento e, desde a 0.4.2, capacidade
+ *   de ação) não sai: o registro só vê o uso até o turno anterior, e um item ou capacidade parado há muito que a chave
+ *   acaba de pedir de novo seria despejado no mesmo turno em que o host o determinou.
  * - O loop do Jev trouxe a ref NESTE turno (executada, `paraOModelo`, intenção) ou é acompanhante DESSAS refs: o
  *   registro só vê o uso até o turno anterior, e despejar deixaria o modelo sem o manual que acabou de ganhar. Entram
  *   só as refs do loop — o pino da `fixa` (`tools.hydrate`) faria a acompanhante parecer "do loop" e a capacidade
@@ -105,8 +105,8 @@ export function caudaDoTurnoComHerdada({ continuacaoCurta, estadoDoDespejo, prop
 /**
  * Uso do turno (spec §4.2): o que o MODELO executou (`usosDoTurno`) mais o que ele carregou por `load_capability`
  * (conta como uso mesmo que a função já viesse na seleção) e, desde a 0.4.0, o que a chave ou o fato do host TROUXE neste
- * turno (`emUsoPorCarga`): o item e a capacidade de conhecimento que o host determina continuam valendo enquanto ele os
- * determinar, e por isso não envelhecem para o despejo. `ref` nulo = a capacidade inteira (sem item).
+ * turno (`emUsoPorCarga`): o item, a capacidade de conhecimento e (0.4.2) a capacidade de ação que o host determina
+ * continuam valendo enquanto ele os determinar, e por isso não envelhecem para o despejo. `ref` nulo = a capacidade inteira (sem item).
  * @param {{ operacoes: any[], recusadas?: Set<string>, nomeParaRef: Map<string, string>,
  *   carregadasPeloModelo?: Array<{ ref: string, capId: string }>,
  *   emUsoPorCarga?: Array<{ ref: string | null, capId: string }> }} e

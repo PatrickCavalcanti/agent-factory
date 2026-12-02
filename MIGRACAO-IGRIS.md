@@ -474,3 +474,15 @@ A `0.4.1` acrescenta uma opção, `capacidadesCarregadas`, e **mais nada**. **O 
   `id: 'sys'` (deve ser igual) e a de `id: 'sys-volatil'` (leva as capacidades carregadas); o `console.warn` do aviso S-1
   não deve aparecer com as prioridades padrão.
 - Peers: `@okds/kairos` `>=0.840.261021 <0.842.0` e `genos-orchestrator` `^0.3.12`. Não mudaram.
+
+## 11. De `0.4.1` para `0.4.2`: a capacidade de ação carregada pela chave conta como uso
+
+A `0.4.2` muda uma regra do despejo e **mais nada**. **O Igris não muda:** o Igris não usa `cargaPorChave` nem `cargaPorFato`
+(conferido em 2026-12-02: `grep` em `e:\Projetos\Igris`, fora de `node_modules`, não acha nenhum dos dois), e sem elas, ou sem o despejo, o turno é o da `0.4.1`, byte a byte (`test/compat-sem-conhecimento.test.js`).
+O porquê está em `orquestrador/CAPACIDADES.md` §13.6.
+
+- **O que muda.** Com o despejo ligado, a capacidade de ação que a chave ou o fato carrega deixa de sair por falta de uso do
+  modelo enquanto o host a carregar. Antes ela saía depois de `x` mensagens e a chave a recarregava no turno seguinte.
+- **O que o Igris confere, se um dia usar carga por chave com despejo:** que a capacidade carregada pela chave permanece no
+  system entre turnos sem uso; o `estado` do despejo guarda `ultimoUso` dela.
+- Peers: não mudaram.

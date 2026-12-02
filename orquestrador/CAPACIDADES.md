@@ -366,6 +366,10 @@ prompt acumulado continua. No turno trivial a chave é calculada e publicada do 
 dependem do texto), mas, como o `carregar` das fontes, a capacidade só ganha manual no primeiro turno com
 `discover` de verdade — turno trivial não hidrata nada.
 
+**Despejo (0.4.2).** Com o despejo ligado, a capacidade que a chave carrega conta como em uso enquanto a chave a carregar (§13.6):
+o despejo não a tira só porque o modelo não chamou nenhuma função dela, e o relógio de `x` começa da última vez em que a chave a
+segurou. Sem isso a capacidade saía e a própria chave a recarregava no turno seguinte, reescrevendo o cache.
+
 **Por que existe.** O host sabe pelo trabalho o que é útil: numa tela com relatório o olho e o relatório
 importam; num pedido com anexos, os anexos. Nada disso deve depender de a frase do usuário casar com o texto
 semântico da capacidade. A chave é determinística; o ranking não é.
@@ -588,7 +592,7 @@ números) é parâmetro.
 Isto vale para quem tem **texto de regra ou de manual que o modelo precisa ler, mas não executar**: padrões de
 tela, formato de relatório, documentação de componente. Sem `tipo: 'conhecimento'` e sem `itens`, nada muda: o
 prompt e os retornos são os de antes, byte a byte (`test/compat-sem-conhecimento.test.js` compara, com valores gravados
-na 0.3.0, o system, as mensagens, as requisições, os retornos, os erros, os eventos e o estado, nos três protocolos). A única exceção é a carga por chave com a cauda ligada, onde o que a chave carrega passa a ir direto ao system (§9.1, §13.4).
+na 0.3.0, o system, as mensagens, as requisições, os retornos, os erros, os eventos e o estado, nos três protocolos). As únicas exceções são a carga por chave com a cauda ligada, onde o que a chave carrega passa a ir direto ao system (§9.1, §13.4), e, desde a 0.4.2, a carga por chave ou por fato com o despejo ligado, onde a capacidade de ação carregada passa a contar como em uso (§13.6).
 
 **O problema.** Uma regra que não serve a TODO trabalho já entra por chave, pela semântica ou a pedido. Mas
 só a *capacidade inteira* sabia entrar assim, e só se tivesse função. O host que queria "carregar a regra do
@@ -957,8 +961,13 @@ capacidade de conhecimento existe para evitar.
   `comportamento.itensDeclarados` (só quando há).
 
 A capacidade de conhecimento inteira também conta como em uso enquanto a chave ou o fato a carregarem, mesmo sem item.
-**Só conhecimento** entra nesta conta: a capacidade de ação carregada pela chave continua sem contar como uso para o
-despejo (a única mudança da chave sobre a ação é o lugar do texto, §9.1).
+**Desde a 0.4.2 a capacidade de ação carregada pela chave ou pelo fato também conta**, com a mesma regra: enquanto o host a
+carrega ela não envelhece; quando a chave sai, o relógio de `x` começa da última vez em que ela a segurou; o que a chave trouxe
+neste turno não sai nele. Antes (0.4.0 e 0.4.1) só o conhecimento entrava nesta conta, e a ação carregada pela chave saía depois
+de `x` mensagens sem uso do modelo e voltava no turno seguinte pela própria chave: o texto saía do system, a chave o pedia de novo,
+e cada volta reescrevia o prefixo do cache. Quem decidiu que a capacidade deve estar lá foi o host, então não cabe ao despejo
+tirá-la enquanto ele a determinar. Só tem efeito com o despejo ligado; sem `cargaPorChave`/`cargaPorFato` ou sem despejo nada muda.
+A capacidade de ação carregada só pelo ranking ou por `load_capability` segue como sempre: sai depois de `x` sem uso do modelo.
 
 **Quem não sai.** Piso nunca (nem o texto-base, nem os fixos); `sticky: true` e `evictAfterIdleTurns: null` valem para o
 item como para a capacidade; um número em `evictAfterIdleTurns` troca o `x` dos itens daquela capacidade; o item `fixo`

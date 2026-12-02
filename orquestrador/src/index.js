@@ -3399,10 +3399,12 @@ export function criarOrquestrador(config) {
       : null;
     const capacidadesDaCargaDoTurno = cargaDoTurno?.capacidades ?? [];
     const refsDeItemDaCargaDoTurno = cargaDoTurno?.refsDeItem ?? [];
-    // O que a chave e o fato seguraram neste turno conta como USO para o despejo (só conhecimento): o item e a capacidade
-    // que o host determina não envelhecem enquanto ele os determinar. Capacidade de ação fica como estava.
+    // O que a chave e o fato seguraram neste turno conta como USO para o despejo: o item, a capacidade de conhecimento e
+    // (desde a 0.4.2) a capacidade de AÇÃO que o host determina não envelhecem enquanto ele os determinar. Sem isto a
+    // capacidade de ação saía depois de `x` mensagens e a chave a recarregava no turno seguinte (ida e volta que reescreve
+    // o cache). Só tem efeito com o despejo ligado (`usadasDoTurno` e `protecaoDoDespejo` só rodam nele).
     const emUsoPorCarga = [
-      ...capacidadesDaCargaDoTurno.filter((capId) => conhecimentoPorId.has(capId)).map((capId) => ({ ref: null, capId })),
+      ...capacidadesDaCargaDoTurno.map((capId) => ({ ref: null, capId })),
       ...refsDeItemDaCargaDoTurno.map((ref) => ({ ref, capId: ref.split('/')[0] })),
     ];
     for (const c of contribuicoesSemanticas) {

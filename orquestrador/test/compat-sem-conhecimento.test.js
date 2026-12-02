@@ -28,6 +28,11 @@ import { systemVazio } from '../src/prompt-builder.js';
  * DOIS valores: `v030` (medido na 0.3.0 e NUNCA regravado) e `v040` (o de hoje). O teste confere o `v040` e confere que a
  * diferença para o `v030` está só no que a DA2 explica (system, mensagens, requisições e estado: o texto muda de lugar);
  * retornos de ferramenta, erros e eventos não mudam.
+ *
+ * 0.4.2: a capacidade de ação carregada pela chave passou a contar como uso para o despejo (CAPACIDADES.md §13.6). Só o
+ * campo `estado` (o registro de uso do despejo guarda o `ultimoUso` da capacidade) mudou, e só nas variantes com carga
+ * por chave + despejo (`chavesCauda`, `chavesCaudaVolatil`); system, mensagens, requisições, retornos, erros e eventos
+ * seguem iguais. Os `v040` dessas duas variantes foram regravados; os `v030` não.
  */
 
 const arquivoSnapshot = path.join(path.dirname(fileURLToPath(import.meta.url)), 'compat-sem-conhecimento.snapshot.json');
