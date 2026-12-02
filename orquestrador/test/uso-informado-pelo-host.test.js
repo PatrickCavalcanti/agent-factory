@@ -107,3 +107,23 @@ test('R19: valor que não é função recusa a montagem', async () => {
   const { o } = montarConhecimento({ protocolo: 'nativo', capacidades: [AGENDA, GUIA], extra: { usoInformadoPeloHost: ['guia/a'] } });
   await assert.rejects(o.executarTurno({ texto: SEM_RELACAO, estado: ESTADO_INICIAL, ctx: {} }), /R19/);
 });
+
+test('aoMontar traz a cauda do turno com o despejo ligado, para o host devolver só o que o turno recebeu; sem despejo, não traz', async () => {
+  const montagens = [];
+  const { o } = montarConhecimento({
+    protocolo: 'nativo', capacidades: [AGENDA, GUIA],
+    extra: { despejo: { cauda: true, despejo: true, x: 2, pausaMin: 0 }, aoMontar: (m) => montagens.push(m) },
+  });
+  await o.executarTurno({ texto: SEMANTICA, estado: ESTADO_INICIAL, ctx: {} });
+  await o.fechar();
+  const cauda = montagens.at(-1).cauda;
+  assert.ok(Array.isArray(cauda), 'a cauda veio');
+  const refs = cauda.flatMap((c) => c.funcoes.filter((f) => f.temManual).map((f) => f.ref));
+  assert.ok(refs.includes('guia/tool/a'), `o item da semântica está na cauda: ${JSON.stringify(refs)}`);
+
+  const semDespejo = [];
+  const { o: o2 } = montarConhecimento({ protocolo: 'nativo', capacidades: [AGENDA, GUIA], extra: { aoMontar: (m) => semDespejo.push(m) } });
+  await o2.executarTurno({ texto: SEMANTICA, estado: ESTADO_INICIAL, ctx: {} });
+  await o2.fechar();
+  assert.equal(semDespejo.at(-1).cauda, undefined);
+});

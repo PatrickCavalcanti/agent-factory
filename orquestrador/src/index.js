@@ -5092,6 +5092,10 @@ export function criarOrquestrador(config) {
         ...(config.cargaPorChave ? { cargaPorChave: cargaDoTurno.porChave } : {}),
         // Carga por fato: as referências que o fato do turno carregou (só com `config.cargaPorFato`).
         ...(config.cargaPorFato ? { cargaPorFato: cargaDoTurno.porFato } : {}),
+        // Uso informado pelo host (0.4.3): a cauda DESTE turno (o que o modelo recebe fora do system), na forma de
+        // `capacidadesAcumuladas`. Só com o despejo ligado. Serve ao host para devolver em `usoInformadoPeloHost` só o que o
+        // turno recebeu (system ou cauda), sem cair em "fora do alcance".
+        ...(despejoLigado ? { cauda: caudaDoTurno.map((c) => ({ id: c.id, funcoes: c.funcoes.map((f) => ({ nome: f.nome, ref: f.ref, temManual: Boolean(f.manual) })) })) } : {}),
         // Tetos por tipo: o que o teto de funções e o de itens (por tamanho) cortaram neste turno (só com conhecimento).
         ...(tetosDoTurno ? { conhecimento: tetosDoTurno } : {}),
         // Corte de função: as decisões deste turno (só com `config.corteDeFuncao`).

@@ -988,7 +988,9 @@ estava na cauda e foi informado sobe ao system no turno seguinte, e a capacidade
 - turno cancelado não lê o campo;
 - funciona em qualquer protocolo e sem `despejo.comportamento`, mas só tem efeito com o despejo ligado (`cauda` ou `despejo`);
   sem o campo, o turno é byte a byte o de antes;
-- recusa R19 na montagem se o valor não for função (`REGRAS.md`).
+- recusa R19 na montagem se o valor não for função (`REGRAS.md`);
+- com o despejo ligado, `aoMontar` traz `cauda` (na forma de `capacidadesAcumuladas`): com ela e com `capacidadesAcumuladas` o host
+  sabe o que o turno recebeu e devolve só isso.
 
 O argumento `turno` é `{ numero, operacoes }`: o número é o mesmo `turno` do `aoMontar` e `operacoes` são as do turno (para o host
 conferir o que o modelo executou).
