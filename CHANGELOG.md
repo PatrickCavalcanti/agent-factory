@@ -3,6 +3,27 @@
 Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versões por tag `vX.Y.Z`,
 consumidas por `git+https://github.com./PatrickCavalcanti/agent-factory.git#semver:^X.Y.Z`.
 
+## [0.4.3] — 2026-12-02
+
+**O host pode informar, ao fim do turno, o que o turno usou.** O item de conhecimento que a semântica traz vai para a cauda e só
+sobe ao system se for usado; no protocolo `nativo` o modelo não tem como declarar o uso, e a regra que ele leu e aplicou sumia no
+turno seguinte. Campo novo e opcional; sem ele nada muda.
+
+### Adicionado
+
+- **`config.usoInformadoPeloHost: (ctx, turno) => string[] | Promise<string[]>`** (opcional). Lido ao fim do turno, devolve
+  referências `<capacidade>` ou `<capacidade>/<item>` que o host sabe que o turno usou. Contam como uso no registro do despejo,
+  pelo caminho do que o modelo declara em `_contribuicoes_usadas`: o item que estava na cauda e foi informado sobe ao system no
+  turno seguinte. **Por que:** o item trazido pela semântica só sobe se for "usado", e a declaração do modelo só existe no
+  protocolo de envelope com `despejo.comportamento`; no protocolo `nativo` (o chat do Ariadne) a regra que o modelo leu e aplicou
+  sumia no turno seguinte. Só vale referência que estava ao alcance do modelo no turno (system ou cauda) e que o `can` permite;
+  erro, resultado que não é lista e referência desconhecida, fora do alcance ou negada vão para `renderErrors`
+  (`ref: 'usoInformadoPeloHost'`) e o turno segue; turno cancelado não lê. Qualquer protocolo; só tem efeito com o despejo ligado.
+  **Sem o campo o turno é byte a byte o de antes** (nenhum valor de `test/compat-sem-conhecimento.snapshot.json` mudou).
+  Recusa **R19** (`REGRAS.md`) se não for função. Com o despejo ligado, `aoMontar` traz também `cauda` (o que o modelo recebe fora do system neste turno, na forma de
+  `capacidadesAcumuladas`), para o host devolver só o que o turno recebeu. `test/uso-informado-pelo-host.test.js` (12 testes). Detalhe:
+  `orquestrador/CAPACIDADES.md` §13.6 e `orquestrador/ARCHITECTURE.md` §3.
+
 ## [0.4.2] — 2026-12-02
 
 **A capacidade de ação carregada pela chave ou pelo fato conta como em uso para o despejo.** Antes só o conhecimento contava

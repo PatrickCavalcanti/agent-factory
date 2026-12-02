@@ -37,7 +37,7 @@ import { textoDoItem, textoDaCapacidade, semLinhaDeExecucao, textoNaoDisponivel,
 import { contribuicaoDoIndiceDeCapacidades, foraDoPisoComFuncao } from './indice-de-capacidades.js';
 import { contribuicaoDoIndiceDeConhecimento } from './conhecimento/indice.js';
 import { validarCargaPorChave } from './carga-por-chave.js';
-import { resolverCarga } from './conhecimento/carga.js';
+import { resolverCarga, normalizarRefDeCarga } from './conhecimento/carga.js';
 import { conferirTetoDoSystem, validarTetoDoSystem } from './teto-do-system.js';
 import { registrarCasoDoTurno, refsPorNomeChamado } from './registro-de-casos.js';
 import { normalizarCorte, validarCorteDeFuncao, embrulharRefinadorDeTool, carregadasNoInicioDoTurno } from './corte-de-funcao.js';
@@ -200,6 +200,15 @@ const ID_AVISO_DE_PRAZO = 'aviso-de-prazo';
  *   é lista e referência desconhecida vão para `renderErrors` (`ref: 'cargaPorFato'`) e o turno segue. `requires` do item e
  *   da capacidade valem (`can`). Recusa R15 (não é função) e R16 (sem capacidade de conhecimento). `aoMontar` e o retorno
  *   trazem `cargaPorFato: string[]`. Ver CAPACIDADES.md §13.4.
+ * @property {(ctx: any, turno: { numero: number, operacoes: any[] }) => string[] | Promise<string[]>} [usoInformadoPeloHost]
+ *   USO INFORMADO PELO HOST (0.4.3): lido ao FIM do turno, devolve as referências (`<capacidade>` ou `<capacidade>/<item>`)
+ *   que o host sabe que o turno usou e o modelo não declarou nem pediu pelo nome (no Ariadne com protocolo `nativo`: a regra
+ *   que o modelo leu e aplicou). Conta como uso no registro do despejo, com a regra do `load_capability`: o item que estava
+ *   na cauda e foi informado sobe ao system no turno seguinte. Só vale referência que estava ao alcance do modelo neste
+ *   turno (no system ou na cauda) e que o `can` permite; erro, resultado que não é lista e referência desconhecida, fora do
+ *   alcance ou negada vão para `renderErrors` (`ref: 'usoInformadoPeloHost'`) e o turno segue. Turno cancelado não lê. Só
+ *   tem efeito com `despejo` ligado, em qualquer protocolo. Recusa R19 (não é função). `turno.numero` é o mesmo `turno` do `aoMontar` e
+ *   `turno.operacoes` as operações dele. Ver CAPACIDADES.md §13.6.
  * @property {{ prioridade?: number, prioridadeDoPiso?: number, prioridadeDoIndice?: number, classe?: 'estavel'|'volatil', classeDoPiso?: 'estavel'|'volatil', classeDoIndice?: 'estavel'|'volatil', tetoSemantico?: number, cabecalhoDoIndice?: string }} [conhecimento]
  *   CONFIGURAÇÃO DA CAPACIDADE DE CONHECIMENTO (0.4.0). O LUGAR e a CLASSE de cada bloco no prompt (índice, guias de piso,
  *   guias carregados) são do host; a fábrica traz o padrão (`prioridadeDasCapacidades` − 0,4 / + 0,25 / + 0,5; índice e
@@ -1915,6 +1924,14 @@ export function criarOrquestrador(config) {
         for (const aviso of avisosDeClasseDoConhecimento(normalizarConhecimento(config.conhecimento, { prioridadeDasCapacidades: config.prioridadeDasCapacidades }))) {
           console.warn(`[orquestrador] ${aviso}`);
         }
+      }
+      // Uso informado pelo host (0.4.3): R19. O campo é lido ao fim de cada turno; valor que não é função nunca seria lido e
+      // o host acharia que o uso chega ao despejo.
+      if (config.usoInformadoPeloHost !== undefined && typeof config.usoInformadoPeloHost !== 'function') {
+        throw new Error(
+          'R19: `usoInformadoPeloHost` deve ser uma função (ctx, turno) => lista de referências (`<capacidade>` ou '
+          + '`<capacidade>/<item>`). Um valor que não é função nunca seria lido, e o uso que o host sabe ficaria fora do despejo.',
+        );
       }
       // Capacidades de ação carregadas (0.4.1): R18 (valor fora do domínio e empate de prioridade) e o aviso S-1. Só roda para
       // quem declara o campo; sem ele não há o que conferir.
@@ -5075,6 +5092,10 @@ export function criarOrquestrador(config) {
         ...(config.cargaPorChave ? { cargaPorChave: cargaDoTurno.porChave } : {}),
         // Carga por fato: as referências que o fato do turno carregou (só com `config.cargaPorFato`).
         ...(config.cargaPorFato ? { cargaPorFato: cargaDoTurno.porFato } : {}),
+        // Uso informado pelo host (0.4.3): a cauda DESTE turno (o que o modelo recebe fora do system), na forma de
+        // `capacidadesAcumuladas`. Só com o despejo ligado. Serve ao host para devolver em `usoInformadoPeloHost` só o que o
+        // turno recebeu (system ou cauda), sem cair em "fora do alcance".
+        ...(despejoLigado ? { cauda: caudaDoTurno.map((c) => ({ id: c.id, funcoes: c.funcoes.map((f) => ({ nome: f.nome, ref: f.ref, temManual: Boolean(f.manual) })) })) } : {}),
         // Tetos por tipo: o que o teto de funções e o de itens (por tamanho) cortaram neste turno (só com conhecimento).
         ...(tetosDoTurno ? { conhecimento: tetosDoTurno } : {}),
         // Corte de função: as decisões deste turno (só com `config.corteDeFuncao`).
@@ -5541,12 +5562,48 @@ export function criarOrquestrador(config) {
             declaradasNoTurno,
           )
           : [];
+        // Uso informado pelo host (0.4.3): referência que o host sabe que o turno usou. Mesma regra do que o modelo declarou:
+        // só conta o que estava ao alcance dele (system ou cauda) e o `can` permite. Erro vai a `renderErrors`, turno segue.
+        const informadasItens = [];
+        const informadasCaps = [];
+        if (typeof config.usoInformadoPeloHost === 'function' && resultado?.type !== 'cancelled') {
+          const erroDoUso = (error) => renderErrors.push({ ref: 'usoInformadoPeloHost', error });
+          let bruto = [];
+          try {
+            const devolvido = await config.usoInformadoPeloHost(ctx, { numero: estadoAnterior.turno, operacoes });
+            if (Array.isArray(devolvido)) bruto = devolvido;
+            else erroDoUso('devolveu algo que não é uma lista de referências');
+          } catch (erro) {
+            erroDoUso(String(erro?.message ?? erro));
+          }
+          const aoAlcance = [...acumulacao.system.capacidades, ...caudaDoTurno];
+          const refsDeItemAoAlcance = new Set(aoAlcance.flatMap((c) => c.funcoes.filter((f) => f.manual).map((f) => f.ref)).filter((ref) => ehItemDeConhecimento(ref)));
+          const capsAoAlcance = new Set(aoAlcance.map((c) => c.id));
+          for (const informada of bruto) {
+            const f = normalizarRefDeCarga(informada);
+            if (!f) { erroDoUso(`referência mal escrita: ${typeof informada === 'string' ? informada : typeof informada}`); continue; }
+            const cap = conhecimentoPorId.get(f.capId) ?? capacidadePorId.get(f.capId);
+            if (!cap) { erroDoUso(`capacidade desconhecida: ${f.capId}`); continue; }
+            if (f.itemId !== null) {
+              const item = itensDe(cap).find((i) => i.id === f.itemId);
+              if (!item || !conhecimentoPorId.has(f.capId)) { erroDoUso(`item desconhecido: ${informada}`); continue; }
+              const ref = `${f.capId}/tool/${f.itemId}`;
+              if (!itemPodeParaOHost(cap, item, ctx)) { erroDoUso(`negada pelo host: ${informada}`); continue; }
+              if (!refsDeItemAoAlcance.has(ref)) { erroDoUso(`fora do alcance do modelo neste turno: ${informada}`); continue; }
+              if (!informadasItens.some((u) => u.ref === ref)) informadasItens.push({ ref, capId: f.capId });
+            } else {
+              if (!capPodeParaOHost(cap, ctx)) { erroDoUso(`negada pelo host: ${informada}`); continue; }
+              if (!capsAoAlcance.has(f.capId)) { erroDoUso(`fora do alcance do modelo neste turno: ${informada}`); continue; }
+              if (!informadasCaps.some((u) => u.capId === f.capId)) informadasCaps.push({ ref: null, capId: f.capId });
+            }
+          }
+        }
         ({ usadas, usadasRefs, usadasCaps } = usadasDoTurno({
           operacoes,
           recusadas: recusadasNoTurno,
           nomeParaRef,
-          carregadasPeloModelo: [...carregadasPeloModelo, ...usadasDoJevDeclaradas, ...itensDeclaradosNoTurno],
-          emUsoPorCarga,
+          carregadasPeloModelo: [...carregadasPeloModelo, ...usadasDoJevDeclaradas, ...itensDeclaradosNoTurno, ...informadasItens],
+          emUsoPorCarga: [...emUsoPorCarga, ...informadasCaps],
         }));
       }
       const fechadoPeloModelo = comProvidersNoTurno(
