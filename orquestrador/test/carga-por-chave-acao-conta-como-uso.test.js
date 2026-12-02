@@ -54,14 +54,14 @@ async function conversa({ turnos, chavesDoTurno = () => ['k'], extra = {}, x = 2
   return { sistemas, resultados };
 }
 
-test('usadasDoTurno: a capacidade de ação carregada pela chave conta como uso da capacidade, sem promover função', () => {
+test('contrato (passa sem a correção) — usadasDoTurno: a capacidade de ação carregada pela chave conta como uso da capacidade, sem promover função', () => {
   const r = usadasDoTurno({ operacoes: [], nomeParaRef: new Map(), emUsoPorCarga: [{ ref: null, capId: 'agenda' }] });
   assert.deepEqual(r.usadas, [{ ref: null, capId: 'agenda' }]);
   assert.deepEqual([...r.usadasCaps], ['agenda']);
   assert.equal(r.usadasRefs.size, 0);
 });
 
-test('protecaoDoDespejo: a capacidade de ação que a chave trouxe neste turno não sai nele', () => {
+test('contrato (passa sem a correção) — protecaoDoDespejo: a capacidade de ação que a chave trouxe neste turno não sai nele', () => {
   const marcadosBrutos = { capacidades: ['agenda', 'outra'], funcoes: [] };
   const base = { marcadosBrutos, refsDoLoop: [], capacidades: [], sinalForte: () => false };
   assert.deepEqual(protecaoDoDespejo({ ...base, emUsoPorCarga: [{ ref: null, capId: 'agenda' }] }).marcados.capacidades, ['outra']);
@@ -89,10 +89,13 @@ test('a carga por fato também segura a capacidade de ação', async () => {
   for (const [i, s] of sistemas.entries()) assert.match(s, /MANUAL-AGENDA/, `turno ${i}`);
 });
 
-test('a capacidade que nenhuma chave segura segue saindo (sem regressão); a segurada fica', async () => {
+test('a capacidade carregada por uma chave que depois soltou sai pelo despejo; a que a outra chave segura fica', async () => {
   const { sistemas } = await conversa({
-    turnos: 8, x: 2, extra: { cargaPorChave: { k: ['agenda'] } },
+    turnos: 9, x: 2,
+    chavesDoTurno: (i) => (i < 2 ? ['k', 'j'] : ['k']),
+    extra: { catalogoDeChaves: ['k', 'j'], cargaPorChave: { k: ['agenda'], j: ['outra'] } },
   });
-  assert.match(sistemas[7], /MANUAL-AGENDA/);
-  assert.doesNotMatch(sistemas[7], /MANUAL-OUTRA/);
+  assert.match(sistemas[0], /MANUAL-OUTRA/, 'a chave j a carregou');
+  assert.doesNotMatch(sistemas[8], /MANUAL-OUTRA/, 'sem chave e sem uso, a outra saiu');
+  assert.match(sistemas[8], /MANUAL-AGENDA/, 'a que a chave k segura fica');
 });
