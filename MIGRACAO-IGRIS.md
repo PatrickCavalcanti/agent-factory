@@ -486,3 +486,14 @@ O porquê está em `orquestrador/CAPACIDADES.md` §13.6.
 - **O que o Igris confere, se um dia usar carga por chave com despejo:** que a capacidade carregada pela chave permanece no
   system entre turnos sem uso; o `estado` do despejo guarda `ultimoUso` dela.
 - Peers: não mudaram.
+
+## 12. De `0.4.2` para `0.4.3`: o host informa o uso do turno
+
+A `0.4.3` traz um campo novo e opcional e **mais nada**. **O Igris não muda:** sem o campo o turno é o da `0.4.2`, byte a byte
+(`test/compat-sem-conhecimento.test.js`). O porquê está em `orquestrador/CAPACIDADES.md` §13.6.
+
+- **`usoInformadoPeloHost` (opcional).** `(ctx, turno) => string[]`, lido ao fim do turno: o host diz quais capacidades ou itens
+  (`<capacidade>` ou `<capacidade>/<item>`) o turno usou, sem depender de `_contribuicoes_usadas`. **O Igris não precisa dele:**
+  o uso do Igris vem das funções que o modelo executa e do que ele declara. Só interessa a host de protocolo `nativo` com
+  conhecimento na cauda (o Ariadne).
+- Peers: não mudaram.

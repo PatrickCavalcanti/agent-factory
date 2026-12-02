@@ -207,6 +207,12 @@ item.
   `'volatil'` lança na criação do orquestrador, como a capacidade de conhecimento (o `diario` e a `lista-fixa` não têm onde
   pôr a seção).
 
+- **R19 — `usoInformadoPeloHost` que não é função** (`src/index.js`, 0.4.3). A montagem recusa. O porquê: o campo é lido
+  ao fim de cada turno; um valor que não é função (uma lista de referências, por exemplo) nunca seria lido, e o host
+  acharia que o uso que ele sabe chega ao despejo. É a mesma lógica da R15 para `cargaPorFato`. Erro em tempo de turno
+  (a função lança, resultado que não é lista, referência desconhecida, fora do alcance ou negada pelo `can`) **não** é
+  recusa: vai para `renderErrors` e o turno segue.
+
 A R9 **não muda**: ela e o índice de capacidades olham só capacidade de ação (`foraDoPisoComFuncao` ignora a de
 conhecimento); o índice de conhecimento tem a condição dele (há item listável ou capacidade de conhecimento fora do piso)
 e não é recusado quando vazio, porque só existe quando há o que listar.

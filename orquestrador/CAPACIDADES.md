@@ -429,7 +429,8 @@ cerca de 161 mil entraram sem nunca ser usadas (spec do Igris
   conta como uso do modelo; só vira uso se o modelo a **declarar** em `_contribuicoes_usadas` (linha
   `idsDeclaradosNoTurno` em [`ARCHITECTURE.md`](./ARCHITECTURE.md) §3; `src/despejo/comportamento.js:65-88`, `97-101`, `109-114`;
   `CHANGELOG.md` 0.2.4). Habilidade e memória sugeridas valem só no turno e sobem se o modelo as declarar
-  (`despejo.comportamento`; `src/despejo/comportamento.js:1-60`).
+  (`despejo.comportamento`; `src/despejo/comportamento.js:1-60`). Desde a 0.4.3 o **host** também pode informar o uso, ao fim do
+  turno, por `usoInformadoPeloHost` (para o protocolo que não tem `_contribuicoes_usadas`): §13.6.
 - **`fixa` e `acompanha` sobem junto.** Com a capacidade no system, as funções `fixa` dela sobem para o
   system, e as `acompanha` de uma função promovida (usada ou carregada) ou fixa sobem com ela. Não é
   transitivo: a acompanhante da acompanhante não sobe. Nunca traz capacidade para o system: a fixa de uma
@@ -959,6 +960,7 @@ capacidade de conhecimento existe para evitar.
 - o modelo o **declarou** em `_contribuicoes_usadas` pelo nome exposto (só com `despejo.comportamento` e como na
   habilidade: vale se o item estava ao alcance dele neste turno, no system ou na cauda). A saída do turno traz
   `comportamento.itensDeclarados` (só quando há).
+- o **host informou** que o turno o usou (`usoInformadoPeloHost`, 0.4.3; abaixo).
 
 A capacidade de conhecimento inteira também conta como em uso enquanto a chave ou o fato a carregarem, mesmo sem item.
 **Desde a 0.4.2 a capacidade de ação carregada pela chave ou pelo fato também conta**, com a mesma regra: enquanto o host a
@@ -968,6 +970,28 @@ de `x` mensagens sem uso do modelo e voltava no turno seguinte pela própria cha
 e cada volta reescrevia o prefixo do cache. Quem decidiu que a capacidade deve estar lá foi o host, então não cabe ao despejo
 tirá-la enquanto ele a determinar. Só tem efeito com o despejo ligado; sem `cargaPorChave`/`cargaPorFato` ou sem despejo nada muda.
 A capacidade de ação carregada só pelo ranking ou por `load_capability` segue como sempre: sai depois de `x` sem uso do modelo.
+
+**Uso informado pelo host (0.4.3, `usoInformadoPeloHost`).** O item da cauda só sobe ao system se foi "usado", e o uso do item
+é o pedido pelo nome, a carga por chave ou fato e a declaração em `_contribuicoes_usadas`. A declaração só existe no protocolo
+de envelope com `despejo.comportamento`. Um host com protocolo `nativo` (o chat do Ariadne) não tem como o modelo declarar, e
+a regra que o modelo leu e aplicou no turno sumia no turno seguinte: o item voltava à cauda e o modelo reescrevia sem ela. Quem
+sabe o que o turno usou é o host (no Ariadne, o componente que o código gravado passou a importar). O campo
+`usoInformadoPeloHost: (ctx, turno) => string[] | Promise<string[]>` é chamado **ao fim do turno** e devolve referências
+`<capacidade>` ou `<capacidade>/<item>`. Elas entram no registro de uso pelo mesmo caminho do que o modelo declarou: o item que
+estava na cauda e foi informado sobe ao system no turno seguinte, e a capacidade informada não envelhece. Regras:
+
+- só vale referência que estava **ao alcance do modelo neste turno** (no system ou na cauda), como a declaração do modelo: o
+  host não promove o que o modelo nunca viu;
+- o `can` do host vale (item ou capacidade negada não conta);
+- referência desconhecida, mal escrita, fora do alcance ou negada, resultado que não é lista e função que lança vão para
+  `renderErrors` (`ref: 'usoInformadoPeloHost'`) e o turno segue, como em `cargaPorFato`;
+- turno cancelado não lê o campo;
+- funciona em qualquer protocolo e sem `despejo.comportamento`, mas só tem efeito com o despejo ligado (`cauda` ou `despejo`);
+  sem o campo, o turno é byte a byte o de antes;
+- recusa R19 na montagem se o valor não for função (`REGRAS.md`).
+
+O argumento `turno` é `{ numero, operacoes }`: o número é o mesmo `turno` do `aoMontar` e `operacoes` são as do turno (para o host
+conferir o que o modelo executou).
 
 **Quem não sai.** Piso nunca (nem o texto-base, nem os fixos); `sticky: true` e `evictAfterIdleTurns: null` valem para o
 item como para a capacidade; um número em `evictAfterIdleTurns` troca o `x` dos itens daquela capacidade; o item `fixo`
