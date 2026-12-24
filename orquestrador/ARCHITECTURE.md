@@ -446,7 +446,7 @@ pendência interna do host `2026-09-19-orquestrador-de-chat-sobre-a-fabrica`):
 
 **Atualização 2026-09-19 (mesmo dia, spec seguinte): o decisor do chat existe, atrás de flag.** A
 linha "Jev decidindo hidratação/prefetch/descoberta" desta tabela, na versão anterior deste
-documento, ficou desatualizada no mesmo dia em que foi escrita — spec
+documento, ficou desatualizada no mesmo dia em que foi escrita — a
 spec interna do host `2026-09-19-jev-pelo-gateway-e-decisor-da-fabrica-design`
 acrescentou o gancho `aoDescobrir` (que era uma linha da tabela de contratos de §3 e hoje não existe mais; ver o histórico acima e a atualização de 2026-09-20) e ligou o Jev como decisor
 OPCIONAL da descoberta — atrás de `IGRIS_CHAT_FABRICA_DECISOR` (default ligado;
@@ -459,7 +459,7 @@ Detalhe do decisor em si (perguntas, cortes, tetos, artefato): spec §3.2, J4–
 documento interno do host `decisions` §7.
 
 **Atualização 2026-09-20 (spec seguinte da mesma série): as fontes entram no turno, antes do
-`prepareTurn`.** Spec
+`prepareTurn`.** A
 spec interna do host `2026-09-20-contrato-de-fonte-memoria-e-habilidades-design`
 corrige parcialmente a linha "Tools que não são de power (memória, skills, `load_bundle`)" da
 tabela acima: o poder `habilidades` (novo, `packages/powers/src/powers/habilidades/`) É uma

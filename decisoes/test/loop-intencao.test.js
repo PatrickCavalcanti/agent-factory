@@ -109,7 +109,7 @@ test('id rotulado do host vira opção: kb_ler pergunta o argumento e executa co
   const cliente = jevRoteirizado([{ acao: 'conhecimento__kb_ler', args: { conteudo_id: 'u1' } }, { acao: 'pronto' }]);
   await rodarLoop({
     pergunta: 'abre o relatório',
-    valoresRotulados: { 'conhecimento/kb_conteudo': [{ valor: 'u1', rotulo: 'Relatório Japorã' }] },
+    valoresRotulados: { 'conhecimento/kb_conteudo': [{ valor: 'u1', rotulo: 'Relatório Água Azul' }] },
     espaco: { funcoes: [kbLer()], candidatas: [] },
     cliente, executar: async (f, args) => { executados.push([f.nome, args]); return { ok: true }; },
   });

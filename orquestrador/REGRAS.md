@@ -397,10 +397,10 @@ o card de sempre), `funcoesSugeridas` e `nenhum`.
   (`src/cartao-sugerido.js:55-94`).
 - **Por que existe (medido no Igris):** os cartões sugeridos eram 55–90% da mensagem do turno —
   14 a 27 mil caracteres por turno, nunca em cache — e o modelo não usou nenhum deles, enquanto os
-  nomes das funções já estão no índice de capacidades (spec do Igris
-  interna `2026-11-25-cartao-sugerido-e-uso-declarado-do-jev-design`, §1, linha 15;
-  auditoria do prompt no insight do Igris
-  interno `2026-11-25-auditoria-do-prompt-duplicacoes-e-cartoes`, §2: 23,1 mil caracteres
+  nomes das funções já estão no índice de capacidades (spec interna do Igris
+  `2026-11-25-cartao-sugerido-e-uso-declarado-do-jev-design`, §1, linha 15;
+  auditoria do prompt no insight interno do Igris
+  `2026-11-25-auditoria-do-prompt-duplicacoes-e-cartoes`, §2: 23,1 mil caracteres
   nos 8 cartões). O `CHANGELOG.md` 0.2.4 registra o formato, mas não cita o insight; a fonte dos
   números é a spec (o "14 a 27 mil caracteres" está na linha 15 dela); o comentário de
   `src/cartao-sugerido.js:1-4` só traz o "55–90%".

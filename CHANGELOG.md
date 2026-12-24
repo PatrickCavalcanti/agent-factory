@@ -385,8 +385,8 @@ Leva à linha 0.2.x as mudanças da 0.1.1 (ramo `release/0.1.x`).
   `call_capability({ ref, args })` — **só se a função tem manual** (no prompt, na cauda ou carregado antes, no turno: a
   mesma guarda do envelope). A troca acontece antes de o genos executar e gravar o histórico, então eventos,
   `nativeToolCalls`, `<turn_operations>` e `aoChamada` continuam vendo só `call_capability`; o kairos confere escopo,
-  permissão e argumentos como em qualquer chamada; e a lista nativa segue com as três meta-tools (o cache de
-  o prefixo não muda). Vale para `generate` e para o `response.completed` do `stream`; nunca para nome registrado
+  permissão e argumentos como em qualquer chamada; e a lista nativa segue com as três meta-tools (o cache
+  do prefixo não muda). Vale para `generate` e para o `response.completed` do `stream`; nunca para nome registrado
   como função nativa. Diferença do envelope: a conferência é na chegada da resposta, então carregar e chamar no
   MESMO lote é recusado (lá passa, porque a guarda roda na execução). Envelope e fence não mudam.
 

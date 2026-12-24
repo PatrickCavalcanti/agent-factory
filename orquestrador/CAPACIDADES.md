@@ -325,8 +325,8 @@ O que interessa aqui é `fonte.selecionar`: uma função da própria capacidade 
 
 **O que chega com a capacidade.** Carregar a capacidade traz as funções `fixa` dela — o mínimo, que chega
 com manual (§4; `ARCHITECTURE.md` §4: `pinned` hidrata sempre que o provider carrega). O resto das funções
-o anel `tool` decide pela nota de cada uma (insight do Ariadne
-interno `2026-11-27-fabrica-desenho-e-o-ariadne`, §1, linha "Carga determinística"). Por isso
+o anel `tool` decide pela nota de cada uma (insight interno do Ariadne
+`2026-11-27-fabrica-desenho-e-o-ariadne`, §1, linha "Carga determinística"). Por isso
 `fixa` importa tanto aqui quanto no piso.
 
 **Exemplo real (Igris): a capacidade de pesquisa web carrega quando a mensagem tem URL.** A fonte do poder
@@ -335,8 +335,8 @@ interno `2026-11-27-fabrica-desenho-e-o-ariadne`, §1, linha "Carga determiníst
 "link" sozinho, sem URL, não dispara. **Por que existe:** numa sessão real o pedido trazia duas URLs
 e `pesquisa-web` ficou fora até de candidata (nota local 0,110, corte 0,15); numa varredura de outubro,
 "abre https://… e me fala…" teve a capacidade descartada a 0,086 — o ranking não lê URL como pedido de web.
-A decisão do dono foi tornar isso determinístico, sem depender da nota (spec do Igris
-interna `2026-10-19-indice-de-capacidades-e-gatilho-web-design`, §1 e decisão 2).
+A decisão do dono foi tornar isso determinístico, sem depender da nota (spec interna do Igris
+`2026-10-19-indice-de-capacidades-e-gatilho-web-design`, §1 e decisão 2).
 
 **Por que mora na fábrica, e não no host.** O ponto de entrada é o estado do kairos antes do primeiro
 `prepareTurn`, e esse estado é da fábrica. Promover depois custaria um segundo `discover()`: era o que o
@@ -413,8 +413,8 @@ Isto vale para quem **declara capacidades semânticas** (`piso: false`) e liga `
 
 **O problema.** O system é append-only: capacidade ou manual que entra não sai mais, usado ou não. O Igris
 mediu o efeito numa sessão: 9 capacidades viraram 20, o system foi de 169 mil para 386 mil caracteres e
-cerca de 161 mil entraram sem nunca ser usadas (spec do Igris
-interna `2026-10-29-cauda-efemera-e-despejo-de-capacidades-design`, §1).
+cerca de 161 mil entraram sem nunca ser usadas (spec interna do Igris
+`2026-10-29-cauda-efemera-e-despejo-de-capacidades-design`, §1).
 
 **O que a fábrica faz.**
 
