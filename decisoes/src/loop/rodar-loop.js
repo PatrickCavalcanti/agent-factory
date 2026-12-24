@@ -169,6 +169,16 @@ function criarSinalCombinado(signal, ms) {
   return { signal: signal ? AbortSignal.any([signal, ctrl.signal]) : ctrl.signal, limpar, abortar };
 }
 
+// Escrita que pode terminar em segundo plano: o sinal segue o do turno só enquanto o loop espera. `limpar()` a solta do
+// turno, e dali em diante nada a aborta: nem o prazo, nem o Parar.
+function criarSinalQueSolta(signal) {
+  const ctrl = new AbortController();
+  const repassar = () => ctrl.abort(signal.reason);
+  if (signal?.aborted) repassar();
+  else signal?.addEventListener('abort', repassar, { once: true });
+  return { signal: ctrl.signal, limpar: () => signal?.removeEventListener('abort', repassar), abortar: () => {} };
+}
+
 // C2: só aceita valor numérico finito e dentro da faixa; qualquer outra coisa (undefined, NaN,
 // 0, negativo, fora da faixa) cai no padrão — nunca lança, nunca deixa `undefined` vazar pro
 // merge (era o bug de `orcamento: { maxPassos: undefined }` sobrescrever o teto default).
@@ -288,7 +298,7 @@ export function comOpcoesDeclaradas(params, declarados) {
   });
 }
 
-export async function rodarLoop({ pergunta, contexto = null, espaco, cliente, executar, carregar, orcamento, cortes, k: kBruto = K_PADRAO, signal, aoPasso, conversa, consultasAnteriores, intencaoAnterior, valoresRotulados }) {
+export async function rodarLoop({ pergunta, contexto = null, espaco, cliente, executar, carregar, orcamento, cortes, k: kBruto = K_PADRAO, signal, aoPasso, conversa, consultasAnteriores, intencaoAnterior, valoresRotulados, aoAdiar }) {
   // N7: `orcamento`/`cortes`/`espaco` podem chegar `null` explícito (não só `undefined`, que o
   // default do parâmetro já cobre) — normaliza direto pra `{}` antes de tocar qualquer campo, e
   // filtra itens de `funcoes`/`candidatas` que não têm o identificador mínimo (`null`, ou sem
@@ -908,16 +918,30 @@ export async function rodarLoop({ pergunta, contexto = null, espaco, cliente, ex
       // o host ignore o sinal. `limpar()` sempre no `finally` — nunca deixa o timer pendurado
       // além do necessário (era o `AbortSignal.timeout()` que segurava o processo depois do
       // `cancelado` já ter voltado).
-      const { signal: sinalCombinado, limpar: limparExec, abortar: abortarExec } = criarSinalCombinado(signal, restanteExec);
+      // Ação autorizada com host que sabe receber o fim depois (`aoAdiar`): no limite o loop para de esperar e ela segue.
+      const adiavel = Boolean(fn.autorizada) && typeof aoAdiar === 'function';
+      const esperaMs = adiavel && Number.isFinite(fn.autorizada.esperaMs) && fn.autorizada.esperaMs > 0 ? fn.autorizada.esperaMs : restanteExec;
+      const { signal: sinalCombinado, limpar: limparExec, abortar: abortarExec } = adiavel ? criarSinalQueSolta(signal) : criarSinalCombinado(signal, restanteExec);
       let r;
       try {
-        r = await comCancelamento(Promise.resolve().then(() => executar(fn, argsParaExecutar, sinalCombinado)), { signal, ms: restanteExec });
+        r = await comCancelamento(Promise.resolve().then(() => executar(fn, argsParaExecutar, sinalCombinado)), { signal, ms: esperaMs });
       } finally {
         limparExec();
       }
       // Os dois relógios vencem juntos: se o da corrida dispara primeiro, `limparExec` cancela o do sinal e o host nunca
       // saberia do prazo. Quem decidiu pelo prazo aborta o sinal.
       if (r.prazoEstourado) abortarExec();
+      if (adiavel && r.prazoEstourado) {
+        const ms = Math.round(performance.now() - t1);
+        try { aoAdiar({ fn, args: argsParaExecutar, ms }); } catch { /* aviso ao host: nunca derruba o motor */ }
+        // Sem `erro`: não falhou. Quem lê o rastro distingue por `emAndamento`.
+        rastro.push({
+          passo: n, fn: fn.nome, capacidade: fn.capacidade, args: argsParaExecutar, argsOmitidos: argsOmitidosParaExecutar,
+          confianca: confiancaParaExecutar, resultado: undefined, resultadoResumido: resumirResultado(undefined), ms, emAndamento: true,
+        });
+        avisar({ tipo: 'adiada', passo: n, fn: fn.nome, ms });
+        return fim('estourado', 'ação em segundo plano');
+      }
       let resultado;
       let erro = null;
       let cancelado = false;
