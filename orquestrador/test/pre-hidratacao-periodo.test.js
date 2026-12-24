@@ -1,4 +1,4 @@
-// Bug (sessões 70f74dbb / d163cb50, 02/10): a linha da consulta no bloco <pre_hidratacao> mostrava só
+// Bug (caso da faixa escondida, 02/10): a linha da consulta no bloco <pre_hidratacao> mostrava só
 // `gcal_listar_eventos {}` — o modelo não sabia que faixa foi coberta e consultava de novo. Genérico:
 // qualquer resultado com `periodo_consultado.descricao` mostra a faixa ao lado dos parâmetros.
 import test from 'node:test';

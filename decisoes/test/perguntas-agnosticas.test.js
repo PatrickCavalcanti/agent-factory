@@ -3,7 +3,7 @@
 // power, não de um prompt que "sabe" o caso de teste. Trava mecânica: ler o arquivo como
 // texto e procurar (a) o id de qualquer power hoje em packages/powers/src/powers/* e (b)
 // as strings específicas do caso de teste que motivou o adendo (gcal_listar_eventos,
-// task_listar, "amanha", "pending" — sessões e0833cf2/ba1a6023).
+// task_listar, "amanha", "pending" — sessões reais).
 //
 // Correção 3 (review Fase 1, 2026-09-18): três reforços na trava.
 // 1. Normaliza acento (NFD + remove diacríticos) e caixa antes de comparar — a versão

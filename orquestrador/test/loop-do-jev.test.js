@@ -193,7 +193,7 @@ test('C1: ctx do turno é EventEmitter — o loop chama o handler com um toolCtx
 // hidratada (pinned), pagava uma promoção (e o `discover` extra que ela custa) à toa. Os dois
 // testes abaixo isolam o efeito com um `refinadores.provider` que só CONTA chamadas ao
 // `discover()` do kairos, devolvendo a proposta do motor sem mudar nada (mesmo padrão da prova do
-// revisor em E:\tmp\revisao-fase3\prova-correcoes.mjs).
+// revisor, script descartável).
 function montarComContadorDeDiscovers({ rodar, requests = [] }) {
   let discovers = 0;
   const refinadores = {
@@ -246,7 +246,7 @@ test('N1: função já hidratada (pinned) usada pelo loop não paga um segundo d
   }
 });
 
-// A parte "sai hidratada" do critério original foi verificada à mão (E:\tmp\debug-n1.mjs) e NÃO
+// A parte "sai hidratada" do critério original foi verificada à mão (script de bancada) e NÃO
 // se sustenta na versão instalada do kairos: `comCarregadasNoTurno`/`applySessionPolicy` marcam a
 // ref pedida em `discoverAumentado.tools.hydrate` (entra em `state.hydratedTools`), mas o discover
 // FRESCO que `bridge.prepareTurn` roda em cima desse estado recalcula `tools.hydrate` pela
@@ -279,20 +279,20 @@ test('N1: função ainda não hidratada usada pelo loop dispara a promoção (2o
   }
 });
 
-// Correção (revisão do conjunto, 7fe31cb7, 24/09, `@igris/decisions/loop`): quando o motor
+// Correção (revisão do conjunto, 24/09, `@igris/decisions/loop`): quando o motor
 // devolve `paraOModelo` (a função que o Jev escolheu mas não pôde preencher — obrigatório sem
 // opção, ou com opção mas sem resposta válida), o MODELO precisa poder chamá-la ele mesmo neste
 // turno. A PRIMEIRA versão desta correção (9edeea6b) só disparava um 2o discover
 // (`promoverNoTurno`) — que RECALCULA `tools.hydrate` pelo ranking de verdade e nunca hidrata uma
 // função sem `fixa`/pinned (mesmo comportamento documentado no teste "N1: função ainda não
 // hidratada..." acima) — então a tool nunca ganhava manual de verdade, só pagava o discover à toa
-// (prova do revisor: `E:\tmp\rev-7fe31cb7\prova-manual.mjs`, a chamada direta do modelo voltava
+// (prova do revisor, script descartável: a chamada direta do modelo voltava
 // `manual_nao_carregado`). A correção usa o MESMO caminho de `contratosDoLoop` que já hidrata
 // função usada com sucesso pelo loop (teste "B" acima) — as asserções abaixo são as mesmas de "B":
 // `<function name="…">` nas seções do prompt, chamada direta sem `manual_nao_carregado`, e (a
 // diferença específica de `paraOModelo`) SEM pagar o 2o discover, já que não há promoção via
 // `bridge.prepareTurn` para uma função que não executou nada.
-test('correção 7fe31cb7 (revisão do conjunto): paraOModelo hidrata o manual no prompt e a chamada direta do modelo executa — sem promoção extra', async () => {
+test('correção de 24/09 (revisão do conjunto): paraOModelo hidrata o manual no prompt e a chamada direta do modelo executa — sem promoção extra', async () => {
   const requests = [];
   const chamadasReais = [];
   let discovers = 0;
@@ -365,7 +365,7 @@ test('correção 7fe31cb7 (revisão do conjunto): paraOModelo hidrata o manual n
   }
 });
 
-test('correção 7fe31cb7: paraOModelo de função já hidratada (pinned) não paga promoção extra', async () => {
+test('correção de 24/09: paraOModelo de função já hidratada (pinned) não paga promoção extra', async () => {
   const rodar = async ({ espaco }) => {
     const fn = espaco.funcoes.find((f) => f.nome === 'listar_eventos');
     return {
@@ -407,7 +407,7 @@ test('sem paraOModelo (ausente), o artefato do turno não ganha a chave — comp
 // como candidata no card (`suggested_capabilities`, legenda "carregue antes de chamar"), logo
 // abaixo do `tool_result` que o próprio carregamento semeou. `tarefas` ranqueia só como
 // `candidate` (nunca `full`) para a pergunta — `limiares.zCandidate: -1.01` força isso, mesmo
-// arranjo da prova do revisor (`E:\tmp\revisao-conjunto\e2e-loop-3.mjs`, caso C) — então sem a
+// arranjo da prova do revisor (script descartável, caso C) — então sem a
 // correção o card dela sempre aparece, carregada ou não.
 test('I-A: capacidade carregada pelo loop não aparece mais como candidata no prompt', async () => {
   const requests = [];
@@ -548,7 +548,7 @@ test('M2: config.loop.rodar que devolve undefined não derruba o turno — motiv
   }
 });
 
-// Correção A (fluxo de bug, sessões 54862f78/08cd7835, 22-09): as mensagens semeadas do loop
+// Correção A (fluxo de bug, caso do rastro antes do pedido, 22-09): as mensagens semeadas do loop
 // (`entrega.historico`) entravam ANTES do `usr` — junto do histórico de turnos ANTERIORES
 // (`index.js`, `historico: [...(entrada.historico || []), ...(entrega?.historico ?? [])]`,
 // forma de antes desta correção). O modelo lia a chamada do Jev como se tivesse acontecido num
@@ -679,7 +679,7 @@ test('B: função sem fixa usada pelo loop ganha o manual no prompt deste turno 
   }
 });
 
-// Bug do teste do dono (2026-10-02, sessão f695a531): exibir um arquivo custou DOIS `load_capability`
+// Bug do teste do dono (2026-10-02, sessão real): exibir um arquivo custou DOIS `load_capability`
 // (um para `arquivo_buscar`, outro para `arquivo_apresentar`). (B) o Jev escolheu `arquivo_buscar`, a
 // execução FALHOU e o manual dela não entrou no prompt (`usadas` só contava sucesso). (C) a função de
 // apresentar (`view.exibir: 'auto'`) do mesmo poder nunca vinha junto.

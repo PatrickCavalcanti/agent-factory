@@ -1059,7 +1059,7 @@ test('anel provider: as vagas de full vão primeiro às capacidades NOVAS; a car
 });
 
 test('anel provider: "carregada" na ordem das vagas = ativa ANTES do turno (ativasNoInicio); o que o 1º refine pôs em full e o 2º vê em loadedProviders não passa a nova na frente (teto 2 mantido)', async () => {
-  // Caso da bancada 3a221a70: 2º refine do turno (promoção do kairos). google-calendar e tarefas foram postas em full pelo 1º refine
+  // Caso de bancada: 2º refine do turno (promoção do kairos). google-calendar e tarefas foram postas em full pelo 1º refine
   // e agora constam em loadedProviders; nada estava ativo no início (ativasNoInicio []). O navegador (nova, nota menor) não toma a vaga.
   const indice = indiceAMao('provider', { 'google-calendar': 0.83, tarefas: 0.65, navegador: 0.37 }); // base: full 0,35 — as três acima
   const e = (extra) => estadoBase(indice, { funcaoTraz: { ativo: false }, ...extra });
@@ -1221,7 +1221,7 @@ test('getters de estado recebem o input do refino (obterEstado(input) e obterEst
   assert.equal(recebidoDe[0][1], input);
 });
 
-// ---- Sem tetos por padrão (ajuste de 09/10, caso 23c23ea8): quem filtra é o corte; teto só se for passado explicitamente.
+// ---- Sem tetos por padrão (ajuste de 09/10, caso real): quem filtra é o corte; teto só se for passado explicitamente.
 test('sem teto (padrão): função da capacidade carregada com nota de base ≥ corte entra em full junto de 5 funções de outras capacidades carregadas com nota maior — antes o teto 4 a cortava', async () => {
   const notas = { 'mcp-home-assistant/tool/hassturnon': 0.38 };
   for (const c of ['navegador', 'desktop', 'arquivos', 'agenda', 'web']) notas[`${c}/tool/f`] = 0.60;

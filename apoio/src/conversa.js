@@ -3,7 +3,7 @@
 // Contexto da CONVERSA para o Jev (2026-09-23): tanto o loop de decisão (`loop.js`) quanto os
 // refinadores por anel (`refinadores.js`) mandavam ao Jev só a mensagem atual — sem nada dos
 // turnos anteriores, ele não resolve referências ("e depois de amanhã?", "e da lista de
-// contas?", "marca a primeira") nem herda filtro/período já citado antes ("e a da OKDS?" perdia
+// contas?", "marca a primeira") nem herda filtro/período já citado antes ("e a da ACME?" perdia
 // `periodo:"semana"`, medido na bancada ampliada, categoria 7: 10/15).
 //
 // `conversaDoHistorico` é o ÚNICO helper — mesmo recorte para os dois consumidores (`turno.js`
@@ -20,7 +20,7 @@ const PAPEL_POR_ROLE = { user: 'usuario', assistant: 'assistente' };
 
 // Defaults (2026-09-23, a calibrar contra a bancada real — ver report do plano):
 // - `maxMensagens: 6` — 3 idas e vindas. Suficiente para os casos de continuação medidos
-//   ("e a da OKDS?", "confere se ela ainda está pendente") — a referência sempre mira o turno
+//   ("e a da ACME?", "confere se ela ainda está pendente") — a referência sempre mira o turno
 //   imediatamente anterior; ir além disso é custo sem ganho medido e mais chance de o Jev
 //   herdar um filtro de um assunto já encerrado.
 // - `maxChars: 3000` — cabe folgado dentro do teto de 16.000 chars do `state` (loop e cada anel

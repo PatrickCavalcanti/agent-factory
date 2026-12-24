@@ -51,7 +51,7 @@ const COMANDO = {
     // gratuita. `args` é forma livre: cada tool tem um shape de argumentos
     // diferente, e o schema do envelope é fechado (um par por sessão, spec §4.3),
     // então não há como declarar `properties` fixas aqui. Um `object` sem
-    // `properties` sob `strict:true` tem dois destinos, medidos na sessão c936d250:
+    // `properties` sob `strict:true` tem dois destinos, medidos na sessão dos dois vendors:
     // - OpenAI (via OpenRouter): recusa o schema inteiro no boot — 400 "Invalid
     //   schema for response_format 'igris_envelope': In context=('properties',
     //   'blocos'...)". Falha alta e visível, pelo menos avisa.
@@ -92,7 +92,7 @@ function bloco({ comFala, comLayout, comIntencao, comContribuicoes }) {
     // `layout` é forma livre (não há um formato único de painel a fechar neste
     // schema) e um `object`/`array` sem `properties`/`items` sob `strict:true` é
     // recusado pela OpenAI e vira sempre `{}` silencioso no Gemini (ver o
-    // comentário completo, com o log real da sessão c936d250, em `COMANDO.args`
+    // comentário completo, com o log real da sessão dos dois vendors, em `COMANDO.args`
     // acima). `EnvelopeStream._parseCapturedField` entrega o texto JSON já
     // decodificado (não um re-`JSON.stringify`, que dupla-codificaria) — ver o
     // comentário lá — e `executor.js` continua fazendo `JSON.parse(content)` no

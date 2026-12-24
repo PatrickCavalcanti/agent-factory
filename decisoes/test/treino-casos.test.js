@@ -40,7 +40,7 @@ test('turno de background, notificação ou debug não é caso', () => {
 });
 
 test('tsDaPasta converte o nome da pasta em ISO ordenável', () => {
-  assert.equal(tsDaPasta('20261006-224252_interaction-abd70f26-81a0'), '2026-10-06T22:42:52');
+  assert.equal(tsDaPasta('20261006-224252_interaction-exemplo0-0000'), '2026-10-06T22:42:52');
   assert.ok(tsDaPasta('20260901-100000_interaction-a') < tsDaPasta('20261006-224252_interaction-b'));
 });
 
@@ -56,7 +56,7 @@ test('marca de bancada só vale no caminho relativo, nunca no --data', () => {
   assert.equal(ehCaminhoDeBancada('2026-10/20261006-1_session-a/interactions/20261006-1_interaction-b'), false);
   assert.equal(ehCaminhoDeBancada('2026-10/bench-run-1/interactions/x'), true);
   assert.equal(ehCaminhoDeBancada('2026-10/20261006_bancada-s/interactions/x'), true);
-  // o --data (E:/dados/bancada/igris) não entra: o caminho passado é relativo à raiz de sessões
+  // o --data (a pasta de dados da bancada) não entra: o caminho passado é relativo à raiz de sessões
   assert.equal(ehCaminhoDeBancada(['2026-10', 's', 'i'].join('/')), false);
 });
 

@@ -10,7 +10,7 @@ test('classificarResposta: confirmações puras', () => {
 
 test('classificarResposta: curta não pura e longa', () => {
   assert.equal(classificarResposta('não'), 'curta');
-  assert.equal(classificarResposta('sim, mas sem a Fundect'), 'curta');
+  assert.equal(classificarResposta('sim, mas sem a Fomento'), 'curta');
   assert.equal(classificarResposta('Não, coloca dentro do nó de conhecimento OkApp.'), 'curta');
   const longa = Array.from({ length: MAX_PALAVRAS_RESPOSTA_CURTA + 1 }, (_, i) => `palavra${i}`).join(' ');
   assert.equal(classificarResposta(longa), 'longa');

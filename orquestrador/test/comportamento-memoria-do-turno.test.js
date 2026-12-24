@@ -46,7 +46,7 @@ function fonteFake(selecao = {}) {
   return {
     piso: [{
       ref: 'memoria/piso/sempre', kind: 'context', floor: true, volatil: true, destination: 'system:stable',
-      priority: 1032, description: 'Memórias sempre presentes', read: async () => '## Memória — sempre\n- **nome:** Patrick',
+      priority: 1032, description: 'Memórias sempre presentes', read: async () => '## Memória — sempre\n- **nome:** Mariana',
     }],
     async selecionar() {
       return { incluidos: [], candidatos: [], carregar: [], semear: [], enriquecer: null, ...selecao };

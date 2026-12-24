@@ -5,7 +5,7 @@ import { criarOrquestrador } from '../src/index.js';
 import { systemVazio } from '../src/prompt-builder.js';
 
 /**
- * C3P (2026-10-03, `docs/superpowers/plans/2026-10-02-bloco-b-decisoes.md` §C3P) — a
+ * C3P (2026-10-03, plano interno do host `2026-10-02-bloco-b-decisoes` §C3P) — a
  * NOTIFICAÇÃO DE SELEÇÃO: `config.aoSelecionarProviders`.
  *
  * O defeito medido: as contribuições do host leem `ctx.poderesPresentes` para saber se

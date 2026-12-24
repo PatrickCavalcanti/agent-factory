@@ -7,7 +7,7 @@ import { systemVazio } from '../src/prompt-builder.js';
 
 /**
  * B3.3, fase 2 — a PISTA DE CONTEXTO no RANKING REAL (T2 do plano
- * `docs/superpowers/plans/2026-10-04-fabrica-pista-contexto-ranking.md`).
+ * interno do host `2026-10-04-fabrica-pista-contexto-ranking`).
  *
  * A decisão é do helper puro do executor (T1, `decidirPistaDeContexto`); o orquestrador
  * NÃO decide elegibilidade e NÃO escolhe antecedente — ele valida a decisão, embeda no

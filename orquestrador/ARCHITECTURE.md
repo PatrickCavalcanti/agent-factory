@@ -4,9 +4,9 @@
 > faz e por que ele existe. Quem lê (Igris, Ariadne ou quem chegar) deve sair sabendo o que existe e
 > o motivo. Atualize-o no mesmo commit que mudar a estrutura interna ou a `ConfigDoOrquestrador`.
 >
-> De onde o código veio: [`../ORIGEM.md`](../ORIGEM.md). Os links deste texto que apontam para o
-> Igris (`igris@430d2c9`: `docs/`, `packages/executor`, `packages/powers`) são **referência histórica**
-> do que a cópia descrevia; o Igris segue mudando.
+> De onde o código veio: [`../ORIGEM.md`](../ORIGEM.md). Documentos e caminhos do Igris citados neste
+> texto (`igris@430d2c9`: `packages/executor`, `packages/powers`) são **referência histórica** e não
+> fazem parte deste repositório; o Igris segue mudando.
 
 ## Propósito
 
@@ -16,7 +16,7 @@ função e o loop do genos — num único ciclo de turno: decidir quais capacida
 prompt sem quebrar cache, expressar a chamada de função num protocolo que o runtime sabe ler e rodar
 o loop. O pacote é `@okds/agent-factory`, versão **0.2.5** (`package.json`).
 
-Dois hosts usam a fábrica hoje (insight do Ariadne `docs/insights/2026-11-27-fabrica-desenho-e-o-ariadne.md`, §2; no Ariadne, ramo `feature/contribuicoes-por-chave`):
+Dois hosts usam a fábrica hoje (documento interno do Ariadne `2026-11-27-fabrica-desenho-e-o-ariadne`, §2; no Ariadne, ramo `feature/contribuicoes-por-chave`):
 
 | Host | O que roda na fábrica | Versão da fábrica |
 |---|---|---|
@@ -42,11 +42,11 @@ reduzida (ver §5, "Estado em 2026-09-19"). As seções abaixo preservam esse te
 explica o desenho.
 
 Regra completa de `ARCHITECTURE.md` por unidade modular:
-[`docs/ok-playbook/patterns/code-design.md §9`](https://github.com/PatrickCavalcanti/igris/blob/430d2c9/docs/ok-playbook/patterns/code-design.md).
+documento interno do host `code-design` §9.
 Spec de origem da fábrica no Igris:
-[`docs/superpowers/specs/done/2026-09-10-fabrica-de-orquestradores-design.md`](https://github.com/PatrickCavalcanti/igris/blob/430d2c9/docs/superpowers/specs/done/2026-09-10-fabrica-de-orquestradores-design.md);
+spec interna do host `2026-09-10-fabrica-de-orquestradores-design`;
 pendências da execução original:
-[`docs/pendencias/2026-09-10-fabrica-de-orquestradores.md`](https://github.com/PatrickCavalcanti/igris/blob/430d2c9/docs/pendencias/2026-09-10-fabrica-de-orquestradores.md).
+pendência interna do host `2026-09-10-fabrica-de-orquestradores`.
 
 ## 1. As quatro peças, e por que são separadas
 
@@ -150,7 +150,7 @@ em primeiro lugar.
 | `refinadores` | não | — | **Substitui `aoDescobrir` desde 2026-09-20** (spec `2026-09-20-decisor-por-anel-refinadores-do-kairos-design.md`, R1). `Partial<Record<'provider'\|'tool'\|'skill'\|'source'\|'conversation', RingRefiner>>` — repassado DIRETO para `createManager({ refiners: config.refinadores })` do kairos 0.833; a fábrica não interpreta o contrato, só transporta o que `@igris/decisions/refinadores` monta (`refinadoresDoChat`). O refino roda DENTRO do `discover()`, sem segundo `prepareTurn`. Sem `refinadores`, saída idêntica à de antes do refino (R1: 0.833 sem `refiners` = 0.832 byte a byte). |
 | `refino` | não | `{}` | `{ prazoMs?, prazoGeralMs?, candidateProvidersForRefine?, maxActivate? }` — orçamentos/tetos do refino (R4/R6), repassados a `createManager({ refinerBudgetMs: refino.prazoMs, refinersBudgetMs: refino.prazoGeralMs, tool: { candidateProvidersForRefine }, skills: { maxActivate } })`. Sem efeito se `config.refinadores` estiver ausente. |
 | `aoSemear(ids, ctx)` | não | — | Skills a semear na memória de trabalho — duas origens no MESMO turno: `Selecao.semear` das fontes (§5, "Atualização 2026-09-20") e, desde a spec "decisor por anel", skills que o refinador do anel `skill` marcou `full` (`skills.activation: 'host'`, sempre ligado). Devolve `Promise<Array<{id, nome?, corpo?}>|void>` — o corpo de cada skill semeada, que a fábrica injeta como bloco `turn:context` efêmero neste turno. Ligado no chat a `semearNaMemoriaDeTrabalho` (`orchestration/fabrica/turno.js`), que chama `habilidades__hab_carregar` de verdade. **`aoDescobrir`/`prazoDoDecisorMs`/`tetoDoDecisor` foram REMOVIDOS de `ConfigDoOrquestrador`** — passar qualquer um dos três hoje lança `TypeError` (Task 9 da mesma spec). O arquivo `orchestration/fabrica/decisor.js` (`criarDecisorDoChat`) que os usava foi substituído por `orchestration/fabrica/refinadores.js`. |
-| `contribuicoes[].chaves` (0.2.5) | não | — (sem o campo a contribuição é **base**: entra sempre) | **O que é:** só em contribuição de piso (`floor: true`). Ela entra no prompt só quando o turno traz uma das chaves; é volátil por definição (dispensa `volatil`), é relida a cada turno — inclusive no turno trivial — e sai do prompt acumulado quando a chave sai do turno (`index.js:122-129`, `CHANGELOG.md` 0.2.5). **Por que existe:** o prompt do Ariadne só crescia — a regra de gráfico, de aviso ou de convite chegava a quem só mexia num cadastro simples (spec do Ariadne `docs/superpowers/specs/2026-11-27-contribuicoes-por-chave-design.md`). Escolher pelo ranking não serve aqui: o host sabe pelo trabalho do turno o que importa, então a escolha é determinística (`chaves.js:1-2`). **Por que mora na fábrica:** o que está no prompt acumulado, e o que sai dele, é decisão do acumulador do prompt (`prompt-builder.js`, append-only), que é desta fábrica. **Opt-in:** o host que não declara chaves não muda. Com chaves, `aoMontar` publica `chaves: { doTurno, entraram, ficaram }` (`index.js:4782`). Atenção: pôr `chaves` numa contribuição que era `volatil: false` a move para a parte volátil do system e muda o prefixo de cache (`CHANGELOG.md` 0.2.5). |
+| `contribuicoes[].chaves` (0.2.5) | não | — (sem o campo a contribuição é **base**: entra sempre) | **O que é:** só em contribuição de piso (`floor: true`). Ela entra no prompt só quando o turno traz uma das chaves; é volátil por definição (dispensa `volatil`), é relida a cada turno — inclusive no turno trivial — e sai do prompt acumulado quando a chave sai do turno (`index.js:122-129`, `CHANGELOG.md` 0.2.5). **Por que existe:** o prompt do Ariadne só crescia — a regra de gráfico, de aviso ou de convite chegava a quem só mexia num cadastro simples (spec do Ariadne `2026-11-27-contribuicoes-por-chave-design`). Escolher pelo ranking não serve aqui: o host sabe pelo trabalho do turno o que importa, então a escolha é determinística (`chaves.js:1-2`). **Por que mora na fábrica:** o que está no prompt acumulado, e o que sai dele, é decisão do acumulador do prompt (`prompt-builder.js`, append-only), que é desta fábrica. **Opt-in:** o host que não declara chaves não muda. Com chaves, `aoMontar` publica `chaves: { doTurno, entraram, ficaram }` (`index.js:4782`). Atenção: pôr `chaves` numa contribuição que era `volatil: false` a move para a parte volátil do system e muda o prefixo de cache (`CHANGELOG.md` 0.2.5). |
 | `chaves(ctx)` (0.2.5) | não | sem a função, o turno tem **todas** as chaves (as de `catalogoDeChaves` ou, sem catálogo, as declaradas nas contribuições) | **O que é:** devolve as chaves do trabalho deste turno, lida a cada `executarTurno` e memoizada pelo objeto `ctx` (`index.js:130-138`, `index.js:832-840`). Se lançar, o turno segue só com a base e o erro vai para `renderErrors`. **Por que existe:** o orquestrador é um por processo; o que muda por pedido chega pelo `ctx`. **Por que o padrão é "todas":** ligar `chaves` nas contribuições nunca muda um host que não passa a função (`index.js:135-136`). **Por que mora na fábrica:** é a fábrica que lê a função a cada `executarTurno`, memoiza por `ctx` e decide, turno a turno, quais contribuições de piso entram no prompt e quais saem do prompt acumulado (`index.js:832-840`, `index.js:123-127`); o host só diz quais são as chaves. |
 | `catalogoDeChaves` (0.2.5) | não | — (sem catálogo os nomes não são conferidos) | **O que é:** lista de nomes de chave válidos. Chave de contribuição fora dela é **recusa de montagem**; chave do turno fora dela é ignorada e registrada em `renderErrors` (`CHANGELOG.md` 0.2.5; `chaves.js:19-29`; a chave do turno fora do catálogo é tratada em `index.js:842-847`). **Por que existe:** uma chave que nenhum turno traz nunca bate (`chaves.js:8-12`) — a contribuição ficaria fora do prompt sem erro nenhum. O catálogo faz o erro de nome aparecer na montagem. **Por que mora na fábrica:** quem confere o nome é quem monta o catálogo de contribuições (recusa de montagem, `chaves.js:19-29`) e quem lê as chaves do turno (`index.js:842-847`); conferir no host deixaria cada um reimplementar a regra. |
 | `semanticaSemChave` (0.2.5) | não | `false` | **O que é:** contribuição com chave que **não bateu** neste turno e declara `semanticText` vira item do canal de conversa do kairos (ref `chave/<kind>/<origem>.<id>`); ainda pode entrar se a conversa pedir o assunto, pelo ranking semântico (`index.js:141-144`). **Por que existe (inferência; sem registro):** a chave é determinística, então só vale o que o host declarou; este seria o caminho opcional para a conversa trazer uma contribuição cuja chave o trabalho não tinha. O `CHANGELOG.md` 0.2.5 só diz o que o campo faz, não o motivo. Exige `kind` não vazio e ref derivado único (recusa de montagem; ver `REGRAS.md`). **Por que mora na fábrica:** é a fábrica que monta os itens do canal de conversa do kairos e deriva o ref `chave/<kind>/<origem>.<id>` (`index.js:141-144`, `chaves.js:90-96`). |
@@ -165,9 +165,9 @@ em primeiro lugar.
 | `aoRegistrarCaso` + `dadosDoCaso` (0.3.0) | não | — (nenhum caso é montado) | **O que é:** `aoRegistrarCaso(caso, insumos)` recebe, no fecho de cada turno **não trivial**, o caso de treino do turno, montado por `montarCaso` (`decisoes/treino/lib/caso.js`, `src/registro-de-casos.js`, chamado em `src/index.js` logo antes do `return` do turno). Fire-and-forget: promessa não é aguardada e o turno completa. O erro tem **duas saídas, conforme quando acontece**: exceção síncrona (do gancho, do `dadosDoCaso` ou do `montarCaso`) vira `{ ref: 'registro-de-casos', error }` em `renderErrors`, que o host lê no retorno do turno; **rejeição tardia** da promessa do gancho acontece depois de o host ter lido o retorno, então além de entrar em `renderErrors` (o mesmo array) ela chama `aoEvento({ tipo: 'fabrica:registro-de-casos', erro })`, em `try/catch` (handler que lança não vira rejeição solta). O erro síncrono não emite o evento. Os argumentos do caso (refs por nome chamado, conjunto de capacidades ativas) só são calculados com o gancho declarado e em turno não trivial. O caso leva o que a fábrica tem: texto (só se o host optar por `guardarTexto`), vetores da consulta, funções chamadas **já resolvidas** para `capacidade/tool/função` (a fábrica tem o catálogo; sem isso o nome entraria como "cru"), sinal do kairos (`discover.explain`) e `ativasNoInicio` (o `loadedProviders` do estado dado ao primeiro discover). `insumos` (`texto`, `ctx`, `operacoes`, `discover`, `vetores`) deixa o host refazer o caso. `dadosDoCaso(ctx)` devolve o que **só o host tem**: `selecao` (a decisão do decisor local por anel, forma de `serializarSelecao`; sem ela o caso fica sem `carregadas` e a triagem diz `sem-selecao`), `embedderSlug` (sem ele, `sem-slug`), `sessionId`/`interactionId`/`origem`, `guardarTexto` e, se o trace do refinador o capturou, `ativasNoInicio`. **Por que existe:** o decisor local do host (cabeça por anel) só melhora com casos reais do uso, e um caso útil é o par "o que a seleção trouxe × o que o modelo usou". **Por que mora na fábrica:** é ela que tem, juntos e na hora, o texto, o vetor, o `discover.explain` e as operações do turno; reconstruir isso no host é refazer o turno. **O que a fábrica não faz:** gravar (onde guardar é do host: no Igris um arquivo, no Ariadne o banco pelo rastro) nem triar (`triar`/`conferir` são do treino). Turno trivial e host sem o campo: nada muda. |
 | `corteDeFuncao` (0.3.0) | não | desligado | **O que é:** `{ carregada?, semanticasDoPiso?, ativo? }`. A fábrica embrulha o refinador do anel `tool` (o de `config.refinadores.tool`, ou a proposta do Kairos quando o host não tem) e aplica o corte depois dele; `full` que não passa vira `candidate` (`src/corte-de-funcao.js`, ligado em `src/index.js`: montagem em `index.js:1867`, base do turno em `index.js:3144`). `carregada`: capacidade que já estava no prompt no início do turno só ganha manual novo com cabeça ≥ 0,4 ou z ≥ 2,5; a **base é o `loadedProviders` do FIM do turno anterior mais o piso**, nunca o estado com as promoções do turno (fontes, carga por chave, I3a). `semanticasDoPiso`: `{ idCapacidade: funções[] }`, para a capacidade que mistura piso e relevância. Retorno e `aoMontar` trazem `corteDeFuncao` (as decisões do turno). **Por que existe:** o Igris mediu 197 manuais no system para 10 chamados; o system é append-only. **Por que mora na fábrica:** o refinador do anel `tool`, o estado do kairos e o `prepareTurn` são daqui; o Igris tinha o corte acoplado a nomes dele (`memoria`, `IGRIS_CORTE_*`), e a fábrica o recebe parametrizado. Config é objeto (nada de `process.env`); valor inválido é **recusa R11**, assim como `corteDeFuncao` vazio (sem `carregada` nem `semanticasDoPiso`: nada rodaria, mas o embrulho do refinador do anel `tool` cortaria o prazo do refinador do host) e capacidade ou função que não existem em `config.capacidades` (`validarCorteDeFuncao`). Ver `CAPACIDADES.md` §12. |
 | `limiaresDeConversa` (0.2.5) | não | defaults do kairos | **O que é:** `{ include, candidate }` — os cortes (`threshold`/`candidateThreshold`) do canal de conversa do kairos neste turno (`index.js:145-146`). É o canal por onde entram as contribuições `floor: false`, os itens de `conversa()` e a `semanticaSemChave` (`index.js:70-77`, `index.js:141-144`). **Por que existe:** deixa o host calibrar o corte desse canal em vez de ficar preso ao default do kairos. A motivação da calibração em si não está registrada neste repositório. **Por que mora na fábrica:** é ela que alimenta esse canal (contribuições `floor: false`, `conversa()` e `semanticaSemChave`) e repassa os cortes ao kairos no turno; o host não chega ao `discover` por outro caminho (`index.js:141-146`). |
-| `cartaoSugerido` (0.2.4) | não | `'completo'` | **O que é:** formato do card de capacidade **candidata** (não carregada) na mensagem do turno: `completo` (o card de sempre, todas as funções com descrição); `funcoesSugeridas` (só os nomes das funções que o anel `tool` marcou para o turno, até 5, pela nota — `cartao-sugerido.js:6-8`, `cartao-sugerido.js:27-45`); `nenhum` (sem card, o modelo usa o índice). A legenda de `candidatos` acompanha o formato, salvo se o host passar a sua (`cartao-sugerido.js:83-94`). Card de capacidade já carregada que volta com a cauda fica sempre completo (`CHANGELOG.md` 0.2.4). **Por que existe:** medido no Igris, os cartões sugeridos eram 55–90% da mensagem do turno — 14 a 27 mil caracteres, nunca em cache — e o modelo não usou nenhum deles (spec do Igris `docs/superpowers/specs/2026-11-25-cartao-sugerido-e-uso-declarado-do-jev-design.md`, linha 15; `cartao-sugerido.js:1-4` só traz o "55–90%"). **Por que mora na fábrica:** quem monta o card (`cardsComFuncoes`) e a legenda é o orquestrador. Atenção: com `nenhum` (ou com a legenda de `funcoesSugeridas`) a candidata só é achável pelo índice, e o índice interno lista só `tools.conscious`; o Igris tem índice próprio com todas as capacidades (`CHANGELOG.md` 0.2.4). |
+| `cartaoSugerido` (0.2.4) | não | `'completo'` | **O que é:** formato do card de capacidade **candidata** (não carregada) na mensagem do turno: `completo` (o card de sempre, todas as funções com descrição); `funcoesSugeridas` (só os nomes das funções que o anel `tool` marcou para o turno, até 5, pela nota — `cartao-sugerido.js:6-8`, `cartao-sugerido.js:27-45`); `nenhum` (sem card, o modelo usa o índice). A legenda de `candidatos` acompanha o formato, salvo se o host passar a sua (`cartao-sugerido.js:83-94`). Card de capacidade já carregada que volta com a cauda fica sempre completo (`CHANGELOG.md` 0.2.4). **Por que existe:** medido no Igris, os cartões sugeridos eram 55–90% da mensagem do turno — 14 a 27 mil caracteres, nunca em cache — e o modelo não usou nenhum deles (spec do Igris `2026-11-25-cartao-sugerido-e-uso-declarado-do-jev-design`, linha 15; `cartao-sugerido.js:1-4` só traz o "55–90%"). **Por que mora na fábrica:** quem monta o card (`cardsComFuncoes`) e a legenda é o orquestrador. Atenção: com `nenhum` (ou com a legenda de `funcoesSugeridas`) a candidata só é achável pelo índice, e o índice interno lista só `tools.conscious`; o Igris tem índice próprio com todas as capacidades (`CHANGELOG.md` 0.2.4). |
 | `idsDeclaradosNoTurno(ctx)` e o uso declarado `_contribuicoes_usadas` (0.2.4) | não | ausente = nenhuma declaração | **O que é:** o modelo declara no campo `_contribuicoes_usadas` do envelope o que usou (habilidade, memória ou função); `idsDeclaradosNoTurno` devolve esses ids, sem filtrar pela oferta, e a fábrica os lê no fecho do turno (`index.js:579-582`, ponto de leitura em `index.js:5239`). Consulta que o **loop do Jev** executou entra na oferta como tipo `funcao`; oferecida **e** declarada pelo modelo, conta como uso e sobe para o contexto fixo (`despejo/comportamento.js:65-88`, `97-101`, `109-114`; `CHANGELOG.md` 0.2.4). Turno cancelado não promove. **Por que existe:** a execução do Jev **não** conta como uso do modelo (`despejo/registro-de-uso.js:9-20`, `op.origem`); sem a declaração, uma função que só o Jev consultou seria tratada como ociosa. **Por que mora na fábrica:** o registro de uso e o fecho do despejo são daqui. Só vale com `despejo.comportamento === true`, fora do `headless` **e** com o host passando `aoPrepararHabilidade` (`index.js:3374-3375`; o schema headless não tem o campo: `index.js:3372-3374`). |
-| `despejo` (cauda efêmera e despejo) | não | tudo desligado (`DESPEJO_PADRAO`, `despejo/config.js:2-18`) | **O que é:** objeto com três interruptores e os números da conta. `cauda` (padrão `false`): o que a seleção traz vai para a **mensagem do turno**, e o system só recebe o que o modelo usou. `despejo` (padrão `false`): capacidade do system sem uso sai, em lote, quando a conta do cache compensa. `comportamento` (padrão `false`): seleção pelo comportamento — habilidade e memória valem só no turno até o modelo declarar. Números: `x: 8` (mensagens sem uso até virar descartável; a spec dizia 5, calibrado em 29/10), `m: 2` (mensagens seguidas na cauda sem uso até exigir sinal forte; a spec dizia 3), `n: 5`, `k: 5`, `pausaMin: 20`, `r: 0.1`, `w: 1.0`, `razaoPadrao: 0.25`, `tetoAvisoChars: 1200`, `dezMais: 10`, `sinalForte: { cabeca: 0.4, z: 2.5 }`, `porModelo: {}` (override de `r`/`w`). Valor inválido volta ao padrão com um `console.warn`; nunca lança (`despejo/config.js:1`, `index.js:1523-1527`). **Por que existe:** o system era append-only — capacidade ou manual que entrava não saía mais, usado ou não. Na sessão `c70023ef` do Igris, 9 capacidades viraram 20 e o system foi de 169 mil para 386 mil caracteres; cerca de 161 mil caracteres entraram e nunca foram usados (spec do Igris `docs/superpowers/specs/2026-10-29-cauda-efemera-e-despejo-de-capacidades-design.md`, §1). **Por que mora na fábrica:** o acumulador do prompt e a decisão de cache são daqui. Detalhe do mecanismo: [`CAPACIDADES.md`](./CAPACIDADES.md) §10. Desligado, o turno é byte a byte o de antes (`index.js:18-19`). ⚠️ O campo `despejo` não tem `@property` próprio no JSDoc de `ConfigDoOrquestrador`; o contrato está em `despejo/config.js` e na criação do orquestrador (`index.js:1523-1527`). |
+| `despejo` (cauda efêmera e despejo) | não | tudo desligado (`DESPEJO_PADRAO`, `despejo/config.js:2-18`) | **O que é:** objeto com três interruptores e os números da conta. `cauda` (padrão `false`): o que a seleção traz vai para a **mensagem do turno**, e o system só recebe o que o modelo usou. `despejo` (padrão `false`): capacidade do system sem uso sai, em lote, quando a conta do cache compensa. `comportamento` (padrão `false`): seleção pelo comportamento — habilidade e memória valem só no turno até o modelo declarar. Números: `x: 8` (mensagens sem uso até virar descartável; a spec dizia 5, calibrado em 29/10), `m: 2` (mensagens seguidas na cauda sem uso até exigir sinal forte; a spec dizia 3), `n: 5`, `k: 5`, `pausaMin: 20`, `r: 0.1`, `w: 1.0`, `razaoPadrao: 0.25`, `tetoAvisoChars: 1200`, `dezMais: 10`, `sinalForte: { cabeca: 0.4, z: 2.5 }`, `porModelo: {}` (override de `r`/`w`). Valor inválido volta ao padrão com um `console.warn`; nunca lança (`despejo/config.js:1`, `index.js:1523-1527`). **Por que existe:** o system era append-only — capacidade ou manual que entrava não saía mais, usado ou não. Numa sessão medida do Igris, 9 capacidades viraram 20 e o system foi de 169 mil para 386 mil caracteres; cerca de 161 mil caracteres entraram e nunca foram usados (spec do Igris `2026-10-29-cauda-efemera-e-despejo-de-capacidades-design`, §1). **Por que mora na fábrica:** o acumulador do prompt e a decisão de cache são daqui. Detalhe do mecanismo: [`CAPACIDADES.md`](./CAPACIDADES.md) §10. Desligado, o turno é byte a byte o de antes (`index.js:18-19`). ⚠️ O campo `despejo` não tem `@property` próprio no JSDoc de `ConfigDoOrquestrador`; o contrato está em `despejo/config.js` e na criação do orquestrador (`index.js:1523-1527`). |
 | `prazoDaFonteMs` | não | `800` | **O que é:** prazo de `fonte.selecionar` de **cada** capacidade com fonte, em paralelo (um prazo por fonte, não um total). Fonte que estoura o prazo ou lança entra sem seleção neste turno; `fontes[].degradado` registra `'prazo'` ou `'erro: …'` (`index.js:525-530`). **Por que existe:** uma fonte lenta não pode derrubar nem atrasar o turno inteiro. **Por que mora na fábrica:** é a fábrica que chama `fonte.selecionar` de todas as capacidades em paralelo antes do primeiro `prepareTurn` (`index.js:3391-3401`); o prazo é do passo que ela executa, igual para qualquer host. |
 | `separarSystemVolatil` (0.2.2) | não | `false` | **O que é:** o system sai em **duas** mensagens `developer` — `id: 'sys'` (tudo até antes da primeira seção volátil) e `id: 'sys-volatil'` (dali em diante); as duas juntas, com dois LF, dão exatamente os bytes do `system` (`index.js:251-257`, `CHANGELOG.md` 0.2.2). **Por que existe:** para o cache de prompt **entre execuções** — com o system num bloco só, a marca de cache do provider ficava depois de um final que muda a cada job (worktree, tentativa, mensagem), e o prefixo igual dos jobs nunca era reaproveitado. Com a fronteira, o host marca o primeiro bloco (`CHANGELOG.md` 0.2.2). Sem seção volátil, ou com a volátil abrindo o system, sai uma mensagem só. **Por que mora na fábrica:** é ela que monta o system a partir das seções (estáveis e voláteis) e entrega a mensagem ao runtime; só quem monta sabe onde está a fronteira (`index.js:251-257`). |
 | `pisoCompletoNoTurnoTrivial` | não | `false` | **O que é:** no turno trivial (`unchanged`), o piso entra com a descrição (`<provider>/instructions`) e o índice de **todas** as tools dos providers `loading.always`, a mesma forma de um turno normal, em vez de só as `pinned` (`index.js:258-261`). **Por que existe:** sem isso o turno seguinte reescreve o começo do bloco de capacidades (`index.js:260-261`). **Por que mora na fábrica:** o bloco de capacidades e a decisão de turno trivial são montados por ela (`index.js:258-261`); o host não tem como mudar a forma desse bloco por fora. |
@@ -200,7 +200,7 @@ conta de cache são daqui. Mecanismo: o item vira uma função do Kairos sem exe
 Kairos não muda. O índice de itens (`<knowledge_index>`, `conhecimento/indice.js`) entra sozinho no system estável quando há o que listar, independente de `indiceDeCapacidades`, e o índice de capacidades segue só de ação (a R9 não muda). No system, a capacidade de conhecimento tem bloco próprio (`<knowledge>`, `prompt-builder.js`: `renderizarConhecimento`, `secoesDeConhecimento`): seção estável para as de piso (só texto-base e itens fixos) e volátil para as carregadas (inclusive o item não fixo de uma capacidade de piso, para o pedido no meio do trabalho não mexer no prefixo cacheável), com o corte estável antes da volátil e a posição e a classe escolhidas pelo host; os itens saem na ordem declarada. No anel `tool` o item é marcado em `meta.conhecimento` para o decisor (a fábrica embrulha o refinador de `tool` do host: `perguntaDeItem` em `decisoes/src/refinadores/tool.js`), e a calibração conta os exemplos dos itens não fixos à parte (`calibracao.js`, `exemplosDosItens`; `resumo.exemplosDeItens`; item sem exemplo não é recusa; `CAPACIDADES.md` §13.7). O **despejo** tira o item não fixo sem uso (pedido, chave, fato ou declaração; desde a 0.4.2 a capacidade de ação carregada pela chave ou pelo fato também conta como em uso) há mais de `x` mensagens, sozinho e no mesmo lote da capacidade ociosa; função de capacidade de ação continua só saindo com a capacidade (`despejo/registro-de-uso.js`, `descartaveis` com `conhecimento`; `despejo/costura.js`, `usadasDoTurno` com `emUsoPorCarga`; `CAPACIDADES.md` §13.6). O modelo pede item pelo nome ou a capacidade pelo id com o `load_capability` de sempre (`conhecimento/pedido.js`, embrulho em `registryDoTurno`); executar item devolve `item_de_conhecimento`. Recusas R12, R13 e R17 (`REGRAS.md`); guia completo em `CAPACIDADES.md` §13. Sem o campo, o host
 não muda um byte: `test/conhecimento-declaracao.test.js` trava a forma de `montarProviders` e `test/compat-sem-conhecimento.test.js` compara com valores gravados na 0.3.0 o system, as mensagens, as requisições ao provider, os retornos, os `renderErrors`, os eventos e o estado de um host só de ação, nos três protocolos e em cinco variantes de configuração (índice de capacidades, system volátil, carga por chave, despejo com cauda). **Exceção declarada (0.4.2):** nas variantes com carga por chave + despejo (`chavesCauda`, `chavesCaudaVolatil`) o `v040` do campo `estado` foi regravado, porque a capacidade de ação carregada pela chave passou a contar como uso e o registro do despejo guarda o `ultimoUso` dela; system, mensagens, requisições, retornos, erros e eventos não mudaram. **Exceção declarada (DA2):** duas variantes a mais (carga por chave **com** a cauda ligada, com e sem system volátil) guardam dois valores, `v030` (medido na 0.3.0) e `v040`, e o teste confere que a diferença está só no lugar do texto (system, mensagens, requisições e estado), nunca nos retornos de ferramenta, nos erros nem nos eventos.
 
-### `FonteDeclarada` e `Selecao` (`capacidades.js`, spec [`2026-09-20-contrato-de-fonte-memoria-e-habilidades-design.md`](https://github.com/PatrickCavalcanti/igris/blob/430d2c9/docs/superpowers/specs/2026-09-20-contrato-de-fonte-memoria-e-habilidades-design.md))
+### `FonteDeclarada` e `Selecao` (`capacidades.js`, spec interna do host `2026-09-20-contrato-de-fonte-memoria-e-habilidades-design`)
 
 `CapacidadeDeclarada` ganhou um campo opcional `fonte: FonteDeclarada` — hoje só o poder `memoria`
 declara (`packages/powers/src/powers/memoria/index.js#fonte`), copiado para a capacidade pelo
@@ -251,7 +251,7 @@ Ver §6 para o porquê de cada campo e a divisão invariante/forma.
   fontes, historico, estado, schema, runId, runStore }
 ```
 
-`fontes` (spec [`2026-09-20-contrato-de-fonte-memoria-e-habilidades-design.md`](https://github.com/PatrickCavalcanti/igris/blob/430d2c9/docs/superpowers/specs/2026-09-20-contrato-de-fonte-memoria-e-habilidades-design.md)) —
+`fontes` (spec interna do host `2026-09-20-contrato-de-fonte-memoria-e-habilidades-design`) —
 uma entrada por capacidade que declarou `fonte.selecionar`: `{ id, ms, degradado, incluidos,
 candidatos, carregar, semear, enriqueceu }`, `[]` quando nenhuma capacidade do turno tem `fonte`.
 Mesmo valor entregue a `config.aoMontar`. Detalhe de onde entra na sequência do turno: §5,
@@ -333,7 +333,7 @@ os itens em todo turno, que é o problema que a capacidade de conhecimento exist
 
 ## 5. Costuras para o porte do executor
 
-**Esta é a seção que [`docs/project-architecture/prompt-assembly-map.md`](https://github.com/PatrickCavalcanti/igris/blob/430d2c9/docs/project-architecture/prompt-assembly-map.md)
+**Esta é a seção que o documento interno do host `prompt-assembly-map`
 referencia.** Ela existe para quem for escrever a próxima spec (a migração do `motor:'igris'`) saber,
 sem reler todo o histórico de execução, o que já está pronto e o que só está desenhado.
 
@@ -416,17 +416,17 @@ reaproveitável de fato, não só em teoria.
 
 O `motor:'igris'` (executor de chat) ganhou um terceiro consumidor da fábrica, atrás de
 `IGRIS_CHAT_FABRICA=1`, com a V1 intocada ao lado. Spec de origem:
-[`docs/superpowers/specs/done/2026-09-18-orquestrador-de-chat-sobre-a-fabrica-design.md`](https://github.com/PatrickCavalcanti/igris/blob/430d2c9/docs/superpowers/specs/done/2026-09-18-orquestrador-de-chat-sobre-a-fabrica-design.md).
-Código: [`packages/executor/src/orchestration/fabrica/`](https://github.com/PatrickCavalcanti/igris/tree/430d2c9/packages/executor/src/orchestration/fabrica/)
+spec interna do host `2026-09-18-orquestrador-de-chat-sobre-a-fabrica-design`.
+Código: `packages/executor/src/orchestration/fabrica/`
 (`flag.js`, `sessao.js`, `perfil.js`, `base.js`, `contribuicoes.js`, `legendas.js`, `turno.js`) +
-o adapter [`packages/powers/src/fabrica/capacidade.js`](https://github.com/PatrickCavalcanti/igris/blob/430d2c9/packages/powers/src/fabrica/capacidade.js). Cada
+o adapter `packages/powers/src/fabrica/capacidade.js`. Cada
 power migrado vira uma `CapacidadeDeclarada`; hoje só `tarefas` e `google-calendar` mais o piso
 (`alwaysLoaded`) — os outros 24 não existem no caminho novo até a lista de
 `IGRIS_CHAT_FABRICA_POWERS` virar `*`.
 
 Escopo deliberadamente reduzido nesta primeira entrega — a tabela lista o que a V1 faz hoje e o
 caminho novo ainda não (detalhe de cada linha em
-[`docs/pendencias/2026-09-19-orquestrador-de-chat-sobre-a-fabrica.md`](https://github.com/PatrickCavalcanti/igris/blob/430d2c9/docs/pendencias/2026-09-19-orquestrador-de-chat-sobre-a-fabrica.md)):
+pendência interna do host `2026-09-19-orquestrador-de-chat-sobre-a-fabrica`):
 
 | Já faz na V1 | Caminho novo (`turno.js`) |
 |---|---|
@@ -446,21 +446,21 @@ caminho novo ainda não (detalhe de cada linha em
 
 **Atualização 2026-09-19 (mesmo dia, spec seguinte): o decisor do chat existe, atrás de flag.** A
 linha "Jev decidindo hidratação/prefetch/descoberta" desta tabela, na versão anterior deste
-documento, ficou desatualizada no mesmo dia em que foi escrita — spec
-[`2026-09-19-jev-pelo-gateway-e-decisor-da-fabrica-design.md`](https://github.com/PatrickCavalcanti/igris/blob/430d2c9/docs/superpowers/specs/done/2026-09-19-jev-pelo-gateway-e-decisor-da-fabrica-design.md)
+documento, ficou desatualizada no mesmo dia em que foi escrita — a
+spec interna do host `2026-09-19-jev-pelo-gateway-e-decisor-da-fabrica-design`
 acrescentou o gancho `aoDescobrir` (que era uma linha da tabela de contratos de §3 e hoje não existe mais; ver o histórico acima e a atualização de 2026-09-20) e ligou o Jev como decisor
 OPCIONAL da descoberta — atrás de `IGRIS_CHAT_FABRICA_DECISOR` (default ligado;
 `packages/executor/src/orchestration/fabrica/flag.js`), independente de `IGRIS_CHAT_FABRICA`
 (o caminho novo inteiro) e de `IGRIS_DECISOES` (V1). O que o Jev decide hoje é só a linha que
 sobra na tabela acima: quais capacidades candidatas entram e quais funções sem manual vêm com
 manual neste turno (J4) — nunca chama tool, nunca tira nada do que o kairos já decidiu (J0). Detalhe
-do gancho: [`docs/project-architecture/prompt-assembly-map.md §3.2`](https://github.com/PatrickCavalcanti/igris/blob/430d2c9/docs/project-architecture/prompt-assembly-map.md).
+do gancho: documento interno do host `prompt-assembly-map` §3.2.
 Detalhe do decisor em si (perguntas, cortes, tetos, artefato): spec §3.2, J4–J7, e
-[`docs/project-architecture/decisions.md §7`](https://github.com/PatrickCavalcanti/igris/blob/430d2c9/docs/project-architecture/decisions.md).
+documento interno do host `decisions` §7.
 
 **Atualização 2026-09-20 (spec seguinte da mesma série): as fontes entram no turno, antes do
-`prepareTurn`.** Spec
-[`2026-09-20-contrato-de-fonte-memoria-e-habilidades-design.md`](https://github.com/PatrickCavalcanti/igris/blob/430d2c9/docs/superpowers/specs/2026-09-20-contrato-de-fonte-memoria-e-habilidades-design.md)
+`prepareTurn`.** A
+spec interna do host `2026-09-20-contrato-de-fonte-memoria-e-habilidades-design`
 corrige parcialmente a linha "Tools que não são de power (memória, skills, `load_bundle`)" da
 tabela acima: o poder `habilidades` (novo, `packages/powers/src/powers/habilidades/`) É uma
 capacidade comum no caminho novo — `hab_carregar` e as demais funções existem como qualquer tool
@@ -491,16 +491,16 @@ derruba o turno):
    do prazo; fire-and-forget, sem `await` no caminho da resposta.
 
 Detalhe completo da sequência, com a mesma numeração do fluxo de referência (passos 3 e 4):
-[`docs/project-architecture/prompt-assembly-map.md §3.3`](https://github.com/PatrickCavalcanti/igris/blob/430d2c9/docs/project-architecture/prompt-assembly-map.md)
-e [`docs/project-architecture/diagramas/fluxo-do-turno-fabrica.md`](https://github.com/PatrickCavalcanti/igris/blob/430d2c9/docs/project-architecture/diagramas/fluxo-do-turno-fabrica.md).
+documento interno do host `prompt-assembly-map` §3.3
+e o documento interno do host `fluxo-do-turno-fabrica`.
 
 **Atualização 2026-09-20 (spec seguinte da mesma série: decisor por anel — refinadores do
 kairos, kairos 0.833). O gancho `aoDescobrir` (J3, bloco acima) e o segundo `bridge.prepareTurn`
 que ele disparava saíram; o refino agora roda DENTRO do próprio `discover()` do kairos, um
 `RingRefiner` por anel — ver `config.refinadores`/`config.refino` na tabela de §3 e o detalhe
 completo em
-[`docs/project-architecture/prompt-assembly-map.md §3.2`](https://github.com/PatrickCavalcanti/igris/blob/430d2c9/docs/project-architecture/prompt-assembly-map.md)
-e [`docs/project-architecture/decisions.md §7`](https://github.com/PatrickCavalcanti/igris/blob/430d2c9/docs/project-architecture/decisions.md).
+documento interno do host `prompt-assembly-map` §3.2
+e o documento interno do host `decisions` §7.
 Três mudanças na sequência de `executarTurno`:
 
 1. **Ondas dentro do `discover`, não mais um gancho fora dele.** `provider`/`skill`/`source`/
@@ -528,7 +528,7 @@ Três mudanças na sequência de `executarTurno`:
    `aoSemear`: `config.aoPrepararHabilidade(ids, ctx)` devolve o corpo sem escrever, o bloco vira
    "Habilidade sugerida para este pedido: <nome> (id: <id>)" e a saída do turno ganha
    `comportamento.oferecidas`; quem semeia é o host, no fecho, o que o modelo declarou em
-   `_contribuicoes_usadas` (`despejo/comportamento.js`; ver `docs/project-architecture/fabrica.md` §6).
+   `_contribuicoes_usadas` (`despejo/comportamento.js`; ver a documentação interna do host, §6).
 
 O retorno de `executarTurno` (e `aoMontar`) ganha `refino: { msTotal, degradado, porAnel }`
 (agregado do `discover.explain[].proposedTier/tier/refiner` e dos eventos `refiner.applied`/
@@ -549,7 +549,7 @@ que lhe entrega os refinadores do Jev de `refinadores.js`);
 `IGRIS_CHAT_FABRICA_DECISOR=0` desliga **os dois** decisores. O parágrafo anterior ("sem cliente do gateway… `refino` sai `null`")
 descreve o caminho só com o Jev: com o local, `config.refinadores` também é registrado sem cliente do Jev quando há embedder
 (`comRefinadores` em `turno.js`). Contrato, composição, treino e configuração:
-[`docs/project-architecture/decisions.md §7.3`](https://github.com/PatrickCavalcanti/igris/blob/430d2c9/docs/project-architecture/decisions.md) e a seção "`src/local/` e `treino/`" de
+documento interno do host `decisions` §7.3 e a seção "`src/local/` e `treino/`" de
 [`packages/decisions/ARCHITECTURE.md`](../decisoes/ARCHITECTURE.md).
 
 ## 6. Por que o protocolo é fechado no genos
@@ -569,14 +569,14 @@ três estratégias (spec §8, "Ida-e-volta do protocolo").
 **A armadilha conhecida do `envelope`, e por que ela é estrutural, não um bug de um modelo só.** A
 estratégia `envelope` (`json_output`) carrega `args` como STRING contendo JSON, não como objeto —
 decisão que já quebrou dois vendors diferentes no mesmo teste (comentário de `envelope-schema.js`,
-sessão `c936d250`): OpenAI recusa `object` sem `properties` declaradas sob `strict:true` (erro alto e
+sessão medida dos dois vendors): OpenAI recusa `object` sem `properties` declaradas sob `strict:true` (erro alto e
 visível), Gemini aceita e gera sempre `args: {}` (falha silenciosa — a tool nunca recebe argumento
 nenhum). A saída (`args` como string) evita as duas, ao custo de o modelo precisar emitir uma aspa
 ESCAPADA seguida de uma aspa CRUA na fronteira de fechamento — e essa fronteira **já quebrou dois
 modelos reais no mesmo caractere**: `openai/gpt-5.6-luna` (08/09) e `inception/mercury-2.5` (10/09)
 os dois omitiram a aspa crua na mesma posição, um deles degenerando em 438k caracteres de whitespace
 antes de o teto de tokens cortar (ver
-[`docs/pendencias/2026-09-10-envelope-args-dupla-codificacao.md`](https://github.com/PatrickCavalcanti/igris/blob/430d2c9/docs/pendencias/2026-09-10-envelope-args-dupla-codificacao.md)).
+pendência interna do host `2026-09-10-envelope-args-dupla-codificacao`).
 Não é peculiaridade de um modelo — é o preço estrutural de codificar JSON dentro de uma string JSON,
 pago por qualquer modelo que emita muito payload em modo escape.
 
@@ -604,7 +604,7 @@ ordena antes de qualquer minúscula (97+), `_fala` fica primeiro mesmo sob seria
 ## 7. O que está aberto
 
 A lista completa, com contexto e ponteiros, é
-[`docs/pendencias/2026-09-10-fabrica-de-orquestradores.md`](https://github.com/PatrickCavalcanti/igris/blob/430d2c9/docs/pendencias/2026-09-10-fabrica-de-orquestradores.md)
+pendência interna do host `2026-09-10-fabrica-de-orquestradores`
 (~30 entradas) — não repetida aqui. O que muda decisão para quem for **usar** ou **estender** o
 pacote:
 
@@ -688,8 +688,8 @@ próprio cabeçalho do arquivo como "o candidato natural a virar pacote próprio
 ## 9. Orquestrador sem conversa (job)
 
 > Nenhuma spec do Igris trata o job como caso de desenho: o fluxo da fábrica nasceu para "mensagem +
-> contexto do turno". O Ariadne é o único host com jobs e prova a fronteira só em parte (insight do
-> Ariadne `docs/insights/2026-11-27-fabrica-desenho-e-o-ariadne.md`, §3). Esta seção registra o que a
+> contexto do turno". O Ariadne é o único host com jobs e prova a fronteira só em parte (documento interno do
+> Ariadne `2026-11-27-fabrica-desenho-e-o-ariadne`, §3). Esta seção registra o que a
 > fábrica faz e o que não faz quando o host roda um **job**: um turno com várias voltas do modelo e
 > nenhuma pessoa digitando. Referência de uso: a Pipeline V2 do Ariadne.
 
@@ -707,7 +707,7 @@ trivial). Quando o loop roda, a promoção do I3a se funde com a dele numa chama
 (`index.js:3884-3889`). Sem `config.loop` e sem I3a, o `prepareTurn` do turno é um só. A regra de fundo é a
 decisão **S7** da série do Igris de 2026-09-19: "sem contribuições automáticas entre iterações do
 loop — nem todo modelo lida bem com contexto injetado no meio do turno"
-(`docs/superpowers/specs/2026-09-19-serie-contexto-do-turno-sobre-kairos-e-jev-design.md`, §5 "Decisões fixadas",
+(spec interna do Igris `2026-09-19-serie-contexto-do-turno-sobre-kairos-e-jev-design`, §5 "Decisões fixadas",
 linha S7). Na prática: depois que o turno começa, **a fábrica não troca o que o modelo vê
 entre uma volta e outra por conta própria**.
 

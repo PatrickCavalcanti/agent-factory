@@ -217,7 +217,7 @@ export function criarRefinadorJev({ anel, cliente, seletor, pergunta, classifica
       const tardia = (r) => {
         if (typeof aoChegarTarde === 'function') {
           // `ms` = o prazo interno em que ESTE refinador desistiu (não o `meta.ms` da resposta
-          // tardia, que é a latência real de novo — bug visto na sessão `61f9388b`, 21/09).
+          // tardia, que é a latência real de novo — bug visto numa sessão real de 21/09).
           try { aoChegarTarde({ anel, msReal: r?.meta?.msReal ?? null, ms: prazoInterno, degradado: r?.meta?.degradado ?? false }); } catch { /* diagnóstico nunca derruba nada */ }
         }
         // Instrumentação completa: a resposta tardia chega DEPOIS de `refinar(input)` já ter

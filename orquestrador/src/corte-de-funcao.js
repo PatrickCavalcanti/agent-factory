@@ -264,7 +264,7 @@ export function embrulharRefinadorDeTool({ refinar, registro, cortes, carregadas
  * do piso deste turno. O cartão do piso está no prompt desde o 1º turno, mas o turno trivial não roda o
  * discover e deixa o `loadedProviders` vazio — sem o piso aqui, na mensagem seguinte a capacidade do piso
  * passaria como 1ª carga e os manuais dela entrariam no meio do system com nota da cabeça perto de zero
- * (sessão 5a5eda4e do Igris).
+ * (caso do piso após turno trivial, no Igris).
  *
  * @param {string[] | undefined} loadedProviders `loadedProviders` do estado no início do turno
  * @param {string[] | undefined} pisoDoTurno ids das capacidades com `piso: true` neste turno

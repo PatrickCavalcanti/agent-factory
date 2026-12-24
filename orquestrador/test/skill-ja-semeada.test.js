@@ -5,7 +5,7 @@ import { criarOrquestrador } from '../src/index.js';
 import { systemVazio } from '../src/prompt-builder.js';
 
 /**
- * Dedup de habilidade já semeada (fix 2026-10-29, sessão 5ca73137): o host (`aoSemear`) devolve
+ * Dedup de habilidade já semeada (fix 2026-10-29, caso da habilidade já semeada): o host (`aoSemear`) devolve
  * `jaCarregada: true` quando a skill já estava na memória de trabalho. Dois efeitos:
  *   - skill ATIVADA pelo refinador (`discover.skills.activate`) já semeada NÃO vira bloco
  *     `#ativada` no turn_context (o corpo já entra no system pela memória);
@@ -46,7 +46,7 @@ function fonteFake(selecao = {}) {
   return {
     piso: [{
       ref: 'memoria/piso/sempre', kind: 'context', floor: true, volatil: true, destination: 'system:stable',
-      priority: 1032, description: 'Memórias sempre presentes', read: async () => '## Memória — sempre\n- **nome:** Patrick',
+      priority: 1032, description: 'Memórias sempre presentes', read: async () => '## Memória — sempre\n- **nome:** Mariana',
     }],
     async selecionar() {
       return { incluidos: [], candidatos: [], carregar: [], semear: [], enriquecer: null, ...selecao };

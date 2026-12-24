@@ -7,8 +7,8 @@ repo-dos-commits: PatrickCavalcanti/agent-factory (branch main) — salvo F6.2, 
 
 # Plano — criação do `@okds/agent-factory` a partir da cópia do Igris
 
-Fonte da cópia: `IGRIS=/home/user/igris` no sha `430d2c9`. Ariadne:
-`/home/user/ariadne-artifact-studio`.
+Fonte da cópia: `IGRIS` = checkout do Igris no sha `430d2c9`. Ariadne:
+checkout do `ariadne-artifact-studio`.
 
 Ambiente (container de nuvem): todo `pnpm install` roda com
 `GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0='url.https://github.com/.insteadOf' GIT_CONFIG_VALUE_0='https://github.com./'`
@@ -113,7 +113,7 @@ que só exercitam a peça (não os de integração com `turno.js`). Adicionar
 
 ## F4 — Ariadne
 
-**F4.1** Em `/home/user/ariadne-artifact-studio`, listar o que mudou em
+**F4.1** No checkout do `ariadne-artifact-studio`, listar o que mudou em
 `src/fabrica/` desde a sincronia `d6c1d17f` (22/09) que **não** veio do Igris
 (`git log` + `ORIGEM.md` de lá). Para cada mudança: classificar (genérica ×
 específica do Ariadne × já resolvida no Igris de outra forma). Portar só as
@@ -143,7 +143,7 @@ Escopo fechado: só `orquestrador/` e `decisoes/`.
 
 1. Review do conjunto (Opus, prompt dirigido) contra a spec §4. Correções → re-review.
 2. **F6.2 (Igris, branch `claude/practical-faraday-df39e3`)**: plano de ligação
-   `docs/superpowers/plans/2026-10-31-ligar-igris-na-agent-factory.md` (a partir
+   plano interno do Igris `2026-10-31-ligar-igris-na-agent-factory` (a partir
    do `MIGRACAO-IGRIS.md`), atualizar o insight de origem com o ponteiro e
    registrar pendências do Igris.
 3. Tag `v0.1.0` e push.

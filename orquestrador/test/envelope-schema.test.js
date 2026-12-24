@@ -18,7 +18,7 @@ const VARIANTES = [
  * `properties` e array sem `items`.
  *
  * Até esta correção havia duas exceções aqui — `root.blocos[].comandos[].args` e
- * `root.blocos[].layout` — fechadas por teste real, não teórico (sessão c936d250):
+ * `root.blocos[].layout` — fechadas por teste real, não teórico (sessão dos dois vendors):
  * a OpenAI recusava o schema inteiro no boot (400 em `response_format`), e o
  * Gemini ACEITAVA e gerava `args: {}` sempre, silenciosamente — a gramática não
  * tinha nada declarado dentro para emitir (seis chamadas de `gcal_listar_eventos`
@@ -138,7 +138,7 @@ for (const [nomeVariante, variante] of VARIANTES) {
       tiposDoNode(argsNode),
       ['string'],
       'comandos[].args deveria ser type: "string" — se voltou a "object", reabre a falha real ' +
-        '(400 na OpenAI / args:{} silencioso no Gemini, sessão c936d250)',
+        '(400 na OpenAI / args:{} silencioso no Gemini, sessão dos dois vendors)',
     );
     if (nomeVariante === 'SCHEMA_COMPLETA') {
       const layoutNode = variante.schema.properties.blocos.items.properties.layout;

@@ -6,7 +6,7 @@ export const MODOS = new Set(['jev', 'local', 'local+sombra-jev', 'jev+sombra-lo
 
 // `atrasoSombraJevMs`: a sombra que é o JEV sai só depois desse atraso. O anel `skill` tem o Jev como principal e corre
 // em paralelo com as sombras Jev de `provider`/`tool`; com o atraso, a chamada que decide chega primeiro ao gateway
-// (sessão bf3ac6e2, 23/10: o Jev de habilidades estourou o prazo por 393 ms com as sombras disputando o gateway).
+// (sessão medida em 23/10: o Jev de habilidades estourou o prazo por 393 ms com as sombras disputando o gateway).
 // Sombra local (rápida, não usa o gateway) nunca espera.
 export function refinadorPorModo({ modo, local, jev, aoSombra = null, atrasoSombraJevMs = 0 }) {
   if (!MODOS.has(modo)) throw new Error(`modo desconhecido: ${modo}`);

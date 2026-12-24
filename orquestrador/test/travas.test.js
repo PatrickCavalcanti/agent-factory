@@ -8,7 +8,7 @@ import { estrategiaEnvelope } from '../src/protocolo/envelope.js';
 /**
  * As travas da fábrica: o que o host PRECISA declarar e que, esquecido,
  * produziu o catálogo mudo do pipeline V2 do Ariadne
- * (`okdev-monorepo/packages/ariadne/docs/pendencias/2026-09-12-…`).
+ * (pendência interna do Ariadne, de 2026-09-12).
  *
  * Cada teste aqui existe porque a ausência dele deixou um host quebrado em
  * produção — não por simetria de cobertura.

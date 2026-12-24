@@ -264,7 +264,7 @@ test('embrulho: refinador lento, que devolve lixo ou formato inválido → corte
   }
 });
 
-// Decisão do dono do Igris (2026-11-25): capacidade fixa (piso) conta como carregada. Sessão 5a5eda4e: depois de
+// Decisão do dono do Igris (2026-11-25): capacidade fixa (piso) conta como carregada. Caso do piso após turno trivial: depois de
 // um turno trivial (discover não roda, `loadedProviders` vazio) as funções `preparo_*` do piso entravam no meio
 // do system com cabeça 0,006–0,048, tratadas como 1ª carga.
 test('regressão: depois de turno trivial, capacidade do piso conta como carregada e função com cabeça baixa vira candidate', () => {

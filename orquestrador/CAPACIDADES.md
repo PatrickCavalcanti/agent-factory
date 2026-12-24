@@ -1,6 +1,6 @@
 # Como declarar uma capacidade
 
-> **Copiado de `igris@430d2c9`; o texto ainda descreve o Igris como host de referência.** Links para `docs/`, `packages/executor` e `packages/powers` apontam para o GitHub do Igris no sha de origem; ver [`ORIGEM.md`](../ORIGEM.md).
+> **Copiado de `igris@430d2c9`; o texto ainda descreve o Igris como host de referência.** Documentos do host citados aqui são internos e não fazem parte deste repositório; caminhos `packages/…` são do Igris. Ver [`ORIGEM.md`](../ORIGEM.md).
 
 > Companheiro de [`REGRAS.md`](./REGRAS.md) (as 8 regras de quem monta um
 > orquestrador) e de [`ARCHITECTURE.md`](./ARCHITECTURE.md) (as quatro peças).
@@ -214,7 +214,7 @@ a key crua se `prefixarTools: false`.
 pipeline V2 do Ariadne citava `spec/tool/ler` na prosa enquanto o índice
 anunciava `spec__ler` — duas convenções para a mesma função no mesmo prompt. Foi
 um modelo reconciliando duas convenções que produziu o `spec.spec_propor`
-inventado (pipeline `23bc30a2`).
+inventado (visto num pipeline real).
 
 `load_capability` aceita as três formas (ref completa, nome exposto, key
 sozinha — `resolveToolIdent`), então o nome exposto funciona **e** é consistente.
@@ -325,18 +325,18 @@ O que interessa aqui é `fonte.selecionar`: uma função da própria capacidade 
 
 **O que chega com a capacidade.** Carregar a capacidade traz as funções `fixa` dela — o mínimo, que chega
 com manual (§4; `ARCHITECTURE.md` §4: `pinned` hidrata sempre que o provider carrega). O resto das funções
-o anel `tool` decide pela nota de cada uma (insight do Ariadne
-`docs/insights/2026-11-27-fabrica-desenho-e-o-ariadne.md`, §1, linha "Carga determinística"). Por isso
+o anel `tool` decide pela nota de cada uma (insight interno do Ariadne
+`2026-11-27-fabrica-desenho-e-o-ariadne`, §1, linha "Carga determinística"). Por isso
 `fixa` importa tanto aqui quanto no piso.
 
 **Exemplo real (Igris): a capacidade de pesquisa web carrega quando a mensagem tem URL.** A fonte do poder
 `pesquisa-web` (`packages/powers/src/powers/pesquisa-web/fonte.js`, função `pedeConsultaWeb`) devolve
 `carregar: ['pesquisa-web']` quando a mensagem tem URL, domínio, ou menção a consulta na internet;
-"link" sozinho, sem URL, não dispara. **Por que existe:** na sessão `c753f79b` o pedido trazia duas URLs
+"link" sozinho, sem URL, não dispara. **Por que existe:** numa sessão real o pedido trazia duas URLs
 e `pesquisa-web` ficou fora até de candidata (nota local 0,110, corte 0,15); numa varredura de outubro,
 "abre https://… e me fala…" teve a capacidade descartada a 0,086 — o ranking não lê URL como pedido de web.
-A decisão do dono foi tornar isso determinístico, sem depender da nota (spec do Igris
-`docs/superpowers/specs/2026-10-19-indice-de-capacidades-e-gatilho-web-design.md`, §1 e decisão 2).
+A decisão do dono foi tornar isso determinístico, sem depender da nota (spec interna do Igris
+`2026-10-19-indice-de-capacidades-e-gatilho-web-design`, §1 e decisão 2).
 
 **Por que mora na fábrica, e não no host.** O ponto de entrada é o estado do kairos antes do primeiro
 `prepareTurn`, e esse estado é da fábrica. Promover depois custaria um segundo `discover()`: era o que o
@@ -413,8 +413,8 @@ Isto vale para quem **declara capacidades semânticas** (`piso: false`) e liga `
 
 **O problema.** O system é append-only: capacidade ou manual que entra não sai mais, usado ou não. O Igris
 mediu o efeito numa sessão: 9 capacidades viraram 20, o system foi de 169 mil para 386 mil caracteres e
-cerca de 161 mil entraram sem nunca ser usadas (spec do Igris
-`docs/superpowers/specs/2026-10-29-cauda-efemera-e-despejo-de-capacidades-design.md`, §1).
+cerca de 161 mil entraram sem nunca ser usadas (spec interna do Igris
+`2026-10-29-cauda-efemera-e-despejo-de-capacidades-design`, §1).
 
 **O que a fábrica faz.**
 
@@ -548,7 +548,7 @@ capacidades promovidas neste turno pelas fontes (§9), pela carga por chave (§9
 que só está carregada por causa delas é 1ª carga, e cortá-la deixaria o `carregar` sem efeito
 (Igris, revisão do conjunto; `src/index.js`, `corteDoTurno`). O piso entra na base porque o turno trivial
 não roda o discover e deixa o `loadedProviders` vazio: sem o piso, a mensagem seguinte tratava a capacidade
-fixa como 1ª carga e os manuais dela entravam com nota da cabeça perto de zero (sessão `5a5eda4e` do Igris).
+fixa como 1ª carga e os manuais dela entravam com nota da cabeça perto de zero (caso do piso após turno trivial, no Igris).
 
 **Regra 2: funções semânticas de capacidade do piso (`corteDeFuncao.semanticasDoPiso`).** Para a capacidade
 que tem uma parte no piso e outra por relevância (no Igris, a `memoria`: 5 funções fixas e 11 semânticas). O

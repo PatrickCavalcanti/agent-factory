@@ -3,6 +3,10 @@
 Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versões por tag `vX.Y.Z`,
 consumidas por `git+https://github.com./PatrickCavalcanti/agent-factory.git#semver:^X.Y.Z`.
 
+## [Não publicado]
+
+- Exemplos, comentários e documentos revisados para usar dados neutros. Sem mudança de comportamento.
+
 ## [0.4.5]
 
 **Escrita do loop que cai no meio sai como efeito desconhecido, não como falha.** Antes, só o prazo e o cancelamento
@@ -381,8 +385,8 @@ Leva à linha 0.2.x as mudanças da 0.1.1 (ramo `release/0.1.x`).
   `call_capability({ ref, args })` — **só se a função tem manual** (no prompt, na cauda ou carregado antes, no turno: a
   mesma guarda do envelope). A troca acontece antes de o genos executar e gravar o histórico, então eventos,
   `nativeToolCalls`, `<turn_operations>` e `aoChamada` continuam vendo só `call_capability`; o kairos confere escopo,
-  permissão e argumentos como em qualquer chamada; e a lista nativa segue com as três meta-tools (o cache de
-  `7ac494bb` não muda). Vale para `generate` e para o `response.completed` do `stream`; nunca para nome registrado
+  permissão e argumentos como em qualquer chamada; e a lista nativa segue com as três meta-tools (o cache
+  do prefixo não muda). Vale para `generate` e para o `response.completed` do `stream`; nunca para nome registrado
   como função nativa. Diferença do envelope: a conferência é na chegada da resposta, então carregar e chamar no
   MESMO lote é recusado (lá passa, porque a guarda roda na execução). Envelope e fence não mudam.
 

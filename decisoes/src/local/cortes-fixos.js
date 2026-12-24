@@ -8,7 +8,7 @@ export const CORTES_FIXOS = Object.freeze({
   // D6 (dono, 10/10; simulação B2 do roteiro de testes): no anel PROVIDER, pelo caminho da cabeça, a cabeça carrega SOZINHA só com
   // nota ≥ `full`; de `minimo` até `full`, carrega só quando o Kairos também propôs `full`; senão vale o par `cabeca` (candidate/discard).
   // `null` no override desliga (volta ao par `cabeca` puro).
-  // full 0,60 → 0,70 (dono, 13/10; régua do corte sobre 37 turnos de chat pós-Gemma, E:\tmp\regua-corte): a cabeça sozinha
+  // full 0,60 → 0,70 (dono, 13/10; régua do corte sobre 37 turnos de chat pós-Gemma, script de bancada): a cabeça sozinha
   // entre 0,60 e 0,70 só carregava à toa (3 de 3); o aval do Kairos segue valendo até o mínimo.
   comKairos: Object.freeze({ full: 0.70, minimo: 0.25 }), // mínimo 0,15 → 0,25 (dono, 10/10, bancada B2b): o aval do Kairos carregava cabeça de 0,18–0,24 à toa
 });

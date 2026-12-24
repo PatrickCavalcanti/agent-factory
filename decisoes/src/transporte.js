@@ -4,7 +4,7 @@
 // de segundos entre elas. O fetch nativo do Node fecha a conexão ociosa em ~4s
 // (e mudar isso exige o pacote `undici`), então toda mensagem pagava DNS + TLS
 // + roteamento: ~1,3s medidos, contra um teto de 1,5s — as três decisões da
-// sessão ba1a6023 estouraram o teto. Com um https.Agent de keep-alive, a
+// sessão medida estouraram o teto. Com um https.Agent de keep-alive, a
 // conexão sobreviveu a 60s parada do lado da OpenRouter (medido: 327ms após 20s
 // ociosa, 580ms após 60s, reusando o socket). Só node:https, zero dependências.
 //

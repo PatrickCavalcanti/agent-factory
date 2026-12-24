@@ -13,7 +13,7 @@ import { perguntaDeFuncao } from './tool.js';
 // menor que `corteFull`, só para capacidades já carregadas na sessão (`input.state.loadedProviders`).
 // 0,45 fica entre o mínimo medido de continuação real (0,49) e o máximo medido do caso de
 // controle — pedido que troca de assunto de verdade (0,36) — com folga dos dois lados
-// (`E:\tmp\diag-falha1-provider.mjs`, Jev real via Vercel, 3 casos × 2 repetições, 23/09).
+// (script de diagnóstico, Jev real via Vercel, 3 casos × 2 repetições, 23/09).
 export const PADRAO_PROVIDER = { corteFull: 0.7, corteCandidate: 0.3, corteFullContinuacao: 0.45, maxFull: 2, enviar: 30 };
 
 /**
@@ -34,14 +34,14 @@ export const PADRAO_PROVIDER = { corteFull: 0.7, corteCandidate: 0.3, corteFullC
  *   nunca seria lida.
  *   22/09: além dos itens do anel, também cobre `input.state?.loadedProviders` — as capacidades
  *   de PISO (sempre carregadas pelo host, nunca candidatas deste anel) cujas funções, sem isto,
- *   nunca entravam no cache do turno (medição de 21/09, sessões `97c4bc58`/`3fae43e0`: 12-15 das
+ *   nunca entravam no cache do turno (medição de 21/09, sessões reais: 12-15 das
  *   18 funções por turno eram delas). Vêm DEPOIS das extras dos itens do anel (prioridade menor:
  *   o anel existe para decidir os itens; o piso é carregado de qualquer forma). Capacidade
  *   carregada que também é item do anel fica de fora aqui — já passou (ou passa) pela extra dos
  *   itens, perguntar de novo duplicaria.
  * @param {() => string[]} [p.capacidadesDePiso]
  *   23/09 (ajuste pontual): ids de capacidade de PISO conhecidos pelo HOST, independente de
- *   `input.state?.loadedProviders` — medição de 21/09 (sessões `40d6f594`/`27a76c4c`): no
+ *   `input.state?.loadedProviders` — medição de 21/09 (sessões reais): no
  *   PRIMEIRO turno com refino de cada sessão, `state.loadedProviders` ainda não tem as
  *   capacidades de piso (é a descoberta quem as carrega), então as ~15 funções do piso
  *   (memória, redator, roteiros) não entravam na chamada de capacidades e o anel `tool`
@@ -120,11 +120,11 @@ export function refinadorDeCapacidades({ cliente, config = {}, prazoMs, estadoDo
       chave: `cap_${it.ref}`,
       texto: `Esta capacidade é necessária para responder a esta mensagem: ${it.ref}${it.meta?.description ? ` — ${it.meta.description}` : ''}? Verdadeiro só se for.`,
     }),
-    // 23/09 (calibração, sessão b54c4434 — falha real medida): continuação curta do mesmo assunto
-    // ("e a da OKDS?"/"e depois de amanhã?" depois de "o que tenho na agenda essa semana?")
+    // 23/09 (calibração — falha real medida): continuação curta do mesmo assunto
+    // ("e a da ACME?"/"e depois de amanhã?" depois de "o que tenho na agenda essa semana?")
     // rebaixava `google-calendar` mesmo já carregado — o motor propunha `discard` isolado (sem
     // contar o uso do turno anterior) e o Jev respondia `noul` 0,49–0,86, quase sempre abaixo do
-    // corte `corteFull=0,7`. Diagnóstico real via Vercel (`E:\tmp\diag-falha1-provider.mjs`, 3
+    // corte `corteFull=0,7`. Diagnóstico real via Vercel (script de bancada, 3
     // casos × 2 repetições): ACRESCENTAR uma nota ao TEXTO da pergunta sobre "já carregada" NÃO
     // desloca o `noul` de forma confiável (efeito dentro do ruído — às vezes sobe, às vezes desce,
     // ~±0,1) — descartado. O que discrimina bem é o próprio `noul` já respondido: nos dois casos

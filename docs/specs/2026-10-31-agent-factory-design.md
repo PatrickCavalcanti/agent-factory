@@ -1,7 +1,7 @@
 ---
 date: 2026-10-31
 status: em-execucao
-origem: PatrickCavalcanti/igris@430d2c9 — docs/insights/2026-10-31-extracao-da-fabrica-para-repo-proprio.md
+origem: PatrickCavalcanti/igris@430d2c9 — nota interna do host sobre a extração (2026-10-31)
 ---
 
 # Spec — `@okds/agent-factory`: a fábrica como biblioteca própria

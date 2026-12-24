@@ -16,14 +16,14 @@ export const PREFIXO_CARREGAR = 'carregar_';
 // estrito nos 6 cenários-sonda; as 3 falhas remanescentes não são chamada errada (ver plano).
 // 2026-09-23 (spec §4.1 addendum): quando `state.conversa` vier preenchido (mensagens
 // ANTERIORES da mesma sessão), ela é pano de fundo para entender REFERÊNCIAS ("essa", "a mesma",
-// "e amanhã?") e para herdar filtro/período já citado antes ("e a da OKDS?" depois de "quais
-// tarefas da OKDS essa semana?" deveria manter `periodo:"semana"`, medido na bancada ampliada
+// "e amanhã?") e para herdar filtro/período já citado antes ("e a da ACME?" depois de "quais
+// tarefas da ACME essa semana?" deveria manter `periodo:"semana"`, medido na bancada ampliada
 // categoria 7 sem esta frase: 10/15) — nunca um pedido novo a atender por conta própria. Uma
 // frase só, aqui: `comArgs`/`mais` reusam esta mesma leitura sem repetir o parágrafo inteiro.
 const INSTRUCAO_CONVERSA = 'Se "conversa" vier no estado, use-a só para entender referências e herdar filtro/período já citado antes — ela é pano de fundo, o pedido a atender é sempre "pedido".';
-// Melhoria A (sessão 2026-09-23, spec §4.1 addendum, medição de sessões reais 74c42d74/6cf1cfec):
+// Melhoria A (sessão 2026-09-23, spec §4.1 addendum, medição de sessões reais de continuação curta):
 // "consultasAnteriores" é o companheiro ESTRUTURADO de "conversa" — a mesma continuação que o
-// texto livre só sugere ("e a da OKDS?"), a lista de consultas traz LITERAL (função + argumentos
+// texto livre só sugere ("e a da ACME?"), a lista de consultas traz LITERAL (função + argumentos
 // + se deu certo, sem o resultado). Frase curta, mesmo padrão de `INSTRUCAO_CONVERSA`: reusada
 // pelo texto de `acao` (aqui) e pelo texto de cada `arg_*` (mais abaixo) — sem repetir o
 // parágrafo inteiro duas vezes.
@@ -59,7 +59,7 @@ const SUFIXO_MEMORIAS_ARG = ' Se "contexto" trouxer uma memória que indica o va
 export const MAIS_SIM = 'sim';
 export const MAIS_NAO = 'nao';
 
-// Calibração 2 (sessão 2026-09-23/24, `E:\tmp\exp-mais.mjs`/`exp-mais-2.mjs`, Jev real via
+// Calibração 2 (sessão 2026-09-23/24, scripts de bancada, Jev real via
 // Vercel): o texto original acima ("depois desta ação, ainda vai precisar de outra consulta?")
 // NUNCA disparava contra o Jev real — em toda chamada onde uma função tinha acabado de ser
 // escolhida, ele respondia `sim`; o `não` confiante só aparecia na própria chamada que já dizia
@@ -198,15 +198,15 @@ export function perguntasDoPasso({ funcoes, candidatas, comArgs, rastro = [], te
       // `FORA_DA_LISTA` em perguntas.js. O parâmetro obrigatório é o pior caso: sem esta saída o Jev era
       // FORÇADO a escolher uma opção errada quando o pedido nomeia um valor que a lista não tem.
       c[FORA_DA_LISTA] = DESC_FORA_DA_LISTA;
-      // 2026-09-23: cobre o caso medido (bancada ampliada, categoria 7): "e a da OKDS?" depois de
-      // "quais tarefas da OKDS essa semana?" perdia o argumento `periodo:"semana"` porque nada
+      // 2026-09-23: cobre o caso medido (bancada ampliada, categoria 7): "e a da ACME?" depois de
+      // "quais tarefas da ACME essa semana?" perdia o argumento `periodo:"semana"` porque nada
       // pedia ao Jev para olhar a conversa NA hora de escolher o VALOR, só na hora da ação.
       // Calibração 2 (mesmo dia, medição real via Vercel): a primeira versão desta frase ("se não
       // foi dito agora... use o valor citado antes", sem ressalva) regrediu #25/#26 — "e da lista
       // de CONTAS?" depois de falar de "Projetos / Trabalho" herdava "Projetos / Trabalho" em vez
-      // de reconhecer que o pedido atual JÁ nomeia outra lista ("contas"); "e a da OKDS?" depois
+      // de reconhecer que o pedido atual JÁ nomeia outra lista ("contas"); "e a da ACME?" depois
       // de "Família" herdava o calendário errado (`family...`) pelo mesmo motivo — o pedido atual
-      // já cita "OKDS", só não cita o período. A ressalva abaixo distingue os dois casos: herdar
+      // já cita "ACME", só não cita o período. A ressalva abaixo distingue os dois casos: herdar
       // só quando o PEDIDO ATUAL não aponta nenhum valor para este parâmetro (omissão pura, tipo
       // período em "e depois de amanhã?"), nunca quando ele já nomeia algo diferente do que a
       // conversa tinha (nesse caso o valor novo, do pedido, vence).
@@ -244,11 +244,11 @@ export function perguntasDoPasso({ funcoes, candidatas, comArgs, rastro = [], te
  * herança, não palpite — não entra no mínimo de `confianca` (a ação continua entrando) — mas só
  * quando a confiança do Jev naquele argumento bate `PISO_CONFIANCA_HERANCA` (ver abaixo).
  */
-// Correção (sessão 7fe31cb7, 24/09): herança só conta com confiança mínima no argumento — abaixo
+// Correção (caso da herança de período, 24/09): herança só conta com confiança mínima no argumento — abaixo
 // do piso, o Jev não estava reafirmando o valor da conversa, só "sem certeza" mesmo. Os dois casos
-// medidos que fixam o valor: sessão 757739e5 (commit 2c52f84c) — "e as concluídas?" herdou
+// medidos que fixam o valor: caso das concluídas (commit 2c52f84c) — "e as concluídas?" herdou
 // `lista` da consulta anterior com confiança 0,4, uma herança LEGÍTIMA que precisa continuar fora
-// do mínimo — e sessão 7fe31cb7 (24/09) — "Tô livre quinta de manhã?" herdou `periodo:"amanha"` da
+// do mínimo — e o caso da herança de período (24/09) — "Tô livre quinta de manhã?" herdou `periodo:"amanha"` da
 // pergunta anterior ("agenda de amanhã") com confiança 0,24: o pedido nomeava OUTRO dia (quinta),
 // o Jev não tinha certeza do valor herdado, e a herança escondeu isso do mínimo — o item saiu como
 // dado confiável (confiança 0,99, só da ação) e o modelo respondeu sobre o dia errado. 0,3 fica
@@ -345,7 +345,7 @@ export function lerPasso(answers, { comArgs, herdados = {}, pisoExecucao = 0 }) 
   }
   // Grupos obrigatórios do schema (`umDe`): nenhum grupo completo com o que o Jev escolheu = falta
   // obrigatória (mesmo tratamento: `rodarLoop` devolve a função em `paraOModelo`). Um grupo satisfeito
-  // executa normalmente — ex.: `note_buscar {pasta: "Sebrae"}`. Com `foraDaLista` já vale o retorno ao
+  // executa normalmente — ex.: `note_buscar {pasta: "Escola"}`. Com `foraDaLista` já vale o retorno ao
   // modelo, então nem confere (o valor que o pedido nomeia pode ser justamente o do grupo).
   const grupos = gruposDe(alvo.params);
   if (grupos && !foraDaLista.length && !grupos.some((g) => g.every((nome) => Object.prototype.hasOwnProperty.call(args, nome)))) {

@@ -81,7 +81,7 @@ function capacidades() {
         // já vinha vazio mesmo sem NENHUM override de `tool.hydrate` — o teste abaixo
         // provaria "nada hidrata" por vacuidade (nenhuma função jamais hidrataria neste
         // catálogo), não pelo efeito do corte 1.5. Confirmado por script manual
-        // (`E:\tmp`, descartado): sem esta tool, `hydrate` fica `[]` mesmo com o corte
+        // (script descartável): sem esta tool, `hydrate` fica `[]` mesmo com o corte
         // DEFAULT (0.15).
         {
           name: 'resumir',
@@ -216,11 +216,11 @@ test('com rawFloor real (0.8) e cossenos realistas (>0.8 para as duas), zCandida
 });
 
 /**
- * Task 12 (`docs/superpowers/plans/done/2026-09-19-kairos-upstream-e-dois-vetores-na-fabrica.md`) —
+ * Task 12 (plano interno do host `2026-09-19-kairos-upstream-e-dois-vetores-na-fabrica`) —
  * `limiares.tool` chega ao `createManager` (`thresholds.tool`), honrado pelo kairos desde
  * 0.831 (antes era aceito e ignorado — ver comentário removido de `src/index.js`).
  *
- * PASSO ZERO (prova, não suposição): confirmado por script manual (`E:\tmp`, descartado)
+ * PASSO ZERO (prova, não suposição): confirmado por script manual (script descartável)
  * que, com o catálogo ORIGINAL deste arquivo (só `listar` em cada capacidade, nenhuma
  * `fixa`), `discover.tools.hydrate` já vinha `[]` mesmo SEM nenhum override de
  * `tool.hydrate` — o embedder deste arquivo devolve `[0,0]` para qualquer doc de TOOL (só
