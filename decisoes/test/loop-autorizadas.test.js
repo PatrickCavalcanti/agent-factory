@@ -134,13 +134,13 @@ test('pedido que não diz qual é a ação do rótulo não a executa, por mais a
     const r = await rodarLoop({ pergunta, espaco: { funcoes: [{ ...luz, descricao: rotulo }], candidatas: [] }, cliente: clienteQue(luz.nome, 0.95, undefined, { noul: 0.95 }, { noul: 0.05 }), executar: async (fn) => { chamadas.push(fn.nome); return '{}'; } });
     return { chamadas, r };
   };
-  for (const [pedido, rotulo] of [['Cria uma nota nova', 'criar nota do dia'], ['Cria uma nota', 'criar nota do dia'], ['Liga a tomada da bancada', 'ligar a luz da bancada'], ['Abre outra nota', 'criar nota do dia'], ['Cria nota nova aí', 'criar nota do dia']]) {
+  for (const [pedido, rotulo] of [['Cria uma nota nova', 'criar nota do dia'], ['Cria uma nota', 'criar nota do dia'], ['Liga a tomada da bancada', 'ligar a luz da bancada'], ['Abre outra nota', 'criar nota do dia'], ['Cria nota nova aí', 'criar nota do dia'], ['Bom dia, cria uma nota', 'criar nota do dia'], ['Vou entrar em reunião, cria uma nota', 'criar nota de reunião'], ['Bom dia, cria nota', 'criar nota do dia'], ['Cria nota', 'criar nota do dia']]) {
     const { chamadas, r } = await roda(pedido, rotulo);
     assert.deepEqual(chamadas, [], pedido);
     assert.deepEqual(r.paraOModelo, [{ nome: luz.nome, capacidade: luz.capacidade }]);
     assert.equal(r.passos[0].naoDizORotulo, true);
   }
-  for (const [pedido, rotulo] of [['Liga a luz.', 'ligar luz do escritório'], ['Cria uma nota do dia', 'criar nota do dia'], ['Cria a nota do café', 'criação da nota do café'], ['Cria a nota do DIA de novo', 'criar nota do dia'], ['acende a luz da bancada', 'ligar a luz da bancada'], ['Acende de novo a da bancada', 'ligar a luz da bancada'], ['Faz a nota de reuniao', 'criar nota de reunião'], ['Cria a nota', 'criar nota'], ['Manda o relatório semanal', 'enviar o relatório semanal por e-mail'], ['Liga o ar do escritório', 'ligar o ar do escritório']]) {
+  for (const [pedido, rotulo] of [['Liga a luz.', 'ligar luz do escritório'], ['Liga a luz da sala', 'ligar as luzes da sala'], ['Liga as luzes do escritório', 'ligar luz do escritório'], ['Bom dia, cria a nota do dia', 'criar nota do dia'], ['Avisa João que eu cheguei', 'avisar o João que cheguei'], ['Cria nota', 'criar nota'], ['Cria uma nota do dia', 'criar nota do dia'], ['Cria a nota do café', 'criação da nota do café'], ['Cria a nota do DIA de novo', 'criar nota do dia'], ['acende a luz da bancada', 'ligar a luz da bancada'], ['Acende de novo a da bancada', 'ligar a luz da bancada'], ['Faz a nota de reuniao', 'criar nota de reunião'], ['Cria a nota', 'criar nota'], ['Manda o relatório semanal', 'enviar o relatório semanal por e-mail'], ['Liga o ar do escritório', 'ligar o ar do escritório']]) {
     assert.deepEqual((await roda(pedido, rotulo)).chamadas, [luz.nome], pedido);
   }
 });
