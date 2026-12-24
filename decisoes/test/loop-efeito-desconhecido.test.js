@@ -134,15 +134,18 @@ test('turno cancelado durante a execução -> estado cancelado, com a marca', as
 
 // Os dois relógios do motor (o da corrida e o do sinal) vencem juntos: quem chamou `executar` precisa ver o sinal
 // abortado qualquer que seja o que dispare primeiro. Várias durações porque o empate depende da fração do milissegundo.
-test('prazo do loop estourado aborta o sinal entregue a executar', async () => {
-  for (let i = 0; i < 12; i += 1) {
-    let sinal;
-    const r = await rodarCom(luz, (_fn, _args, s) => {
-      sinal = s;
-      return new Promise(() => {});
-    }, { orcamento: { prazoTotalMs: 200 + i, prazoPassoMs: 100 } });
+// Folga: o motor só executa se sobrarem 150 ms depois da decisão; com prazo curto, uma máquina carregada nem chega lá.
+for (const [rotulo, fn] of [['escrita autorizada', luz], ['leitura', leitura]]) {
+  test(`prazo do loop estourado aborta o sinal entregue a executar: ${rotulo}`, async () => {
+    for (let i = 0; i < 12; i += 1) {
+      let sinal;
+      const r = await rodarCom(fn, (_fn, _args, s) => {
+        sinal = s;
+        return new Promise(() => {});
+      }, { orcamento: { prazoTotalMs: 400 + i, prazoPassoMs: 200 } });
 
-    assert.equal(r.rastro[0].erro, 'prazo da execução');
-    assert.equal(sinal.aborted, true, `sinal não abortado com prazo de ${200 + i} ms`);
-  }
-});
+      assert.equal(r.rastro[0].erro, 'prazo da execução');
+      assert.equal(sinal.aborted, true, `sinal não abortado com prazo de ${400 + i} ms`);
+    }
+  });
+}

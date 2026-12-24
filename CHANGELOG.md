@@ -7,13 +7,14 @@ consumidas por `git+https://github.com./PatrickCavalcanti/agent-factory.git#semv
 
 **Escrita do loop que cai no meio sai como efeito desconhecido, não como falha.** Antes, só o prazo e o cancelamento
 levavam essa marca: uma conexão que caía depois do envio aparecia como `FALHOU (confirmado)`, e a escrita podia ser
-repetida. Só muda o que envolve escrita autorizada (`fn.autorizada`) e o sinal de cancelamento.
+repetida. A marca vale só para escrita autorizada (`fn.autorizada`). Em qualquer chamada do loop, leitura incluída, mudam o
+sinal de cancelamento e a rejeição sem texto.
 
 ### Mudado
 
 - **`rodarLoop`: `executar` que rejeita numa escrita autorizada é `efeitoDesconhecido: true`.** A exceção é o erro com
   `falhaConfirmada: true` (nada foi executado). `{ ok: false }` devolvido continua sendo falha confirmada. Quem usa o motor
-  direto e rejeita para dizer "não executei" precisa marcar o erro. Leitura não muda.
+  direto e rejeita para dizer "não executei" precisa marcar o erro. Leitura não ganha a marca.
 - **`executar` do loop no orquestrador** classifica a falha com `efeitoDaFalha`. Falha confirmada: recusa do `can`, texto
   `Erro: Argumentos invalidos para …`, `isError: true` e `ok: false` sem marca. Todo o resto é desconhecido: handler que
   lança, outro texto `Erro:`, código `timeout`, `cancelled` ou `internal`, e retorno que não se reconhece.
@@ -33,7 +34,7 @@ repetida. Só muda o que envolve escrita autorizada (`fn.autorizada`) e o sinal 
 
 - No prazo do loop, o sinal entregue a `executar` nem sempre era abortado: os dois relógios vencem juntos e, quando o da
   corrida disparava antes, o do sinal era cancelado.
-- Rejeição ou exceção sem texto (`reject('')`) saía como sucesso.
+- Rejeição ou exceção sem texto (`reject('')`) saía como sucesso, em escrita e em leitura. Agora sai como falha.
 
 ## [0.4.4] — 2026-12-02
 

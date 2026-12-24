@@ -36,7 +36,7 @@ for (const [nome, falha, esperado] of TABELA) {
 const autorizacao = { id: 'a1', capacidade: 'mcp-home-assistant', funcao: 'turnon', args: {}, rotulo: 'ligar luz' };
 
 /** Um turno em que o loop executa UMA vez a função `turnon`, autorizada ou de leitura. */
-async function turno({ handler, leitura = false, can, ctx = { sessionId: 's1' }, executar }) {
+async function turno({ handler, leitura = false, can, ctx = { sessionId: 's1' }, executar, orcamento }) {
   const requests = [];
   const chamadas = [];
   const visto = {};
@@ -76,6 +76,7 @@ async function turno({ handler, leitura = false, can, ctx = { sessionId: 's1' },
         return rodarLoop({
           ...e,
           cliente,
+          ...(orcamento ? { orcamento } : {}),
           executar: async (f, args, signal) => {
             visto.sinalDoLoop = signal;
             try { return await (executar ?? e.executar)(f, args, signal, e.executar); } catch (erro) { visto.rejeicao = erro; throw erro; }
@@ -173,4 +174,20 @@ test('leitura que lança: falha comum, sem a marca', async () => {
   assert.equal(r.saida.loop.rastro[0].efeitoDesconhecido, undefined);
   assert.match(r.modelo, /— falhou: fetch failed/);
   assert.doesNotMatch(r.modelo, /EFEITO DESCONHECIDO/);
+});
+
+test('leitura: o handler recebe o sinal do loop, e ele é abortado no prazo', async () => {
+  const doHost = new AbortController().signal;
+  let recebido;
+  const r = await turno({
+    leitura: true,
+    ctx: { sessionId: 's1', signal: doHost, abortSignal: doHost },
+    orcamento: { prazoTotalMs: 600, prazoPassoMs: 300 },
+    handler: (_args, toolCtx) => { recebido = toolCtx; return new Promise(() => {}); },
+  });
+
+  assert.equal(r.saida.loop.rastro[0].erro, 'prazo da execução');
+  assert.equal(recebido.signal, r.sinalDoLoop);
+  assert.equal(recebido.abortSignal, r.sinalDoLoop);
+  assert.equal(recebido.signal.aborted, true);
 });

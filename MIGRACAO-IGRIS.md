@@ -510,8 +510,9 @@ A `0.4.4` traz um campo novo e opcional e **mais nada**. **O Igris não muda:** 
 
 ## 14. De `0.4.4` para `0.4.5`: escrita com efeito desconhecido
 
-A `0.4.5` não tem campo novo para ligar: o comportamento vale para quem usa o loop com escrita autorizada. Sem loop, ou só com
-leituras, a única diferença é o sinal entregue ao handler. O porquê e a lista completa estão no `CHANGELOG.md`.
+A `0.4.5` não tem campo novo para ligar. Sem loop, nada muda. A marca de efeito desconhecido vale só para escrita autorizada.
+Leitura do loop muda em dois pontos: o handler recebe o sinal do loop, abortado no prazo, e a rejeição sem texto, que saía como
+sucesso, sai como falha. O porquê e a lista completa estão no `CHANGELOG.md`.
 
 O que muda para o Igris:
 
