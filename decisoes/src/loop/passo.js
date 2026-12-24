@@ -55,6 +55,11 @@ const INSTRUCAO_MANDA_AGORA = 'Olhe só o texto de "pedido", como se não houves
   + 'Responda alto quando é uma ordem direta para fazer agora, também quando é para fazer outra vez ("de novo", "mais uma"). '
   + 'Responda baixo quando o texto não diz qual é a ação ("ok", "sim", "de novo?"), só fala dela, pergunta, nega, põe condição ou horário, manda anotar, lembrar ou avisar alguém dela, ou pede algo além do que a lista diz. Ações: ';
 
+// A outra metade da conferência: os argumentos da ação são fixos, então tudo que o pedido trouxer a mais se perderia.
+const INSTRUCAO_PEDE_A_MAIS = 'As ações da lista abaixo são botões prontos: fazem só o que o rótulo diz, sem receber nenhum detalhe. '
+  + 'O texto de "pedido" traz algum detalhe do que deve ser feito que o botão deixaria de fora: um conteúdo ou itens para escrever, um assunto, uma pessoa, uma data, um valor, uma cor, um lugar ou um título que o rótulo não tem? '
+  + 'Responda alto quando algum detalhe do pedido se perderia ao apertar o botão. Responda baixo quando o pedido só dá a ordem, mesmo com cumprimento, "por favor", o motivo, "de novo" ou "agora". Botões: ';
+
 // Spec 2026-10-10 §4.1: a instrução de memória também vale nas perguntas de argumento (a memória costuma trazer o
 // valor, ex.: a área do dispositivo), sempre restrita às opções.
 const SUFIXO_MEMORIAS_ARG = ' Se "contexto" trouxer uma memória que indica o valor deste parâmetro para este pedido, use esse valor — somente se ele estiver entre as opções.';
@@ -197,8 +202,10 @@ export function perguntasDoPasso({ funcoes, candidatas, comArgs, rastro = [], te
   const questions = { acao: choice(instrucaoAcao, criteria), mais: choice(instrucoesMais(rastro), CRITERIOS_MAIS) };
   let total = 2;
   if (temAutorizadas) {
-    questions.manda_agora = noul(INSTRUCAO_MANDA_AGORA + funcoes.filter((f) => f.autorizada).map((f) => f.descricao || f.nome).join('; ') + '.');
-    total += 1;
+    const acoes = `${funcoes.filter((f) => f.autorizada).map((f) => f.descricao || f.nome).join('; ')}.`;
+    questions.manda_agora = noul(INSTRUCAO_MANDA_AGORA + acoes);
+    questions.pede_a_mais = noul(INSTRUCAO_PEDE_A_MAIS + acoes);
+    total += 2;
   }
   if (Array.isArray(intencao) && intencao.length) {
     questions.intencao_vale = noul(instrucaoIntencao(intencao));
@@ -319,13 +326,15 @@ export function lerPasso(answers, { comArgs, herdados = {}, pisoExecucao = 0 }) 
   const confiancaMais = confValida(m?.confidence);
   const ma = answers?.manda_agora;
   const mandaAgora = typeof ma?.noul === 'number' && ma.noul >= 0 && ma.noul <= 1 ? ma.noul : null;
+  const pm = answers?.pede_a_mais;
+  const pedeAMais = typeof pm?.noul === 'number' && pm.noul >= 0 && pm.noul <= 1 ? pm.noul : null;
   const iv = answers?.intencao_vale;
   const intencaoVale = typeof iv?.noul === 'number' && Number.isFinite(iv.noul) ? iv.noul : null;
   const alvo = comArgs.find((f) => f.nome === acao);
   if (!alvo) {
     return {
       acao, confianca: confAcao, confiancaAcao: confAcao, args: null, argsOmitidos: [], probabilidades,
-      foraDasK: true, faltaObrigatoria: false, foraDaLista: [], argsAbaixoDoPiso: [], mais, confiancaMais, intencaoVale, mandaAgora,
+      foraDasK: true, faltaObrigatoria: false, foraDaLista: [], argsAbaixoDoPiso: [], mais, confiancaMais, intencaoVale, mandaAgora, pedeAMais,
     };
   }
   const args = {};
@@ -372,6 +381,6 @@ export function lerPasso(answers, { comArgs, herdados = {}, pisoExecucao = 0 }) 
   }
   return {
     acao, confianca, confiancaAcao: confAcao, args: faltaObrigatoria || foraDaLista.length ? null : args, argsOmitidos, probabilidades,
-    foraDasK: false, faltaObrigatoria, foraDaLista, argsAbaixoDoPiso, mais, confiancaMais, intencaoVale, mandaAgora,
+    foraDasK: false, faltaObrigatoria, foraDaLista, argsAbaixoDoPiso, mais, confiancaMais, intencaoVale, mandaAgora, pedeAMais,
   };
 }

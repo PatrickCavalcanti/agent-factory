@@ -1,15 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { rodarLoop, PISO_ESCRITA, PISO_MANDA_AGORA } from '../src/loop/index.js';
+import { rodarLoop, PISO_ESCRITA, PISO_MANDA_AGORA, TETO_PEDE_A_MAIS } from '../src/loop/index.js';
 import { perguntasDoPasso } from '../src/loop/passo.js';
 
 const luz = { nome: 'autorizada_a1', descricao: 'ligar luz do escritório', capacidade: 'mcp-ha', autorizada: { id: 'a1', args: { area: 'escritório' } }, params: async () => [] };
 const leitura = { nome: 'task_listar', descricao: 'lista', capacidade: 'tarefas', params: async () => [] };
-function clienteQue(acao, conf, probs, mandaAgora = { noul: 0.95 }) {
+function clienteQue(acao, conf, probs, mandaAgora = { noul: 0.95 }, pedeAMais = { noul: 0.1 }) {
   const chamadas = [];
   return { chamadas, async decidir({ state, questions }) {
     chamadas.push({ state, questions });
-    return { answers: { acao: { choice: chamadas.length === 1 ? acao : 'pronto', confidence: conf, probabilities: probs ?? { [acao]: conf } }, mais: { choice: 'nao', confidence: 0.99 }, ...(mandaAgora ? { manda_agora: mandaAgora } : {}) }, ms: 3 };
+    return { answers: { acao: { choice: chamadas.length === 1 ? acao : 'pronto', confidence: conf, probabilities: probs ?? { [acao]: conf } }, mais: { choice: 'nao', confidence: 0.99 }, ...(mandaAgora ? { manda_agora: mandaAgora } : {}), ...(pedeAMais ? { pede_a_mais: pedeAMais } : {}) }, ms: 3 };
   } };
 }
 const base = { candidatas: [], comArgs: [], rastro: [] };
@@ -84,6 +84,8 @@ test('a conferência do pedido só é perguntada quando há ação autorizada', 
   const q = perguntasDoPasso({ ...base, funcoes: [luz, leitura] });
   assert.match(JSON.stringify(q.manda_agora), /ligar luz do escritório/);
   assert.doesNotMatch(JSON.stringify(q.manda_agora), /task_listar|"lista"/);
+  assert.match(JSON.stringify(q.pede_a_mais), /ligar luz do escritório/);
+  assert.equal('pede_a_mais' in perguntasDoPasso({ ...base, funcoes: [leitura] }), false);
   assert.equal('manda_agora' in perguntasDoPasso({ ...base, funcoes: [leitura] }), false);
 });
 
@@ -96,6 +98,17 @@ test('ação escolhida com certeza, mas o pedido sozinho não a manda fazer: nã
     assert.equal(r.estado, 'pronto');
     assert.deepEqual(r.paraOModelo, [{ nome: luz.nome, capacidade: luz.capacidade }]);
     assert.equal(r.passos[0].semOrdemNoPedido, true);
+  }
+});
+
+test('o pedido traz detalhe que a ação pronta perderia: não executa e vai para o modelo', async () => {
+  assert.equal(TETO_PEDE_A_MAIS, 0.45);
+  for (const resposta of [{ noul: 0.9 }, { noul: Number.NaN }, null]) {
+    const chamadas = [];
+    const r = await rodarLoop({ pergunta: 'cria a nota com arroz', espaco: { funcoes: [luz], candidatas: [] }, cliente: clienteQue(luz.nome, 0.95, undefined, { noul: 0.95 }, resposta), executar: async (fn) => { chamadas.push(fn.nome); return '{}'; } });
+    assert.deepEqual(chamadas, [], JSON.stringify(resposta));
+    assert.deepEqual(r.paraOModelo, [{ nome: luz.nome, capacidade: luz.capacidade }]);
+    assert.equal(r.passos[0].pedidoTrazMais, true);
   }
 });
 

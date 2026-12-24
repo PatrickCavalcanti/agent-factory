@@ -33,7 +33,7 @@ async function turno({ demoraMs = 700, responder = () => '{"ok":true}', esperaMs
       ...(comAdiar ? { aoTerminarAdiada: aoTerminar ?? ((f) => terminadas.push(f)) } : {}),
       paramsDe: async () => [],
       rodar: (e) => rodarLoop({ ...e, orcamento: { prazoTotalMs: 400, prazoPassoMs: 200 }, cliente: { async decidir() {
-        return { answers: { acao: { choice: 'autorizada_a1', confidence: 0.95, probabilities: { autorizada_a1: 0.95 } }, mais: { choice: 'nao', confidence: 0.99 }, manda_agora: { noul: 0.95 } }, ms: 1 };
+        return { answers: { acao: { choice: 'autorizada_a1', confidence: 0.95, probabilities: { autorizada_a1: 0.95 } }, mais: { choice: 'nao', confidence: 0.99 }, manda_agora: { noul: 0.95 }, pede_a_mais: { noul: 0.1 } }, ms: 1 };
       } } }),
     },
   });

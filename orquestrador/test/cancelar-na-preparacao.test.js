@@ -7,7 +7,7 @@ import { rodarLoop } from '../../decisoes/src/loop/index.js';
 // Cancelar enquanto a resposta ainda é preparada: a ação não roda, nem pelo decisor nem pelo modelo.
 const AUTORIZACAO = { id: 'a1', capacidade: 'casa', funcao: 'ligar', args: {}, rotulo: 'ligar luz' };
 
-async function turno(momento) {
+async function turno(momento, { peloDecisor = false } = {}) {
   const controlador = new AbortController();
   const conta = { modelo: 0, handler: 0, passouPor: [] };
   const passar = (nome) => { conta.passouPor.push(nome); if (nome === momento) controlador.abort('user-cancelled'); };
@@ -33,7 +33,7 @@ async function turno(momento) {
       capabilities: { streaming: false, usage: false, cancellation: false, structuredOutput: true, nativeTools: false, backgroundRuns: false, preferredToolProtocol: 'command_fence' },
       async generate() {
         conta.modelo += 1;
-        const comandos = conta.modelo === 1 ? [{ tool: 'casa__ligar', args: '{}' }] : [];
+        const comandos = conta.modelo === 1 && !peloDecisor ? [{ tool: 'casa__ligar', args: '{}' }] : [];
         return { text: JSON.stringify({ blocos: [{ chat: 'ok', comandos }] }), stopReason: 'completed' };
       },
     }),
@@ -47,8 +47,8 @@ async function turno(momento) {
         cliente: {
           async decidir() {
             passar('decisor');
-            const acao = momento === 'montagem' || momento === null ? 'pronto' : e.espaco.funcoes[0].nome;
-            return { answers: { acao: { choice: acao, confidence: 0.95, probabilities: { [acao]: 0.95 } }, mais: { choice: 'nao', confidence: 0.99 } }, ms: 1 };
+            const acao = momento === 'montagem' || (momento === null && !peloDecisor) ? 'pronto' : e.espaco.funcoes[0].nome;
+            return { answers: { acao: { choice: acao, confidence: 0.95, probabilities: { [acao]: 0.95 } }, mais: { choice: 'nao', confidence: 0.99 }, manda_agora: { noul: 0.95 }, pede_a_mais: { noul: 0.1 } }, ms: 1 };
           },
         },
       }),
@@ -65,6 +65,12 @@ test('controle: sem cancelar, o modelo é chamado e a ação roda', async () => 
   const r = await turno(null);
   assert.equal(r.handler, 1);
   assert.equal(r.modelo, 2);
+});
+
+test('controle: sem cancelar, a ação roda também pelo decisor', async () => {
+  const r = await turno(null, { peloDecisor: true });
+  assert.equal(r.handler, 1);
+  assert.equal(r.modelo, 1);
 });
 
 for (const momento of ['antes', 'ranking', 'autorizacoes', 'decisor', 'montagem']) {

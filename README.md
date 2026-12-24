@@ -196,6 +196,7 @@ não é abortada: o loop para de esperar e ela termina em segundo plano. O `roda
 | O quê | Forma |
 |---|---|
 | Ligar | existir `config.loop.aoTerminarAdiada` |
+| Quando a ação roda | O decisor a escolhe, o texto do pedido a manda fazer agora e não traz detalhe que os argumentos fixos perderiam; senão o modelo decide |
 | Tempo da ação | `autorizacoes[].esperaMs`, opcional, contado do disparo; sem ele, a sobra do prazo do loop |
 | Soltou | `aoChamada({ fase: 'adiada', adiadaId, id, nome, ref, args, origem: 'jev', autorizacaoId })`, no lugar do `fim` |
 | Terminou | `aoTerminarAdiada({ adiadaId, nome, ref, args, origem: 'jev', autorizacaoId, ok, resultado, erro?, efeitoDesconhecido? })` |
