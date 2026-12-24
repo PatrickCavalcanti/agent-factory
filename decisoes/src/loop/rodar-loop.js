@@ -223,13 +223,19 @@ function normalizarParams(params) {
 /**
  * @param {{
  *   pergunta: string, contexto?: object|null,
- *   espaco: { funcoes: Array<{ nome: string, descricao?: string, capacidade?: string, params: () => Promise<Array<{nome: string, obrigatoria: boolean, opcoes: Array<{valor: any, descricao?: string}>}>> }>,
+ *   espaco: { funcoes: Array<{ nome: string, descricao?: string, capacidade?: string,
+ *             autorizada?: { id: string, args: object, esperaMs?: number }, params: () => Promise<Array<{nome: string, obrigatoria: boolean, opcoes: Array<{valor: any, descricao?: string}>}>> }>,
  *             candidatas: Array<{ id: string, descricao?: string }> },
  *   cliente: { decidir: Function } | null,
  *   executar: (fn: object, args: object, signal?: AbortSignal) => Promise<any>,
  *     Numa função com `autorizada`, rejeitar significa EFEITO DESCONHECIDO (pode ter executado), salvo quando o erro traz
  *     `falhaConfirmada: true` (nada foi executado). `{ ok: false }` devolvido é falha confirmada. `signal` é abortado no
- *     cancelamento do turno e no prazo do loop.
+ *     cancelamento do turno e no prazo do loop, salvo na ação autorizada com `aoAdiar` (abaixo).
+ *   aoAdiar?: (adiada: { fn: object, args: object, ms: number }) => void,
+ *     Só vale para função com `autorizada`. Passada a espera (`autorizada.esperaMs`, contada do disparo; sem ele, a sobra do
+ *     prazo do loop), o motor para de esperar e chama `aoAdiar` uma vez. A ação não é abortada, nem pelo prazo nem, dali
+ *     em diante, pelo cancelamento do turno. O item do rastro sai com `emAndamento: true`, sem `erro`, e o loop termina
+ *     `estourado` com motivo `ação em segundo plano`.
  *   carregar?: (capacidadeId: string, signal?: AbortSignal) => Promise<Array<object>>,
  *     N4: `signal` é o mesmo sinal combinado (turno + prazo do que falta) que `executar`
  *     recebe. O host deve tratar a promoção da capacidade como IDEMPOTENTE: se o motor abortar

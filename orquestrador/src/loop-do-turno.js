@@ -509,7 +509,10 @@ export function entregaDoLoop(saida, { corteHistorico = 0.7, autorizadas } = {})
     + (rastro.some((item) => autorizadas?.has(item.fn))
       ? ' Linhas marcadas [AÇÃO AUTORIZADA] são ESCRITAS que o dono autorizou para esta chamada exata: as de sucesso FORAM executadas de verdade (não as repita; confirme o efeito ao dono usando o resultado), as que FALHARAM (confirmado) não aconteceram, e as de EFEITO DESCONHECIDO podem ter acontecido — nunca as repita sem verificar.'
       : '');
-  const aviso = saida.estado === 'estourado' ? ['', 'O decisor parou antes de terminar (orçamento); pode faltar consulta.'] : [];
+  // Ação solta também encerra como `estourado`, mas não por orçamento: o aviso não pode convidar o modelo a consultar de novo.
+  const aviso = saida.estado !== 'estourado' ? [] : ['', rastro.some((item) => item.emAndamento)
+    ? 'O decisor parou aqui porque a ação segue em segundo plano; se o pedido tinha outra parte, ela ainda não foi consultada.'
+    : 'O decisor parou antes de terminar (orçamento); pode faltar consulta.'];
   const bloco = ['<pre_hidratacao>', cabecalho, ...linhas, ...aviso, '</pre_hidratacao>'].join('\n');
   return { historico, bloco, destinos };
 }

@@ -201,6 +201,8 @@ não é abortada: o loop para de esperar e ela termina em segundo plano. O `roda
 | Terminou | `aoTerminarAdiada({ adiadaId, nome, ref, args, origem: 'jev', autorizacaoId, ok, resultado, erro?, efeitoDesconhecido? })` |
 | Operação do turno | `{ ok: false, emAndamento: true, erro }`, e o fim não a altera |
 
+- O `rodar` do host não deve atrasar a chamada a `executar`: se ela vier depois da espera, o desfecho de uma ação solta
+  pode se perder.
 - Parar durante a espera cancela a ação. Depois de solta, nada da biblioteca a aborta.
 - A biblioteca não impõe teto à ação solta. Se o handler nunca responder, `aoTerminarAdiada` não é chamada: o teto é do host
   ou da ferramenta.

@@ -1802,9 +1802,10 @@ export function criarConstrutorDePrompt(config) {
       const args = Object.entries(op.args ?? {})
         .map(([k, v]) => `${k}:${JSON.stringify(v)}`)
         .join(', ')
+      const situacao = op.emAndamento ? 'em andamento' : op.ok ? 'ok' : 'erro'
       const cabeca = mecanicaNoCatalogo
-        ? `Operação executada | referência: ${op.nome} | argumentos: {${args}} | resultado: ${op.ok ? 'ok' : 'erro'}`
-        : `${op.nome} {${args}} → ${op.ok ? 'ok' : 'erro'}`
+        ? `Operação executada | referência: ${op.nome} | argumentos: {${args}} | resultado: ${situacao}`
+        : `${op.nome} {${args}} → ${situacao}`
       return op.ok || !op.erro ? cabeca : `${cabeca}\n   ${op.erro}`
     })
     return tag(nomes.operacoes, {}, linhas.join('\n'))

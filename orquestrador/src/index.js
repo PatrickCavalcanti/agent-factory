@@ -526,10 +526,13 @@ const ID_AVISO_DE_PRAZO = 'aviso-de-prazo';
  *   `'fallback:invalid'`/`'fallback:budget'`) e aplica a proposta do motor para aquele anel; o
  *   evento `refiner.fallback` (ver `eventosDoKairos` em `aoMontar`) registra o motivo.
  * @property {{ rodar: (entrada: object) => Promise<object>, paramsDe: (a: { tool: object, capacidade: string, ctx: object, pergunta: string }) => any,
- *              corteHistorico?: number }} [loop] Loop de decisão do Jev (spec 2026-09-22): pré-hidratação
+ *              corteHistorico?: number, aoTerminarAdiada?: (fim: object) => any }} [loop] Loop de decisão do Jev (spec 2026-09-22): pré-hidratação
  *   depois do refino e do I3a, antes da montagem. `rodar` recebe `{ pergunta, espaco, executar, carregar,
  *   signal }` e devolve `{ estado, rastro, carregadas, passos, ms }` (`@igris/decisions/loop`,
  *   injetado pelo host — a fábrica não depende de decisions). Ausente: turno como antes.
+ *   `aoTerminarAdiada` (opt-in): a ação autorizada que passa da espera é solta e termina em segundo plano; `rodar` recebe
+ *   então também `aoAdiar`, que o host repassa ao `rodarLoop`, e o desfecho chega a `aoTerminarAdiada` (uma vez, podendo
+ *   ser depois do turno). Exceção ou rejeição dele só gera aviso no console.
  * @property {{ prazoMs?: number, prazoGeralMs?: number, candidateProvidersForRefine?: number,
  *              maxActivate?: number }} [refino] Orçamentos e tetos do refino por anel (R4/R6).
  *   `prazoMs` (default 600, `DEFAULT_REFINER_BUDGET_MS` do kairos) vai para
@@ -4330,7 +4333,8 @@ export function criarOrquestrador(config) {
               if (curso.adiadaId) {
                 // O turno já seguiu (ou acabou): `operacoes` e `aoChamada` são dele, e o fim vai só por aqui.
                 if (!motivo) Promise.resolve().then(() => config.loop.aoUsarAutorizacao?.(autorizada.id)).catch(() => {});
-                Promise.resolve().then(() => config.loop.aoTerminarAdiada({ adiadaId: curso.adiadaId, ...curso.operacao, ok: !motivo, resultado: r, ...falha })).catch(() => {});
+                Promise.resolve().then(() => config.loop.aoTerminarAdiada({ adiadaId: curso.adiadaId, ...curso.operacao, ok: !motivo, resultado: r, ...falha }))
+                  .catch((erro) => console.warn(`[orquestrador] aoTerminarAdiada falhou (adiadaId ${curso.adiadaId}): ${erro?.message ?? erro}`));
                 return r;
               }
               operacoes.push({ nome, ref: `${fn.capacidade}/tool/${fn.tool.name}`, args: argsReais, ok: !motivo, origem: 'jev', ...auditoria, ...falha });

@@ -2,12 +2,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { z } from 'zod';
 import { criarOrquestrador } from '../src/index.js';
+import { entregaDoLoop } from '../src/loop-do-turno.js';
+import { criarConstrutorDePrompt } from '../src/prompt-builder.js';
 import { rodarLoop } from '../../decisoes/src/loop/index.js';
 
 const espera = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Um turno com o motor real e uma ação autorizada que leva `demoraMs`. */
-async function turno({ demoraMs = 700, responder = () => '{"ok":true}', esperaMs = 150, comAdiar = true }) {
+async function turno({ demoraMs = 700, responder = () => '{"ok":true}', esperaMs = 150, comAdiar = true, aoTerminar }) {
   const requests = [], chamadas = [], terminadas = [], usos = [];
   let execucoes = 0;
   const orq = criarOrquestrador({
@@ -28,7 +30,7 @@ async function turno({ demoraMs = 700, responder = () => '{"ok":true}', esperaMs
     loop: {
       autorizacoes: async () => [{ id: 'a1', capacidade: 'mcp-ha', funcao: 'turnon', args: { area: 'sala' }, rotulo: 'ligar luz', esperaMs }],
       aoUsarAutorizacao: (id) => usos.push(id),
-      ...(comAdiar ? { aoTerminarAdiada: (f) => terminadas.push(f) } : {}),
+      ...(comAdiar ? { aoTerminarAdiada: aoTerminar ?? ((f) => terminadas.push(f)) } : {}),
       paramsDe: async () => [],
       rodar: (e) => rodarLoop({ ...e, orcamento: { prazoTotalMs: 400, prazoPassoMs: 200 }, cliente: { async decidir() {
         return { answers: { acao: { choice: 'autorizada_a1', confidence: 0.95, probabilities: { autorizada_a1: 0.95 } }, mais: { choice: 'nao', confidence: 0.99 } }, ms: 1 };
@@ -75,3 +77,43 @@ test('host sem aoTerminarAdiada: tudo como na 0.4.5', async () => {
   assert.equal(r.chamadas.some((c) => c.fase === 'adiada'), false);
   assert.equal(r.saida.loop.rastro[0].emAndamento, undefined);
 });
+
+const AVISO_DE_ORCAMENTO = 'O decisor parou antes de terminar (orçamento); pode faltar consulta.';
+const AVISO_DE_SEGUNDO_PLANO = 'O decisor parou aqui porque a ação segue em segundo plano; se o pedido tinha outra parte, ela ainda não foi consultada.';
+const item = (extra) => ({ passo: 1, fn: 'task_listar', args: {}, confianca: 0.9, ...extra });
+
+test('aviso de parada: ação em andamento tem texto próprio; sem ela, o de orçamento', () => {
+  const solta = entregaDoLoop({ estado: 'estourado', rastro: [item({ emAndamento: true })] }).bloco;
+  assert.ok(solta.includes(`\n\n${AVISO_DE_SEGUNDO_PLANO}\n</pre_hidratacao>`));
+  assert.equal(solta.includes(AVISO_DE_ORCAMENTO), false);
+  const estourada = entregaDoLoop({ estado: 'estourado', rastro: [item({ erro: 'prazo da execução' })] }).bloco;
+  assert.ok(estourada.includes(`\n\n${AVISO_DE_ORCAMENTO}\n</pre_hidratacao>`));
+  assert.equal(estourada.includes(AVISO_DE_SEGUNDO_PLANO), false);
+});
+
+test('registro de operações: a ação solta sai como em andamento, não como erro', async () => {
+  const r = await turno({});
+  const registro = r.saida.historico.at(-1).content;
+  assert.match(registro, /mcp-ha__turnon \{area:"sala"\} → em andamento/);
+  assert.doesNotMatch(registro, /→ erro/);
+  const neutro = criarConstrutorDePrompt({ base: () => [], mecanicaNoCatalogo: true })
+    .blocoDeOperacoes([{ nome: 'turnon', args: {}, ok: false, emAndamento: true }]);
+  assert.match(neutro, /resultado: em andamento/);
+});
+
+for (const [forma, falhar] of [
+  ['exceção síncrona', () => { throw new Error('host quebrou'); }],
+  ['rejeição', async () => { throw new Error('host quebrou'); }],
+]) {
+  test(`aoTerminarAdiada com ${forma}: avisa no console e não derruba nada`, async (t) => {
+    const avisos = [];
+    t.mock.method(console, 'warn', (...a) => avisos.push(a.join(' ')));
+    const r = await turno({ aoTerminar: falhar });
+    const { adiadaId } = r.chamadas.find((c) => c.fase === 'adiada');
+    const doFim = avisos.filter((a) => a.includes('aoTerminarAdiada'));
+    assert.equal(doFim.length, 1);
+    assert.ok(doFim[0].includes(adiadaId), doFim[0]);
+    assert.match(doFim[0], /host quebrou/);
+    assert.deepEqual(r.usos, ['a1']);
+  });
+}
