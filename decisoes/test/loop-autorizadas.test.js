@@ -112,6 +112,21 @@ test('o pedido traz detalhe que a ação pronta perderia: não executa e vai par
   }
 });
 
+test('três notas só um pouco acima do limite, juntas, não bastam; com uma delas firme, basta', async () => {
+  const roda = async (conf, manda, mais) => {
+    const chamadas = [];
+    const r = await rodarLoop({ pergunta: 'cria uma nota de receitas', espaco: { funcoes: [luz], candidatas: [] }, cliente: clienteQue(luz.nome, conf, undefined, { noul: manda }, { noul: mais }), executar: async (fn) => { chamadas.push(fn.nome); return '{}'; } });
+    return { chamadas, r };
+  };
+  // Medido em 24/12: "Cria uma nota de receitas" com a ação "criar nota do dia" autorizada.
+  const fraco = await roda(0.76, 0.7, 0.32);
+  assert.deepEqual(fraco.chamadas, []);
+  assert.deepEqual(fraco.r.paraOModelo, [{ nome: luz.nome, capacidade: luz.capacidade }]);
+  assert.equal(fraco.r.passos[0].notaConjuntaBaixa, true);
+  // Medido no app: "Cria a nota do ponto", logo depois de pré-carregá-la.
+  assert.deepEqual((await roda(0.78, 0.93, 0.16)).chamadas, [luz.nome]);
+});
+
 test('leitura não depende da conferência do pedido', async () => {
   const chamadas = [];
   await rodarLoop({ pergunta: 'minhas tarefas', espaco: { funcoes: [luz, leitura], candidatas: [] }, cliente: clienteQue(leitura.nome, 0.9, undefined, { noul: 0.05 }), executar: async (fn) => { chamadas.push(fn.nome); return '[]'; } });

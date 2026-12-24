@@ -45,19 +45,21 @@ const DESC_ACAO_BLOQUEADO = 'O pedido quer uma informação que nenhuma das fun�
 // Spec 2026-10-10 §4.1: memórias orientam a escolha, só entre funções e valores das opções.
 const INSTRUCAO_MEMORIAS = 'Se "contexto" vier no estado, são memórias do usuário aplicáveis a este pedido; quando uma delas indica a chamada para este pedido, escolha essa função (e só valores que estejam entre as opções) — a memória orienta a escolha, nunca cria função ou valor que não esteja nas opções.';
 
-const INSTRUCAO_AUTORIZADAS = 'Opções marcadas AUTORIZADA são ações de escrita que o dono já autorizou, com argumentos fixos: isto é exceção à regra de escolher `pronto` para escrita. Escolha uma delas somente quando o pedido do usuário pede exatamente aquela ação; nunca por semelhança vaga, e nunca para um pedido que não a pede. '
-  + 'Repetir vale: se o pedido atual diz qual é a ação e manda fazê-la de novo, ela precisa ser feita outra vez, mesmo que "conversa" a mostre já feita: escolha a opção AUTORIZADA, nunca `pronto`. '
-  + 'Escolha `pronto`, e não a AUTORIZADA, quando o pedido: só fala da ação (pergunta, comentário, muda o tempo de espera, tira do pré-carregado); depende de uma condição ou de um momento futuro ("quando…", "se…", "mais tarde"); pede para escrever, avisar ou lembrar alguém dela; pede o contrário; pede outro alvo, ou um conteúdo ou assunto que o rótulo da opção não traz; ou é curto demais para dizer qual é a ação.';
+// Medido em 24/12: logo depois de pré-carregar a ação no mesmo chat, a versão com a lista do que NÃO pede a ação derrubava
+// a confiança para 0,48-0,64 (abaixo do piso). Aqui fica só a escolha; o que barra é `manda_agora` e `pede_a_mais`.
+const INSTRUCAO_AUTORIZADAS = 'Opções marcadas AUTORIZADA são ações de escrita que o dono já autorizou, com argumentos fixos: isto é exceção à regra de escolher `pronto` para escrita. '
+  + 'Escolha a AUTORIZADA sempre que o pedido atual mandar fazer agora a ação do rótulo, mesmo que "conversa" a mostre já feita, em andamento ou pré-carregada (pré-carregar só a deixou pronta, não a executou). '
+  + 'Nunca a escolha por semelhança vaga, quando o pedido só fala da ação, muda o tempo de espera dela, pede o contrário, outro alvo ou outro momento.';
 
 // Conferência da ação autorizada, na MESMA chamada: `acao` escolhe olhando a conversa inteira e, logo depois de uma ação
 // feita, um "ok" ou "mais uma vez" bastava para escolhê-la de novo. Aqui só vale o texto do pedido.
 const INSTRUCAO_MANDA_AGORA = 'Olhe só o texto de "pedido", como se não houvesse conversa anterior. Ele é uma ordem para o assistente fazer agora uma das ações da lista abaixo, dizendo nele mesmo qual é? '
   + 'Responda alto quando é uma ordem direta para fazer agora, também quando é para fazer outra vez ("de novo", "mais uma"). '
-  + 'Responda baixo quando o texto não diz qual é a ação ("ok", "sim", "de novo?"), só fala dela, pergunta, nega, põe condição ou horário, manda anotar, lembrar ou avisar alguém dela, ou pede algo além do que a lista diz. Ações: ';
+  + 'Responda baixo quando o texto não diz qual é a ação ("ok", "sim", "de novo?"), só fala dela, pergunta, nega, muda o tempo de espera, põe condição ou horário, manda anotar, lembrar ou avisar alguém dela, ou pede algo além do que a lista diz. Ações: ';
 
 // A outra metade da conferência: os argumentos da ação são fixos, então tudo que o pedido trouxer a mais se perderia.
-const INSTRUCAO_PEDE_A_MAIS = 'As ações da lista abaixo são botões prontos: fazem só o que o rótulo diz, sem receber nenhum detalhe. '
-  + 'O texto de "pedido" traz algum detalhe do que deve ser feito que o botão deixaria de fora: um conteúdo ou itens para escrever, um assunto, uma pessoa, uma data, um valor, uma cor, um lugar ou um título que o rótulo não tem? Conta também a palavra que só completa a frase do rótulo (o rótulo diz "cheguei", o pedido diz "cheguei em casa" ou "cheguei bem"). '
+const INSTRUCAO_PEDE_A_MAIS = 'Olhe só o texto de "pedido", como se não houvesse conversa anterior. As ações da lista abaixo são botões prontos: fazem só o que o rótulo diz, sem receber nenhum detalhe. '
+  + 'O texto de "pedido" traz algum detalhe do que deve ser feito que o botão deixaria de fora: um conteúdo ou itens para escrever, um assunto, uma pessoa, uma data, um valor, uma cor, um lugar ou um título que o rótulo não tem? Conta também a palavra que só completa a frase do rótulo (o rótulo diz "cheguei", o pedido diz "cheguei em casa" ou "cheguei bem"), e a coisa do mesmo tipo com outro nome (o rótulo diz "relatório de vendas", o pedido diz "relatório de férias"). '
   + 'Responda alto quando algum detalhe do pedido se perderia ao apertar o botão. Responda baixo quando o pedido só dá a ordem, mesmo com cumprimento, "por favor", o motivo, "de novo" ou "agora". Botões: ';
 
 // Spec 2026-10-10 §4.1: a instrução de memória também vale nas perguntas de argumento (a memória costuma trazer o
@@ -188,7 +190,7 @@ export function perguntasDoPasso({ funcoes, candidatas, comArgs, rastro = [], te
     const base = f.descricao || f.nome;
     const alvo = comArgsPorNome.get(f.nome);
     const sufixo = alvo ? sufixoValores(alvo) : '';
-    criteria[f.nome] = f.autorizada ? `AUTORIZADA — ${base} (só exatamente isto: sem outro assunto, conteúdo ou alvo)` : (sufixo ? `${base} ${sufixo}` : base);
+    criteria[f.nome] = f.autorizada ? `AUTORIZADA — ${base}` : (sufixo ? `${base} ${sufixo}` : base);
   }
   for (const c of candidatas) criteria[`${PREFIXO_CARREGAR}${c.id}`] = `Carregar a capacidade ${c.id}${c.descricao ? `: ${c.descricao}` : ''}`;
   const temAutorizadas = funcoes.some((f) => f.autorizada);

@@ -50,6 +50,9 @@ export const PISO_ESCRITA = 0.7;
 // pedido traz conteúdo que os argumentos fixos perderiam ("nota de compras com arroz e feijão").
 export const PISO_MANDA_AGORA = 0.5;
 export const TETO_PEDE_A_MAIS = 0.45;
+// As três notas juntas (confiança da ação × `manda_agora` × (1 − `pede_a_mais`)): cada uma pode passar raspando e o conjunto
+// ainda ser fraco ("Cria uma nota de receitas" com "criar nota do dia": 0,76 × 0,70 × 0,68 = 0,36). Medido em ~1.400 respostas.
+export const PISO_CONJUNTO_ESCRITA = 0.46;
 // Melhoria 1 (sessão 2026-09-23): corte de confiança de `mais` para o loop encerrar SEM chamar
 // o Jev de novo (ver `MAIS_NAO` em passo.js e o uso logo abaixo). Errar para EXECUTAR de mais
 // custa um passo (~400-500ms, dentro do orçamento); errar para ENCERRAR de menos custa um turno
@@ -791,10 +794,12 @@ export async function rodarLoop({ pergunta, contexto = null, espaco, cliente, ex
       if (fn.autorizada) {
         const semOrdem = lido.mandaAgora === null || lido.mandaAgora < PISO_MANDA_AGORA;
         const comDetalhe = lido.pedeAMais === null || lido.pedeAMais > TETO_PEDE_A_MAIS;
-        if (semOrdem || comDetalhe) {
+        const conjuntoBaixo = !semOrdem && !comDetalhe && lido.confiancaAcao * lido.mandaAgora * (1 - lido.pedeAMais) < PISO_CONJUNTO_ESCRITA;
+        if (semOrdem || comDetalhe || conjuntoBaixo) {
           if (semOrdem) registro.semOrdemNoPedido = true;
-          else registro.pedidoTrazMais = true;
-          const motivo = semOrdem ? 'o texto do pedido não manda fazer agora' : 'o pedido traz detalhe que a ação pronta perderia';
+          else if (comDetalhe) registro.pedidoTrazMais = true;
+          else registro.notaConjuntaBaixa = true;
+          const motivo = semOrdem ? 'o texto do pedido não manda fazer agora' : comDetalhe ? 'o pedido traz detalhe que a ação pronta perderia' : 'as três notas da ação pronta, juntas, ficaram baixas';
           return fim('pronto', `${motivo}: ${fn.nome}`, { paraOModelo: [{ nome: fn.nome, capacidade: fn.capacidade }] });
         }
       }

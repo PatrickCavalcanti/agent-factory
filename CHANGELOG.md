@@ -16,10 +16,12 @@ consumidas por `git+https://github.com./PatrickCavalcanti/agent-factory.git#semv
 
 - **Conferência da escrita autorizada**: com ação autorizada entre as opções, a chamada ao decisor leva mais duas notas de 0 a
   1, sobre o texto do pedido sozinho. `manda_agora`: abaixo de `PISO_MANDA_AGORA` (0,5) a ação não roda. `pede_a_mais`: acima
-  de `TETO_PEDE_A_MAIS` (0,45) o pedido traz detalhe que os argumentos fixos perderiam, e ela também não roda. Nos dois casos,
-  ou sem resposta, a ação vai para o modelo (`semOrdemNoPedido` ou `pedidoTrazMais` no passo). **Dublê de decisor em teste do
+  de `TETO_PEDE_A_MAIS` (0,45) o pedido traz detalhe que os argumentos fixos perderiam, e ela também não roda. A confiança
+  da ação e as duas notas, multiplicadas, precisam ainda dar `PISO_CONJUNTO_ESCRITA` (0,46). Em qualquer desses casos, ou sem
+  resposta, a ação vai para o modelo (`semOrdemNoPedido`, `pedidoTrazMais` ou `notaConjuntaBaixa` no passo). **Dublê de decisor em teste do
   host precisa responder `manda_agora: { noul: 0.95 }` e `pede_a_mais: { noul: 0.1 }`** para a ação rodar.
 - Por isso, "tenta de novo" e "sim" seguem pelo modelo, não pelo caminho rápido; pedidos com mais de uma parte, em geral, também.
+- Exports novos em `./decisoes/loop`: `PISO_MANDA_AGORA`, `TETO_PEDE_A_MAIS` e `PISO_CONJUNTO_ESCRITA`.
 - A capacidade de uma ação autorizada escolhida entra no turno mesmo sem `carregar_*`.
 - Sem ação autorizada nas opções, as perguntas ao decisor são as mesmas de antes, letra por letra.
 
