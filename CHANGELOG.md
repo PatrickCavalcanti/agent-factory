@@ -3,7 +3,7 @@
 Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versões por tag `vX.Y.Z`,
 consumidas por `git+https://github.com./PatrickCavalcanti/agent-factory.git#semver:^X.Y.Z`.
 
-## [Não publicado]
+## [0.4.6] — 2026-12-24
 
 - Exemplos, comentários e documentos revisados para usar dados neutros. Sem mudança de comportamento.
 

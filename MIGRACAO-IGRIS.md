@@ -281,6 +281,7 @@ Esses o Igris já roda. O resto (`git log v0.1.1..HEAD --oneline`):
 | `0.3.0` | 2026-11-27 | Índice, carga por chave, corte de função, fiação do decisor e da seleção local, teto do system, registro de casos. | **Sim**: este guia |
 | `0.4.0` | 2026-11-28 | Capacidade de conhecimento (itens, carga por chave e por fato, tetos, despejo por item). | Não (opt-in): §9 |
 | `0.4.5` | — | Escrita do loop que pode ter executado sai como efeito desconhecido; o sinal do loop chega ao handler. | **Sim**: §14 |
+| `0.4.6` | — | Só exemplos, comentários e documentos. Nenhum código mudou. | Não |
 
 Detalhe de cada versão em `CHANGELOG.md`. Os commits de documentação (`e599c8b`, `042d8ad`, `a505950`) não mudam código.
 
