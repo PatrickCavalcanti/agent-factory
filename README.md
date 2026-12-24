@@ -187,6 +187,25 @@ O teste `test/contrato.test.js` congela esta lista e os nomes exportados de cada
 (`test/contrato.snapshot.json`); `test/pureza.test.js` falha se aparecer `@igris/`, `IGRIS_` em
 código ou import relativo que saia do pacote.
 
+## Loop: ação autorizada que passa da espera
+
+Só para o host que usa `config.loop`. Declarando `config.loop.aoTerminarAdiada`, a ação autorizada que passa da espera
+não é abortada: o loop para de esperar e ela termina em segundo plano. O `rodar` do host precisa repassar `aoAdiar` ao
+`rodarLoop`.
+
+| O quê | Forma |
+|---|---|
+| Ligar | existir `config.loop.aoTerminarAdiada` |
+| Tempo da ação | `autorizacoes[].esperaMs`, opcional, contado do disparo; sem ele, a sobra do prazo do loop |
+| Soltou | `aoChamada({ fase: 'adiada', adiadaId, id, nome, ref, args, origem: 'jev', autorizacaoId })`, no lugar do `fim` |
+| Terminou | `aoTerminarAdiada({ adiadaId, nome, ref, args, origem: 'jev', autorizacaoId, ok, resultado, erro?, efeitoDesconhecido? })` |
+| Operação do turno | `{ ok: false, emAndamento: true, erro }`, e o fim não a altera |
+
+- Parar durante a espera cancela a ação. Depois de solta, nada da biblioteca a aborta.
+- A biblioteca não impõe teto à ação solta. Se o handler nunca responder, `aoTerminarAdiada` não é chamada: o teto é do host
+  ou da ferramenta.
+- O estado vive na memória do processo. A biblioteca não impede repetir a mesma ação enquanto ela roda: isso é do host.
+
 ## Testes
 
 ```sh

@@ -3,6 +3,28 @@
 Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versões por tag `vX.Y.Z`,
 consumidas por `git+https://github.com./PatrickCavalcanti/agent-factory.git#semver:^X.Y.Z`.
 
+## [0.4.7] — 2026-12-24
+
+**Ação autorizada do loop que passa da espera termina em segundo plano.** Vale só para o host que declara
+`config.loop.aoTerminarAdiada`. Sem ela, o comportamento é o da 0.4.5.
+
+### Adicionado
+
+- **`config.loop.aoTerminarAdiada`**: recebe o desfecho da ação solta, uma vez, com `adiadaId`, `ok`, `resultado`, `erro` e
+  `efeitoDesconhecido`. Pode chegar depois do fim do turno.
+- **`autorizacoes[].esperaMs`**: espera daquela ação, contada do disparo. Sem ela, vale a sobra do prazo do loop.
+- **`aoChamada` com `fase: 'adiada'`**, no lugar do `fim`. Host que trata tudo que não é `inicio` como `fim` precisa separar.
+- **`rodarLoop({ aoAdiar })`**, para quem usa o motor direto. O item do rastro sai com `emAndamento: true` e sem `erro`.
+  `aoPasso` recebe `tipo: 'adiada'` no lugar do `resultado`.
+- **Bloco `<pre_hidratacao>`**: linha `EM ANDAMENTO`.
+
+### Mudado
+
+- Nesse modo, o prazo não aborta a ação autorizada. Parar durante a espera aborta; depois de solta, não a alcança.
+- A operação do turno sai como `ok: false, emAndamento: true`. O registro do turno a escreve como erro, com o texto
+  `em andamento, continua em segundo plano`.
+- Host que passa o próprio `rodar` precisa repassar `aoAdiar` ao `rodarLoop`. Sem isso, a ação não é solta.
+
 ## [0.4.6] — 2026-12-24
 
 - Exemplos, comentários e documentos revisados para usar dados neutros. Sem mudança de comportamento.
