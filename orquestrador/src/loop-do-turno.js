@@ -74,7 +74,7 @@ function acoesAutorizadas(cap, autorizacoes) {
       descricao: `${a.rotulo}${a.descricao ? ` — ${a.descricao}` : ''}`,
       capacidade: cap.id,
       tool,
-      autorizada: { id: a.id, args: a.args ?? {} },
+      autorizada: { id: a.id, args: a.args ?? {}, ...(Number.isFinite(a.esperaMs) ? { esperaMs: a.esperaMs } : {}) },
       params: async () => [],
     });
   }
@@ -450,6 +450,11 @@ export function entregaDoLoop(saida, { corteHistorico = 0.7, autorizadas } = {})
     const conf = Number(item.confianca ?? 0).toFixed(2);
     const periodo = periodoConsultadoDoResultado(item.resultado);
     const trechoPeriodo = periodo ? ` — período consultado: ${periodo}` : '';
+    if (item.emAndamento) {
+      destinos.bloco += 1;
+      linhas.push(`- [AÇÃO AUTORIZADA] ${fn} ${args} — EM ANDAMENTO: a ação foi disparada e ainda não terminou; ela continua em segundo plano, e o dono será avisado nesta conversa quando terminar. Diga isso a ele em uma frase curta. NÃO repita esta chamada e não diga que já foi feita.`);
+      continue;
+    }
     if (item.efeitoDesconhecido) {
       destinos.erro += 1;
       linhas.push(`- [AÇÃO AUTORIZADA] ${fn} ${args} — EFEITO DESCONHECIDO (${item.erro ?? 'sem confirmação'}): a execução foi disparada e a confirmação não chegou; ela PODE ter sido executada. NÃO repita esta chamada; confira o estado antes (uma consulta de leitura) ou pergunte ao dono.`);
