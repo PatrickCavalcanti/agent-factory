@@ -21,7 +21,7 @@ test('entregaDoLoop com itens autorizados (sucesso, falha confirmada, efeitoDesc
   // 3 textos distintos para autorizadas, todos com [AÇÃO AUTORIZADA]
   assert.match(bloco, /- \[AÇÃO AUTORIZADA\] mcp-ha__turnon \{"entity_id":"light\.sala"\} — confiança 0\.95/);
   assert.match(bloco, /- \[AÇÃO AUTORIZADA\] mcp-ha__turnoff \{"entity_id":"light\.quarto"\} — FALHOU \(confirmado\): conexão recusada/);
-  assert.match(bloco, /- \[AÇÃO AUTORIZADA\] mcp-ha__toggle \{"entity_id":"light\.garagem"\} — EFEITO DESCONHECIDO: a execução foi disparada e não confirmou dentro do prazo; ela PODE ter sido executada\. NÃO repita esta chamada; confira o estado antes \(uma consulta de leitura\) ou pergunte ao dono\./);
+  assert.match(bloco, /- \[AÇÃO AUTORIZADA\] mcp-ha__toggle \{"entity_id":"light\.garagem"\} — EFEITO DESCONHECIDO \(prazo da execução\): a execução foi disparada e a confirmação não chegou; ela PODE ter sido executada\. NÃO repita esta chamada; confira o estado antes \(uma consulta de leitura\) ou pergunte ao dono\./);
 
   // o texto "EFEITO DESCONHECIDO" contém "NÃO repita"
   assert.match(bloco, /EFEITO DESCONHECIDO.*NÃO repita/);
@@ -32,4 +32,11 @@ test('entregaDoLoop com itens autorizados (sucesso, falha confirmada, efeitoDesc
 
   // destinos conta erros (1 falha confirmada + 1 efeitoDesconhecido = 2)
   assert.equal(destinos.erro, 2);
+});
+
+test('entregaDoLoop: efeito desconhecido sem motivo diz "sem confirmação"', () => {
+  const rastro = [{ passo: 1, fn: 'autorizada_a1', args: {}, confianca: 0.95, efeitoDesconhecido: true }];
+  const { bloco } = entregaDoLoop({ estado: 'pronto', rastro }, {});
+
+  assert.match(bloco, /EFEITO DESCONHECIDO \(sem confirmação\):/);
 });

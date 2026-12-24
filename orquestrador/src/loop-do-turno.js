@@ -383,6 +383,33 @@ export function falhaDoResultado(r) {
   return null;
 }
 
+// Começo fixo do texto com que o host recusa argumento inválido ANTES de executar. Se mudar lá, cai em 'desconhecido'.
+const PREFIXO_ARGUMENTO_INVALIDO = 'Erro: Argumentos invalidos para ';
+// Códigos de erro que não dizem se a chamada chegou a executar.
+const CODIGOS_DE_EFEITO_DESCONHECIDO = new Set(['timeout', 'cancelled', 'internal']);
+
+/**
+ * De uma chamada que FALHOU, diz se ela pode ter executado. `'nao_ocorreu'` é a lista fechada (recusada antes de
+ * executar, ou declarada pelo host como falha); tudo o que não se reconhece é `'desconhecido'`, o lado seguro. O host
+ * marca um `ok: false` de resultado incerto com `error.details.efeito_desconhecido: true`.
+ * @param {{ lancou?: boolean, resultado?: unknown }} [falha] `lancou`: o handler lançou (não há retorno).
+ * @returns {'nao_ocorreu'|'desconhecido'}
+ */
+export function efeitoDaFalha({ lancou = false, resultado } = {}) {
+  if (lancou) return 'desconhecido';
+  let r = resultado;
+  if (typeof r === 'string') {
+    if (r.startsWith(PREFIXO_ARGUMENTO_INVALIDO)) return 'nao_ocorreu';
+    if (r.startsWith('Erro:')) return 'desconhecido';
+    try { r = JSON.parse(r); } catch { return 'desconhecido'; }
+  }
+  if (!r || typeof r !== 'object') return 'desconhecido';
+  const erro = r.error && typeof r.error === 'object' ? r.error : null;
+  if (erro?.details?.efeito_desconhecido === true) return 'desconhecido';
+  if (CODIGOS_DE_EFEITO_DESCONHECIDO.has(erro?.code)) return 'desconhecido';
+  return r.ok === false || r.isError === true ? 'nao_ocorreu' : 'desconhecido';
+}
+
 /**
  * Bug 02/10 (sessões 70f74dbb/d163cb50): `gcal_listar_eventos {}` aparecia sem a faixa que o
  * handler resolveu (padrão escondido) e o modelo consultava de novo. Genérico: se o resultado traz
@@ -425,7 +452,7 @@ export function entregaDoLoop(saida, { corteHistorico = 0.7, autorizadas } = {})
     const trechoPeriodo = periodo ? ` — período consultado: ${periodo}` : '';
     if (item.efeitoDesconhecido) {
       destinos.erro += 1;
-      linhas.push(`- [AÇÃO AUTORIZADA] ${fn} ${args} — EFEITO DESCONHECIDO: a execução foi disparada e não confirmou dentro do prazo; ela PODE ter sido executada. NÃO repita esta chamada; confira o estado antes (uma consulta de leitura) ou pergunte ao dono.`);
+      linhas.push(`- [AÇÃO AUTORIZADA] ${fn} ${args} — EFEITO DESCONHECIDO (${item.erro ?? 'sem confirmação'}): a execução foi disparada e a confirmação não chegou; ela PODE ter sido executada. NÃO repita esta chamada; confira o estado antes (uma consulta de leitura) ou pergunte ao dono.`);
       continue;
     }
     if (item.erro) {

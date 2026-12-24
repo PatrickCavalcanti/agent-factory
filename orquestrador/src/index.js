@@ -43,7 +43,7 @@ import { normalizarDeclaracaoDeUso, conferirDeclaracao } from './declaracao-de-u
 import { registrarCasoDoTurno, refsPorNomeChamado } from './registro-de-casos.js';
 import { normalizarCorte, validarCorteDeFuncao, embrulharRefinadorDeTool, carregadasNoInicioDoTurno } from './corte-de-funcao.js';
 import { resolverProtocolo } from './protocolo/index.js';
-import { espacoDoLoop, entregaDoLoop, capacidadesDoLoop, falhaDoResultado, refsAcompanhantes, refsDaIntencao } from './loop-do-turno.js';
+import { espacoDoLoop, entregaDoLoop, capacidadesDoLoop, falhaDoResultado, efeitoDaFalha, refsAcompanhantes, refsDaIntencao } from './loop-do-turno.js';
 import { montarContextoDeMemorias } from './memoria-do-loop.js';
 // B3.3 fase 2: a pista de contexto vira consulta do RANKING deste turno. `criarPonteDoTurno`
 // também é dona da FACHADA que publica a seleção (C3P) — ela saiu do catálogo para cá
@@ -4271,7 +4271,8 @@ export function criarOrquestrador(config) {
             executar: async (fn, args, signal) => {
               // Segunda barreira: mesmo que o espaço traga a função (host de teste, motor que guarda funções de outro turno),
               // o que o `can` nega não executa.
-              if (funcaoNegadaPeloHost(`${fn.capacidade}/tool/${fn.tool.name}`, ctx)) throw new Error('permissão negada');
+              // `falhaConfirmada`: nada foi executado, o motor não marca efeito desconhecido.
+              if (funcaoNegadaPeloHost(`${fn.capacidade}/tool/${fn.tool.name}`, ctx)) throw Object.assign(new Error('permissão negada'), { falhaConfirmada: true });
               const autorizada = fn.autorizada ?? null;
               const argsReais = autorizada ? autorizada.args : args;
               const nome = autorizada ? nomeExposto(fn.capacidade, fn.tool.name, { prefixar: config.capacidades.find((c) => c.id === fn.capacidade)?.prefixarTools !== false }) : fn.nome;
@@ -4294,8 +4295,10 @@ export function criarOrquestrador(config) {
               };
               let r;
               let motivo;
+              let lancou = false;
               try {
-                r = await fn.tool.handler(argsReais, { ...ctxDaFerramenta, ...ctx });
+                // O sinal do loop (turno + prazo) vale sobre o que o `ctx` trouxer: é ele que diz para parar ESTA chamada.
+                r = await fn.tool.handler(argsReais, { ...ctxDaFerramenta, ...ctx, ...(signal ? { signal, abortSignal: signal } : {}) });
                 // I1 (revisão de qualidade da Fase 3): `criarHandlerDePower` NUNCA lança — todo
                 // erro (argumento inválido, exceção dentro do power) já vira STRING de prosa, ou,
                 // no caminho feliz, o JSON do power, que pode carregar `{ ok: false, ... }`. Sem
@@ -4303,12 +4306,18 @@ export function criarOrquestrador(config) {
                 // (string) sempre passava como sucesso. Ver JSDoc de `falhaDoResultado`.
                 motivo = falhaDoResultado(r);
               } catch (erro) {
-                motivo = String(erro?.message || erro);
+                lancou = true;
+                motivo = String(erro?.message || erro) || 'erro sem mensagem';
               }
-              operacoes.push({ nome, ref: `${fn.capacidade}/tool/${fn.tool.name}`, args: argsReais, ok: !motivo, origem: 'jev', ...auditoria, ...(motivo ? { erro: motivo } : {}) });
+              const efeito = motivo ? efeitoDaFalha({ lancou, resultado: r }) : null;
+              // Escrita que pode ter executado: o host e o registro do turno leem isso, não "falhou".
+              const falha = !motivo ? {}
+                : autorizada && efeito === 'desconhecido' ? { erro: `efeito desconhecido — ${motivo}`, efeitoDesconhecido: true }
+                  : { erro: motivo };
+              operacoes.push({ nome, ref: `${fn.capacidade}/tool/${fn.tool.name}`, args: argsReais, ok: !motivo, origem: 'jev', ...auditoria, ...falha });
               // `resultado`: o retorno da leitura, para o host gravar no registro completo (D-1, 10/10) — o Jev não emite
               // `tool.started`, então a captura do host não o pega.
-              avisar(config.aoChamada, { fase: 'fim', ok: !motivo, id, nome, args: argsReais, origem: 'jev', resultado: r, ...auditoria, ...(motivo ? { erro: motivo } : {}) });
+              avisar(config.aoChamada, { fase: 'fim', ok: !motivo, id, nome, args: argsReais, origem: 'jev', resultado: r, ...auditoria, ...falha });
               if (!motivo && autorizada) {
                 // Auditoria em segundo plano: nunca atrasa nem derruba a execução (uma auditoria lenta estourava o prazo com a escrita já feita).
                 Promise.resolve().then(() => config.loop.aoUsarAutorizacao?.(autorizada.id)).catch(() => {});
@@ -4317,7 +4326,8 @@ export function criarOrquestrador(config) {
               // falha DAQUELA chamada (`comCancelamento` captura, `item.erro` entra no rastro,
               // `tirar(fn.nome)` — rodar-loop.js) — lançar aqui é o canal certo para uma falha só
               // detectada DEPOIS do handler resolver (o caminho que `catch` sozinho não cobria).
-              if (motivo) throw new Error(motivo);
+              // O motivo vai puro (é o que o bloco mostra); só a falha confirmada leva a marca que o motor lê.
+              if (motivo) throw Object.assign(new Error(motivo), efeito === 'nao_ocorreu' ? { falhaConfirmada: true } : {});
               return r;
             },
           });
