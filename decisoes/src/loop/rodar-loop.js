@@ -140,12 +140,16 @@ function comCancelamento(promessa, { signal, ms } = {}) {
       signal?.removeEventListener('abort', aoAbortar);
       resolve(r);
     }
-    promessa.then((valor) => concluir({ valor }), (erro) => concluir({ erro: String(erro?.message || erro) }));
+    // Rejeição sem texto (`reject('')`) continua sendo erro: `erro` vazio seria lido como sucesso.
+    promessa.then((valor) => concluir({ valor }), (erro) => concluir({
+      erro: String(erro?.message || erro) || 'erro sem mensagem',
+      ...(erro?.falhaConfirmada === true ? { falhaConfirmada: true } : {}),
+    }));
     if (signal) {
       if (signal.aborted) { concluir({ cancelado: true }); return; }
       signal.addEventListener('abort', aoAbortar, { once: true });
     }
-    if (Number.isFinite(ms)) timer = setTimeout(() => concluir({ erro: 'prazo da execução' }), Math.max(0, ms));
+    if (Number.isFinite(ms)) timer = setTimeout(() => concluir({ erro: 'prazo da execução', prazoEstourado: true }), Math.max(0, ms));
   });
 }
 
@@ -157,11 +161,12 @@ function comCancelamento(promessa, { signal, ms } = {}) {
 // `promessa`/abort terminar — não só quando o timer venceria.
 function criarSinalCombinado(signal, ms) {
   const ctrl = new AbortController();
-  const timer = setTimeout(() => {
+  const abortar = () => {
     try { ctrl.abort(new DOMException('prazo da execução', 'TimeoutError')); } catch { /* nunca derruba o motor */ }
-  }, Math.max(0, Math.round(ms)));
+  };
+  const timer = setTimeout(abortar, Math.max(0, Math.round(ms)));
   const limpar = () => clearTimeout(timer);
-  return { signal: signal ? AbortSignal.any([signal, ctrl.signal]) : ctrl.signal, limpar };
+  return { signal: signal ? AbortSignal.any([signal, ctrl.signal]) : ctrl.signal, limpar, abortar };
 }
 
 // C2: só aceita valor numérico finito e dentro da faixa; qualquer outra coisa (undefined, NaN,
@@ -212,6 +217,9 @@ function normalizarParams(params) {
  *             candidatas: Array<{ id: string, descricao?: string }> },
  *   cliente: { decidir: Function } | null,
  *   executar: (fn: object, args: object, signal?: AbortSignal) => Promise<any>,
+ *     Numa função com `autorizada`, rejeitar significa EFEITO DESCONHECIDO (pode ter executado), salvo quando o erro traz
+ *     `falhaConfirmada: true` (nada foi executado). `{ ok: false }` devolvido é falha confirmada. `signal` é abortado no
+ *     cancelamento do turno e no prazo do loop.
  *   carregar?: (capacidadeId: string, signal?: AbortSignal) => Promise<Array<object>>,
  *     N4: `signal` é o mesmo sinal combinado (turno + prazo do que falta) que `executar`
  *     recebe. O host deve tratar a promoção da capacidade como IDEMPOTENTE: se o motor abortar
@@ -900,21 +908,26 @@ export async function rodarLoop({ pergunta, contexto = null, espaco, cliente, ex
       // o host ignore o sinal. `limpar()` sempre no `finally` — nunca deixa o timer pendurado
       // além do necessário (era o `AbortSignal.timeout()` que segurava o processo depois do
       // `cancelado` já ter voltado).
-      const { signal: sinalCombinado, limpar: limparExec } = criarSinalCombinado(signal, restanteExec);
+      const { signal: sinalCombinado, limpar: limparExec, abortar: abortarExec } = criarSinalCombinado(signal, restanteExec);
       let r;
       try {
         r = await comCancelamento(Promise.resolve().then(() => executar(fn, argsParaExecutar, sinalCombinado)), { signal, ms: restanteExec });
       } finally {
         limparExec();
       }
+      // Os dois relógios vencem juntos: se o da corrida dispara primeiro, `limparExec` cancela o do sinal e o host nunca
+      // saberia do prazo. Quem decidiu pelo prazo aborta o sinal.
+      if (r.prazoEstourado) abortarExec();
       let resultado;
       let erro = null;
       let cancelado = false;
+      let falhaConfirmada = false;
       if (r.cancelado) { cancelado = true; erro = 'cancelado'; }
-      else if (r.erro) { erro = r.erro; }
-      else { resultado = r.valor; erro = erroDoResultado(resultado); }
-      // Ação autorizada que estourou o prazo ou foi cancelada DEPOIS do despacho: o efeito é DESCONHECIDO (pode ter acontecido).
-      const efeitoDesconhecido = Boolean(fn.autorizada) && (cancelado || erro === 'prazo da execução');
+      else if (r.erro) { erro = r.erro; falhaConfirmada = r.falhaConfirmada === true; }
+      else { resultado = r.valor; erro = erroDoResultado(resultado); falhaConfirmada = erro !== null; }
+      // Ação autorizada: o efeito só é conhecido quando deu certo ou quando a falha é confirmada (`ok: false` devolvido, ou
+      // rejeição que o host marcou). Prazo, cancelamento e qualquer outra rejeição: pode ter acontecido.
+      const efeitoDesconhecido = Boolean(fn.autorizada) && Boolean(erro) && !falhaConfirmada;
       const item = {
         passo: n, fn: fn.nome, capacidade: fn.capacidade, args: argsParaExecutar, argsOmitidos: argsOmitidosParaExecutar,
         confianca: confiancaParaExecutar, resultado, resultadoResumido: resumirResultado(resultado), ms: Math.round(performance.now() - t1),
