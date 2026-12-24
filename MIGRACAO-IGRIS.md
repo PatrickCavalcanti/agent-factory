@@ -282,6 +282,7 @@ Esses o Igris já roda. O resto (`git log v0.1.1..HEAD --oneline`):
 | `0.4.0` | 2026-11-28 | Capacidade de conhecimento (itens, carga por chave e por fato, tetos, despejo por item). | Não (opt-in): §9 |
 | `0.4.5` | — | Escrita do loop que pode ter executado sai como efeito desconhecido; o sinal do loop chega ao handler. | **Sim**: §14 |
 | `0.4.6` | — | Só exemplos, comentários e documentos. Nenhum código mudou. | Não |
+| `0.4.7` | — | Ação autorizada do loop que passa da espera pode terminar em segundo plano. | Só ao ligar: §15 |
 
 Detalhe de cada versão em `CHANGELOG.md`. Os commits de documentação (`e599c8b`, `042d8ad`, `a505950`) não mudam código.
 
@@ -524,4 +525,19 @@ O que muda para o Igris:
   mensagem (handler que lançou), ele aparece no registro e no cartão, junto da linha própria do host no turno seguinte.
 - **A marca posta pelo host no item do rastro continua valendo**: marcar de novo não muda nada.
 - **O handler recebe o sinal do loop** e é abortado no prazo dele.
+- Peers: não mudaram.
+
+## 15. De `0.4.6` para `0.4.7`: ação autorizada termina em segundo plano
+
+Sem `config.loop.aoTerminarAdiada`, nada muda. O contrato está no `README.md` e a lista completa no `CHANGELOG.md`.
+
+O que o Igris precisa fazer para ligar:
+
+- **Declarar `config.loop.aoTerminarAdiada`** e **repassar `aoAdiar`** do `rodar` ao `rodarLoop`.
+- **Separar a fase `adiada` em `aoChamada`.** Ela vem no lugar do `fim`; quem trata tudo que não é `inicio` como `fim` a leria
+  como sucesso ou falha.
+- **Guardar o que o desfecho precisa na hora do `adiada`** (conversa, turno, sessão). O desfecho pode chegar depois do turno.
+- **Não repetir a ação em andamento.** A biblioteca não trava a segunda chamada.
+- **Pôr teto próprio.** Handler que nunca responde não gera desfecho.
+- **`autorizacoes[].esperaMs`** é opcional; o host valida a faixa.
 - Peers: não mudaram.

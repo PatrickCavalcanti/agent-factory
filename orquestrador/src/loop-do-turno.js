@@ -74,7 +74,7 @@ function acoesAutorizadas(cap, autorizacoes) {
       descricao: `${a.rotulo}${a.descricao ? ` — ${a.descricao}` : ''}`,
       capacidade: cap.id,
       tool,
-      autorizada: { id: a.id, args: a.args ?? {} },
+      autorizada: { id: a.id, args: a.args ?? {}, ...(Number.isFinite(a.esperaMs) ? { esperaMs: a.esperaMs } : {}) },
       params: async () => [],
     });
   }
@@ -450,6 +450,11 @@ export function entregaDoLoop(saida, { corteHistorico = 0.7, autorizadas } = {})
     const conf = Number(item.confianca ?? 0).toFixed(2);
     const periodo = periodoConsultadoDoResultado(item.resultado);
     const trechoPeriodo = periodo ? ` — período consultado: ${periodo}` : '';
+    if (item.emAndamento) {
+      destinos.bloco += 1;
+      linhas.push(`- [AÇÃO AUTORIZADA] ${fn} ${args} — EM ANDAMENTO: a ação foi disparada e ainda não terminou; ela continua em segundo plano, e o dono será avisado nesta conversa quando terminar. Diga isso a ele em uma frase curta. NÃO repita esta chamada e não diga que já foi feita.`);
+      continue;
+    }
     if (item.efeitoDesconhecido) {
       destinos.erro += 1;
       linhas.push(`- [AÇÃO AUTORIZADA] ${fn} ${args} — EFEITO DESCONHECIDO (${item.erro ?? 'sem confirmação'}): a execução foi disparada e a confirmação não chegou; ela PODE ter sido executada. NÃO repita esta chamada; confira o estado antes (uma consulta de leitura) ou pergunte ao dono.`);
@@ -504,7 +509,10 @@ export function entregaDoLoop(saida, { corteHistorico = 0.7, autorizadas } = {})
     + (rastro.some((item) => autorizadas?.has(item.fn))
       ? ' Linhas marcadas [AÇÃO AUTORIZADA] são ESCRITAS que o dono autorizou para esta chamada exata: as de sucesso FORAM executadas de verdade (não as repita; confirme o efeito ao dono usando o resultado), as que FALHARAM (confirmado) não aconteceram, e as de EFEITO DESCONHECIDO podem ter acontecido — nunca as repita sem verificar.'
       : '');
-  const aviso = saida.estado === 'estourado' ? ['', 'O decisor parou antes de terminar (orçamento); pode faltar consulta.'] : [];
+  // Ação solta também encerra como `estourado`, mas não por orçamento: o aviso não pode convidar o modelo a consultar de novo.
+  const aviso = saida.estado !== 'estourado' ? [] : ['', rastro.some((item) => item.emAndamento)
+    ? 'O decisor parou aqui porque a ação segue em segundo plano; se o pedido tinha outra parte, ela ainda não foi consultada.'
+    : 'O decisor parou antes de terminar (orçamento); pode faltar consulta.'];
   const bloco = ['<pre_hidratacao>', cabecalho, ...linhas, ...aviso, '</pre_hidratacao>'].join('\n');
   return { historico, bloco, destinos };
 }

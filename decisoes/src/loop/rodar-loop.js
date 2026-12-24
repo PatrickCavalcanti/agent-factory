@@ -169,6 +169,16 @@ function criarSinalCombinado(signal, ms) {
   return { signal: signal ? AbortSignal.any([signal, ctrl.signal]) : ctrl.signal, limpar, abortar };
 }
 
+// Escrita que pode terminar em segundo plano: o sinal segue o do turno só enquanto o loop espera. `limpar()` a solta do
+// turno, e dali em diante nada a aborta: nem o prazo, nem o Parar.
+function criarSinalQueSolta(signal) {
+  const ctrl = new AbortController();
+  const repassar = () => ctrl.abort(signal.reason);
+  if (signal?.aborted) repassar();
+  else signal?.addEventListener('abort', repassar, { once: true });
+  return { signal: ctrl.signal, limpar: () => signal?.removeEventListener('abort', repassar), abortar: () => {} };
+}
+
 // C2: só aceita valor numérico finito e dentro da faixa; qualquer outra coisa (undefined, NaN,
 // 0, negativo, fora da faixa) cai no padrão — nunca lança, nunca deixa `undefined` vazar pro
 // merge (era o bug de `orcamento: { maxPassos: undefined }` sobrescrever o teto default).
@@ -213,13 +223,19 @@ function normalizarParams(params) {
 /**
  * @param {{
  *   pergunta: string, contexto?: object|null,
- *   espaco: { funcoes: Array<{ nome: string, descricao?: string, capacidade?: string, params: () => Promise<Array<{nome: string, obrigatoria: boolean, opcoes: Array<{valor: any, descricao?: string}>}>> }>,
+ *   espaco: { funcoes: Array<{ nome: string, descricao?: string, capacidade?: string,
+ *             autorizada?: { id: string, args: object, esperaMs?: number }, params: () => Promise<Array<{nome: string, obrigatoria: boolean, opcoes: Array<{valor: any, descricao?: string}>}>> }>,
  *             candidatas: Array<{ id: string, descricao?: string }> },
  *   cliente: { decidir: Function } | null,
  *   executar: (fn: object, args: object, signal?: AbortSignal) => Promise<any>,
  *     Numa função com `autorizada`, rejeitar significa EFEITO DESCONHECIDO (pode ter executado), salvo quando o erro traz
  *     `falhaConfirmada: true` (nada foi executado). `{ ok: false }` devolvido é falha confirmada. `signal` é abortado no
- *     cancelamento do turno e no prazo do loop.
+ *     cancelamento do turno e no prazo do loop, salvo na ação autorizada com `aoAdiar` (abaixo).
+ *   aoAdiar?: (adiada: { fn: object, args: object, ms: number }) => void,
+ *     Só vale para função com `autorizada`. Passada a espera (`autorizada.esperaMs`, contada do disparo; sem ele, a sobra do
+ *     prazo do loop), o motor para de esperar e chama `aoAdiar` uma vez. A ação não é abortada, nem pelo prazo nem, dali
+ *     em diante, pelo cancelamento do turno. O item do rastro sai com `emAndamento: true`, sem `erro`, e o loop termina
+ *     `estourado` com motivo `ação em segundo plano`.
  *   carregar?: (capacidadeId: string, signal?: AbortSignal) => Promise<Array<object>>,
  *     N4: `signal` é o mesmo sinal combinado (turno + prazo do que falta) que `executar`
  *     recebe. O host deve tratar a promoção da capacidade como IDEMPOTENTE: se o motor abortar
@@ -288,7 +304,7 @@ export function comOpcoesDeclaradas(params, declarados) {
   });
 }
 
-export async function rodarLoop({ pergunta, contexto = null, espaco, cliente, executar, carregar, orcamento, cortes, k: kBruto = K_PADRAO, signal, aoPasso, conversa, consultasAnteriores, intencaoAnterior, valoresRotulados }) {
+export async function rodarLoop({ pergunta, contexto = null, espaco, cliente, executar, carregar, orcamento, cortes, k: kBruto = K_PADRAO, signal, aoPasso, conversa, consultasAnteriores, intencaoAnterior, valoresRotulados, aoAdiar }) {
   // N7: `orcamento`/`cortes`/`espaco` podem chegar `null` explícito (não só `undefined`, que o
   // default do parâmetro já cobre) — normaliza direto pra `{}` antes de tocar qualquer campo, e
   // filtra itens de `funcoes`/`candidatas` que não têm o identificador mínimo (`null`, ou sem
@@ -908,16 +924,30 @@ export async function rodarLoop({ pergunta, contexto = null, espaco, cliente, ex
       // o host ignore o sinal. `limpar()` sempre no `finally` — nunca deixa o timer pendurado
       // além do necessário (era o `AbortSignal.timeout()` que segurava o processo depois do
       // `cancelado` já ter voltado).
-      const { signal: sinalCombinado, limpar: limparExec, abortar: abortarExec } = criarSinalCombinado(signal, restanteExec);
+      // Ação autorizada com host que sabe receber o fim depois (`aoAdiar`): no limite o loop para de esperar e ela segue.
+      const adiavel = Boolean(fn.autorizada) && typeof aoAdiar === 'function';
+      const esperaMs = adiavel && Number.isFinite(fn.autorizada.esperaMs) && fn.autorizada.esperaMs > 0 ? fn.autorizada.esperaMs : restanteExec;
+      const { signal: sinalCombinado, limpar: limparExec, abortar: abortarExec } = adiavel ? criarSinalQueSolta(signal) : criarSinalCombinado(signal, restanteExec);
       let r;
       try {
-        r = await comCancelamento(Promise.resolve().then(() => executar(fn, argsParaExecutar, sinalCombinado)), { signal, ms: restanteExec });
+        r = await comCancelamento(Promise.resolve().then(() => executar(fn, argsParaExecutar, sinalCombinado)), { signal, ms: esperaMs });
       } finally {
         limparExec();
       }
       // Os dois relógios vencem juntos: se o da corrida dispara primeiro, `limparExec` cancela o do sinal e o host nunca
       // saberia do prazo. Quem decidiu pelo prazo aborta o sinal.
       if (r.prazoEstourado) abortarExec();
+      if (adiavel && r.prazoEstourado) {
+        const ms = Math.round(performance.now() - t1);
+        try { aoAdiar({ fn, args: argsParaExecutar, ms }); } catch { /* aviso ao host: nunca derruba o motor */ }
+        // Sem `erro`: não falhou. Quem lê o rastro distingue por `emAndamento`.
+        rastro.push({
+          passo: n, fn: fn.nome, capacidade: fn.capacidade, args: argsParaExecutar, argsOmitidos: argsOmitidosParaExecutar,
+          confianca: confiancaParaExecutar, resultado: undefined, resultadoResumido: resumirResultado(undefined), ms, emAndamento: true,
+        });
+        avisar({ tipo: 'adiada', passo: n, fn: fn.nome, ms });
+        return fim('estourado', 'ação em segundo plano');
+      }
       let resultado;
       let erro = null;
       let cancelado = false;

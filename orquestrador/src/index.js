@@ -526,10 +526,13 @@ const ID_AVISO_DE_PRAZO = 'aviso-de-prazo';
  *   `'fallback:invalid'`/`'fallback:budget'`) e aplica a proposta do motor para aquele anel; o
  *   evento `refiner.fallback` (ver `eventosDoKairos` em `aoMontar`) registra o motivo.
  * @property {{ rodar: (entrada: object) => Promise<object>, paramsDe: (a: { tool: object, capacidade: string, ctx: object, pergunta: string }) => any,
- *              corteHistorico?: number }} [loop] Loop de decisão do Jev (spec 2026-09-22): pré-hidratação
+ *              corteHistorico?: number, aoTerminarAdiada?: (fim: object) => any }} [loop] Loop de decisão do Jev (spec 2026-09-22): pré-hidratação
  *   depois do refino e do I3a, antes da montagem. `rodar` recebe `{ pergunta, espaco, executar, carregar,
  *   signal }` e devolve `{ estado, rastro, carregadas, passos, ms }` (`@igris/decisions/loop`,
  *   injetado pelo host — a fábrica não depende de decisions). Ausente: turno como antes.
+ *   `aoTerminarAdiada` (opt-in): a ação autorizada que passa da espera é solta e termina em segundo plano; `rodar` recebe
+ *   então também `aoAdiar`, que o host repassa ao `rodarLoop`, e o desfecho chega a `aoTerminarAdiada` (uma vez, podendo
+ *   ser depois do turno). Exceção ou rejeição dele só gera aviso no console.
  * @property {{ prazoMs?: number, prazoGeralMs?: number, candidateProvidersForRefine?: number,
  *              maxActivate?: number }} [refino] Orçamentos e tetos do refino por anel (R4/R6).
  *   `prazoMs` (default 600, `DEFAULT_REFINER_BUDGET_MS` do kairos) vai para
@@ -4247,6 +4250,16 @@ export function criarOrquestrador(config) {
         // Mudança 2: início da fase `loop` — só `config.loop.rodar(...)`, sem a promoção que ele
         // pode disparar depois (essa soma em `msPromocao`/`tempos.promocao`).
         const t0Loop = Date.now();
+        // Ação autorizada que passou da espera (`aoTerminarAdiada` no host): o motor a solta e o fim chega depois do turno.
+        // Uma por função: o motor chama uma função por vez.
+        const emCurso = new Map();
+        const aoAdiar = typeof config.loop.aoTerminarAdiada === 'function' ? ({ fn }) => {
+          const curso = emCurso.get(fn.nome);
+          if (!curso) return;
+          curso.adiadaId = randomUUID();
+          operacoes.push({ ...curso.operacao, ok: false, emAndamento: true, erro: 'em andamento, continua em segundo plano' });
+          avisar(config.aoChamada, { fase: 'adiada', adiadaId: curso.adiadaId, id: curso.id, ...curso.operacao });
+        } : undefined;
         try {
           saidaDoLoop = await config.loop.rodar({
             pergunta: entrada.texto,
@@ -4255,6 +4268,7 @@ export function criarOrquestrador(config) {
             espaco: { funcoes: espaco.funcoes, candidatas: espaco.candidatas },
             signal: entrada.abortSignal,
             carregar: async (id) => espaco.funcoesDe(id),
+            ...(aoAdiar ? { aoAdiar } : {}),
             // C1 (revisão de qualidade da Fase 3): o `ctx` do turno é o ctx do EXECUTOR — no
             // Igris, uma instância de `EventEmitter`, cujo `emit` vive no PROTÓTIPO, não como
             // propriedade própria. `{ ...ctx, ...(signal && {abortSignal}) }` (a forma de antes
@@ -4279,6 +4293,8 @@ export function criarOrquestrador(config) {
               const auditoria = autorizada ? { autorizacaoId: autorizada.id } : {};
               const id = `jev-${fn.nome}-${JSON.stringify(argsReais)}`;
               avisar(config.aoChamada, { fase: 'inicio', id, ref: `${fn.capacidade}/tool/${fn.tool.name}`, nome, args: argsReais, origem: 'jev', ...auditoria });
+              const curso = { id, adiadaId: null, operacao: { nome, ref: `${fn.capacidade}/tool/${fn.tool.name}`, args: argsReais, origem: 'jev', ...auditoria } };
+              emCurso.set(fn.nome, curso);
               const ctxDaFerramenta = {
                 runId: 'jev-loop', iteration: 0, signal, abortSignal: signal,
                 // Origem da chamada para a política de abertura de views (exibição unificada §6): o Jev
@@ -4314,6 +4330,13 @@ export function criarOrquestrador(config) {
               const falha = !motivo ? {}
                 : autorizada && efeito === 'desconhecido' ? { erro: `efeito desconhecido — ${motivo}`, efeitoDesconhecido: true }
                   : { erro: motivo };
+              if (curso.adiadaId) {
+                // O turno já seguiu (ou acabou): `operacoes` e `aoChamada` são dele, e o fim vai só por aqui.
+                if (!motivo) Promise.resolve().then(() => config.loop.aoUsarAutorizacao?.(autorizada.id)).catch(() => {});
+                Promise.resolve().then(() => config.loop.aoTerminarAdiada({ adiadaId: curso.adiadaId, ...curso.operacao, ok: !motivo, resultado: r, ...falha }))
+                  .catch((erro) => console.warn(`[orquestrador] aoTerminarAdiada falhou (adiadaId ${curso.adiadaId}): ${erro?.message ?? erro}`));
+                return r;
+              }
               operacoes.push({ nome, ref: `${fn.capacidade}/tool/${fn.tool.name}`, args: argsReais, ok: !motivo, origem: 'jev', ...auditoria, ...falha });
               // `resultado`: o retorno da leitura, para o host gravar no registro completo (D-1, 10/10) — o Jev não emite
               // `tool.started`, então a captura do host não o pega.
@@ -4377,7 +4400,7 @@ export function criarOrquestrador(config) {
         );
         const usadas = new Set(
           (saidaDoLoop.rastro ?? [])
-            .filter((r) => !r.erro)
+            .filter((r) => !r.erro && !r.emAndamento)
             .map((r) => refPorFuncao.get(`${r.capacidade}::${r.fn}`))
             .filter(Boolean),
         );
