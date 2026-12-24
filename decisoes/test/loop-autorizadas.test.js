@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { rodarLoop, PISO_ESCRITA, PISO_MANDA_AGORA, TETO_PEDE_A_MAIS } from '../src/loop/index.js';
+import { rodarLoop, PISO_ESCRITA, PISO_MANDA_AGORA, TETO_PEDE_A_MAIS, PISO_CONJUNTO_ESCRITA } from '../src/loop/index.js';
 import { perguntasDoPasso } from '../src/loop/passo.js';
 
 const luz = { nome: 'autorizada_a1', descricao: 'ligar luz do escritório', capacidade: 'mcp-ha', autorizada: { id: 'a1', args: { area: 'escritório' } }, params: async () => [] };
@@ -115,9 +115,10 @@ test('o pedido traz detalhe que a ação pronta perderia: não executa e vai par
 test('três notas só um pouco acima do limite, juntas, não bastam; com uma delas firme, basta', async () => {
   const roda = async (conf, manda, mais) => {
     const chamadas = [];
-    const r = await rodarLoop({ pergunta: 'cria uma nota de receitas', espaco: { funcoes: [luz], candidatas: [] }, cliente: clienteQue(luz.nome, conf, undefined, { noul: manda }, { noul: mais }), executar: async (fn) => { chamadas.push(fn.nome); return '{}'; } });
+    const r = await rodarLoop({ pergunta: 'liga a luz do escritório', espaco: { funcoes: [luz], candidatas: [] }, cliente: clienteQue(luz.nome, conf, undefined, { noul: manda }, { noul: mais }), executar: async (fn) => { chamadas.push(fn.nome); return '{}'; } });
     return { chamadas, r };
   };
+  assert.equal(PISO_CONJUNTO_ESCRITA, 0.46);
   // Medido em 24/12: "Cria uma nota de receitas" com a ação "criar nota do dia" autorizada.
   const fraco = await roda(0.76, 0.7, 0.32);
   assert.deepEqual(fraco.chamadas, []);
@@ -125,6 +126,23 @@ test('três notas só um pouco acima do limite, juntas, não bastam; com uma del
   assert.equal(fraco.r.passos[0].notaConjuntaBaixa, true);
   // Medido no app: "Cria a nota do ponto", logo depois de pré-carregá-la.
   assert.deepEqual((await roda(0.78, 0.93, 0.16)).chamadas, [luz.nome]);
+});
+
+test('pedido que não diz qual é a ação do rótulo não a executa, por mais altas que sejam as notas', async () => {
+  const roda = async (pergunta, rotulo) => {
+    const chamadas = [];
+    const r = await rodarLoop({ pergunta, espaco: { funcoes: [{ ...luz, descricao: rotulo }], candidatas: [] }, cliente: clienteQue(luz.nome, 0.95, undefined, { noul: 0.95 }, { noul: 0.05 }), executar: async (fn) => { chamadas.push(fn.nome); return '{}'; } });
+    return { chamadas, r };
+  };
+  for (const [pedido, rotulo] of [['Cria uma nota nova', 'criar nota do dia'], ['Cria uma nota', 'criar nota do dia'], ['Liga a tomada da bancada', 'ligar a luz da bancada'], ['Abre outra nota', 'criar nota do dia'], ['Cria nota nova aí', 'criar nota do dia']]) {
+    const { chamadas, r } = await roda(pedido, rotulo);
+    assert.deepEqual(chamadas, [], pedido);
+    assert.deepEqual(r.paraOModelo, [{ nome: luz.nome, capacidade: luz.capacidade }]);
+    assert.equal(r.passos[0].naoDizORotulo, true);
+  }
+  for (const [pedido, rotulo] of [['Liga a luz.', 'ligar luz do escritório'], ['Cria uma nota do dia', 'criar nota do dia'], ['Cria a nota do café', 'criação da nota do café'], ['Cria a nota do DIA de novo', 'criar nota do dia'], ['acende a luz da bancada', 'ligar a luz da bancada'], ['Acende de novo a da bancada', 'ligar a luz da bancada'], ['Faz a nota de reuniao', 'criar nota de reunião'], ['Cria a nota', 'criar nota'], ['Manda o relatório semanal', 'enviar o relatório semanal por e-mail'], ['Liga o ar do escritório', 'ligar o ar do escritório']]) {
+    assert.deepEqual((await roda(pedido, rotulo)).chamadas, [luz.nome], pedido);
+  }
 });
 
 test('leitura não depende da conferência do pedido', async () => {

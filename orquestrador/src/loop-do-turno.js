@@ -74,7 +74,7 @@ function acoesAutorizadas(cap, autorizacoes) {
       descricao: `${a.rotulo}${a.descricao ? ` — ${a.descricao}` : ''}`,
       capacidade: cap.id,
       tool,
-      autorizada: { id: a.id, args: a.args ?? {}, ...(Number.isFinite(a.esperaMs) ? { esperaMs: a.esperaMs } : {}) },
+      autorizada: { id: a.id, rotulo: a.rotulo, args: a.args ?? {}, ...(Number.isFinite(a.esperaMs) ? { esperaMs: a.esperaMs } : {}) },
       params: async () => [],
     });
   }

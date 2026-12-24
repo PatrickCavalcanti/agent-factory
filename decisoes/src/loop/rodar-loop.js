@@ -22,6 +22,7 @@
 // `avisar({ tipo: 'resultado', ... })`, abaixo.
 import { perguntar, cortarEstado } from '../nucleo/index.js';
 import { perguntasDoPasso, lerPasso, exigeOModelo, ACAO_PRONTO, ACAO_BLOQUEADO, PREFIXO_CARREGAR, MAIS_NAO } from './passo.js';
+import { dizORotulo } from './diz-rotulo.js';
 import { SEM_ARGUMENTO, FORA_DA_LISTA } from '../perguntas.js';
 import { extrairRotulados, mesclarRotulados, comOpcoesRotuladas } from './valores-rotulados.js';
 
@@ -42,12 +43,14 @@ export const CORTE_ACAO_PADRAO = 0.4;
 // `cortes.execucaoArgs` ligado: por padrão o piso vale apenas para a AÇÃO (ver `pisoArgs`, abaixo).
 // PROVISÓRIO — valor padrão a calibrar com o Jev real; configurável por `cortes.execucao` (0 desliga).
 export const PISO_EXECUCAO = 0.4;
-// Escrita autorizada exige maior confiança; configurável por cortes.escrita.
+// Escrita autorizada exige maior confiança; configurável por cortes.escrita. Baixar de `PISO_CONJUNTO_ESCRITA` (abaixo) não
+// tem efeito: a confiança sozinha já limita o produto.
 export const PISO_ESCRITA = 0.7;
 // Conferência da escrita autorizada, sobre o texto do pedido sozinho (passo.js). Medido com o decisor real em 24/12:
 // `manda_agora` deu 0,67 ou mais em quase toda ordem ("dá pra ligar…?" fica abaixo e vai para o modelo) e 0,32 ou menos em
-// "ok", "mais uma vez" e "anota aí: …". `pede_a_mais` deu 0,31 ou menos nas ordens simples e, em geral, mais de 0,5 quando o
-// pedido traz conteúdo que os argumentos fixos perderiam ("nota de compras com arroz e feijão").
+// "ok", "mais uma vez" e "anota aí: …". `pede_a_mais` fica em geral abaixo de 0,31 nas ordens simples (até 0,43 em
+// algumas) e, quase sempre, acima de 0,5 quando o pedido traz conteúdo que os argumentos fixos perderiam ("nota de compras
+// com arroz e feijão").
 export const PISO_MANDA_AGORA = 0.5;
 export const TETO_PEDE_A_MAIS = 0.45;
 // As três notas juntas (confiança da ação × `manda_agora` × (1 − `pede_a_mais`)): cada uma pode passar raspando e o conjunto
@@ -233,7 +236,7 @@ function normalizarParams(params) {
  * @param {{
  *   pergunta: string, contexto?: object|null,
  *   espaco: { funcoes: Array<{ nome: string, descricao?: string, capacidade?: string,
- *             autorizada?: { id: string, args: object, esperaMs?: number }, params: () => Promise<Array<{nome: string, obrigatoria: boolean, opcoes: Array<{valor: any, descricao?: string}>}>> }>,
+ *             autorizada?: { id: string, rotulo?: string, args: object, esperaMs?: number }, params: () => Promise<Array<{nome: string, obrigatoria: boolean, opcoes: Array<{valor: any, descricao?: string}>}>> }>,
  *             candidatas: Array<{ id: string, descricao?: string }> },
  *   cliente: { decidir: Function } | null,
  *   executar: (fn: object, args: object, signal?: AbortSignal) => Promise<any>,
@@ -795,11 +798,13 @@ export async function rodarLoop({ pergunta, contexto = null, espaco, cliente, ex
         const semOrdem = lido.mandaAgora === null || lido.mandaAgora < PISO_MANDA_AGORA;
         const comDetalhe = lido.pedeAMais === null || lido.pedeAMais > TETO_PEDE_A_MAIS;
         const conjuntoBaixo = !semOrdem && !comDetalhe && lido.confiancaAcao * lido.mandaAgora * (1 - lido.pedeAMais) < PISO_CONJUNTO_ESCRITA;
-        if (semOrdem || comDetalhe || conjuntoBaixo) {
-          if (semOrdem) registro.semOrdemNoPedido = true;
-          else if (comDetalhe) registro.pedidoTrazMais = true;
-          else registro.notaConjuntaBaixa = true;
-          const motivo = semOrdem ? 'o texto do pedido não manda fazer agora' : comDetalhe ? 'o pedido traz detalhe que a ação pronta perderia' : 'as três notas da ação pronta, juntas, ficaram baixas';
+        const outroRotulo = !dizORotulo(pergunta, fn.autorizada.rotulo ?? fn.descricao);
+        if (semOrdem || comDetalhe || conjuntoBaixo || outroRotulo) {
+          let motivo;
+          if (semOrdem) { registro.semOrdemNoPedido = true; motivo = 'o texto do pedido não manda fazer agora'; }
+          else if (comDetalhe) { registro.pedidoTrazMais = true; motivo = 'o pedido traz detalhe que a ação pronta perderia'; }
+          else if (conjuntoBaixo) { registro.notaConjuntaBaixa = true; motivo = 'as três notas da ação pronta, juntas, ficaram baixas'; }
+          else { registro.naoDizORotulo = true; motivo = 'o pedido não fala da coisa que a ação pronta nomeia'; }
           return fim('pronto', `${motivo}: ${fn.nome}`, { paraOModelo: [{ nome: fn.nome, capacidade: fn.capacidade }] });
         }
       }

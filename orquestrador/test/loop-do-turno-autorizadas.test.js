@@ -19,7 +19,7 @@ test('ação autorizada oferece a ferramenta real e argumentos fixos, sem pergun
   assert.equal(f.nome, 'autorizada_a1');
   assert.match(f.descricao, /ligar luz do escritório/);
   assert.equal(f.tool, ha.tools[0]);
-  assert.deepEqual(f.autorizada, { id: 'a1', args });
+  assert.deepEqual(f.autorizada, { id: 'a1', rotulo: 'ligar luz do escritório', args });
   assert.deepEqual(await f.params(), []);
 });
 

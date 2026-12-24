@@ -46,13 +46,15 @@ const DESC_ACAO_BLOQUEADO = 'O pedido quer uma informação que nenhuma das fun�
 const INSTRUCAO_MEMORIAS = 'Se "contexto" vier no estado, são memórias do usuário aplicáveis a este pedido; quando uma delas indica a chamada para este pedido, escolha essa função (e só valores que estejam entre as opções) — a memória orienta a escolha, nunca cria função ou valor que não esteja nas opções.';
 
 // Medido em 24/12: logo depois de pré-carregar a ação no mesmo chat, a versão com a lista do que NÃO pede a ação derrubava
-// a confiança para 0,48-0,64 (abaixo do piso). Aqui fica só a escolha; o que barra é `manda_agora` e `pede_a_mais`.
+// a confiança para 0,48-0,64 (abaixo do piso). Aqui fica só a escolha; o que barra são as conferências de
+// `rodar-loop.js` (`manda_agora`, `pede_a_mais`, as três notas juntas e o rótulo no texto do pedido).
 const INSTRUCAO_AUTORIZADAS = 'Opções marcadas AUTORIZADA são ações de escrita que o dono já autorizou, com argumentos fixos: isto é exceção à regra de escolher `pronto` para escrita. '
   + 'Escolha a AUTORIZADA sempre que o pedido atual mandar fazer agora a ação do rótulo, mesmo que "conversa" a mostre já feita, em andamento ou pré-carregada (pré-carregar só a deixou pronta, não a executou). '
   + 'Nunca a escolha por semelhança vaga, quando o pedido só fala da ação, muda o tempo de espera dela, pede o contrário, outro alvo ou outro momento.';
 
 // Conferência da ação autorizada, na MESMA chamada: `acao` escolhe olhando a conversa inteira e, logo depois de uma ação
-// feita, um "ok" ou "mais uma vez" bastava para escolhê-la de novo. Aqui só vale o texto do pedido.
+// feita, um "ok" ou "mais uma vez" bastava para escolhê-la de novo. A pergunta manda olhar só o
+// texto do pedido; a conversa vai na mesma chamada e ainda pesa um pouco, por isso há também a conferência sem modelo.
 const INSTRUCAO_MANDA_AGORA = 'Olhe só o texto de "pedido", como se não houvesse conversa anterior. Ele é uma ordem para o assistente fazer agora uma das ações da lista abaixo, dizendo nele mesmo qual é? '
   + 'Responda alto quando é uma ordem direta para fazer agora, também quando é para fazer outra vez ("de novo", "mais uma"). '
   + 'Responda baixo quando o texto não diz qual é a ação ("ok", "sim", "de novo?"), só fala dela, pergunta, nega, muda o tempo de espera, põe condição ou horário, manda anotar, lembrar ou avisar alguém dela, ou pede algo além do que a lista diz. Ações: ';
