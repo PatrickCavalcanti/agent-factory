@@ -8,6 +8,7 @@ consumidas por `git+https://github.com./PatrickCavalcanti/agent-factory.git#semv
 ### Corrigido
 
 - **Turno cancelado durante a preparação não inicia mais o agente.** Antes, só o cancelamento depois do início era obedecido.
+  A ação escolhida pelo decisor também não roda se o cancelamento chega no aviso de início dela.
 - **A ação autorizada era oferecida, mas nem sempre escolhida**, sobretudo ao pedir a mesma de novo e nas capacidades que
   ainda não estavam carregadas. Agora ela entra nas opções já no primeiro passo, e o texto do decisor diz que repetir vale.
 
@@ -18,7 +19,7 @@ consumidas por `git+https://github.com./PatrickCavalcanti/agent-factory.git#semv
   de `TETO_PEDE_A_MAIS` (0,45) o pedido traz detalhe que os argumentos fixos perderiam, e ela também não roda. Nos dois casos,
   ou sem resposta, a ação vai para o modelo (`semOrdemNoPedido` ou `pedidoTrazMais` no passo). **Dublê de decisor em teste do
   host precisa responder `manda_agora: { noul: 0.95 }` e `pede_a_mais: { noul: 0.1 }`** para a ação rodar.
-- Por isso, "tenta de novo", "sim" e pedidos com mais de uma parte seguem pelo modelo, não pelo caminho rápido.
+- Por isso, "tenta de novo" e "sim" seguem pelo modelo, não pelo caminho rápido; pedidos com mais de uma parte, em geral, também.
 - A capacidade de uma ação autorizada escolhida entra no turno mesmo sem `carregar_*`.
 - Sem ação autorizada nas opções, as perguntas ao decisor são as mesmas de antes, letra por letra.
 

@@ -4312,7 +4312,10 @@ export function criarOrquestrador(config) {
               let r;
               let motivo;
               let lancou = false;
-              try {
+              // Última conferência antes do efeito: o cancelamento pode ter chegado no próprio aviso de início.
+              const naoComecou = Boolean(signal?.aborted);
+              if (naoComecou) motivo = 'cancelado antes de começar';
+              else try {
                 // O sinal do loop (turno + prazo) vale sobre o que o `ctx` trouxer: é ele que diz para parar ESTA chamada.
                 r = await fn.tool.handler(argsReais, { ...ctxDaFerramenta, ...ctx, ...(signal ? { signal, abortSignal: signal } : {}) });
                 // I1 (revisão de qualidade da Fase 3): `criarHandlerDePower` NUNCA lança — todo
@@ -4325,7 +4328,7 @@ export function criarOrquestrador(config) {
                 lancou = true;
                 motivo = String(erro?.message || erro) || 'erro sem mensagem';
               }
-              const efeito = motivo ? efeitoDaFalha({ lancou, resultado: r }) : null;
+              const efeito = naoComecou ? 'nao_ocorreu' : motivo ? efeitoDaFalha({ lancou, resultado: r }) : null;
               // Escrita que pode ter executado: o host e o registro do turno leem isso, não "falhou".
               const falha = !motivo ? {}
                 : autorizada && efeito === 'desconhecido' ? { erro: `efeito desconhecido — ${motivo}`, efeitoDesconhecido: true }

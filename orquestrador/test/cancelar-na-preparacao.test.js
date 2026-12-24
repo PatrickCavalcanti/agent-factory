@@ -39,6 +39,7 @@ async function turno(momento, { peloDecisor = false } = {}) {
     }),
     decorarTool: (_n, d) => d,
     aoMontar: () => passar('montagem'),
+    aoChamada: (c) => { if (c.fase === 'inicio') passar(`inicio-${c.origem ?? 'modelo'}`); },
     loop: {
       autorizacoes: async () => { passar('autorizacoes'); return [AUTORIZACAO]; },
       paramsDe: async () => [],
@@ -85,3 +86,12 @@ for (const momento of ['antes', 'ranking', 'autorizacoes', 'decisor', 'montagem'
     assert.deepEqual(r.saida.operacoes, []);
   });
 }
+
+test('cancelar no aviso de início da ação escolhida pelo decisor: ela não roda, e não fica como efeito desconhecido', async () => {
+  const r = await turno('inicio-jev');
+  assert.ok(r.passouPor.includes('inicio-jev'));
+  assert.equal(r.handler, 0);
+  assert.equal(r.modelo, 0);
+  assert.equal(r.saida.operacoes[0].ok, false);
+  assert.equal(r.saida.operacoes[0].efeitoDesconhecido, undefined);
+});

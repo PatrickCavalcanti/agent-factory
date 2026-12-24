@@ -57,7 +57,7 @@ const INSTRUCAO_MANDA_AGORA = 'Olhe só o texto de "pedido", como se não houves
 
 // A outra metade da conferência: os argumentos da ação são fixos, então tudo que o pedido trouxer a mais se perderia.
 const INSTRUCAO_PEDE_A_MAIS = 'As ações da lista abaixo são botões prontos: fazem só o que o rótulo diz, sem receber nenhum detalhe. '
-  + 'O texto de "pedido" traz algum detalhe do que deve ser feito que o botão deixaria de fora: um conteúdo ou itens para escrever, um assunto, uma pessoa, uma data, um valor, uma cor, um lugar ou um título que o rótulo não tem? '
+  + 'O texto de "pedido" traz algum detalhe do que deve ser feito que o botão deixaria de fora: um conteúdo ou itens para escrever, um assunto, uma pessoa, uma data, um valor, uma cor, um lugar ou um título que o rótulo não tem? Conta também a palavra que só completa a frase do rótulo (o rótulo diz "cheguei", o pedido diz "cheguei em casa" ou "cheguei bem"). '
   + 'Responda alto quando algum detalhe do pedido se perderia ao apertar o botão. Responda baixo quando o pedido só dá a ordem, mesmo com cumprimento, "por favor", o motivo, "de novo" ou "agora". Botões: ';
 
 // Spec 2026-10-10 §4.1: a instrução de memória também vale nas perguntas de argumento (a memória costuma trazer o
