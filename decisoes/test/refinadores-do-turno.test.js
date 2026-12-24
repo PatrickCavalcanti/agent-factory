@@ -184,7 +184,7 @@ test('refinadoresDoTurno: cache por turno — provider grava as respostas das fu
 });
 
 // 23/09 (ajuste pontual): capacidadesDePiso cobre o gap de state.loadedProviders vazio no
-// PRIMEIRO turno de refino da sessão (medição de 21/09, sessões 40d6f594/27a76c4c) —
+// PRIMEIRO turno de refino da sessão (medição de 21/09, sessões reais) —
 // refinadoresDoTurno repassa o getter ao anel provider, que passa a perguntar pelas funções do
 // piso na mesma chamada mesmo sem loadedProviders.
 test('refinadoresDoTurno: capacidadesDePiso leva as funcoes do piso na primeira chamada do provider, mesmo com state.loadedProviders vazio; tool depois responde do cache', async () => {

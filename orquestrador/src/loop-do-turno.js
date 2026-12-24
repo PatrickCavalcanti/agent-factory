@@ -20,7 +20,7 @@ function resumir(resultado, teto = TETO_CHARS_RESULTADO) {
 }
 
 /**
- * N1 (correção fluxo de bug, sessão fbab5b12/22-09): serializa o resultado no
+ * N1 (correção fluxo de bug, caso da lista de tarefas, 22-09): serializa o resultado no
  * MESMO formato — e sem o mesmo teto — que o genos usa para o `tool_result`
  * de uma chamada feita pelo próprio modelo (`stringifyToolResult`,
  * `genos-orchestrator/src/orchestrator.ts`: string passa direto,
@@ -30,7 +30,7 @@ function resumir(resultado, teto = TETO_CHARS_RESULTADO) {
  * Antes desta correção, `entregaDoLoop` usava `resumir()` (teto de 4000 chars,
  * pensado para o bloco `<pre_hidratacao>` de baixa confiança) TAMBÉM no
  * `tool_result` semeado no histórico — a mensagem que o modelo lê como se
- * tivesse chamado a função ele mesmo. Sessão fbab5b12 (interação 34734295):
+ * tivesse chamado a função ele mesmo. No caso da lista de tarefas (22/09):
  * `task_listar` (15 tarefas, confiança 0,98) foi cortado em 4000 chars com
  * `…[cortado]`; o modelo, vendo o corte, tentou buscar a lista "completa" de
  * novo — dois turnos gastos e a resposta seguinte quebrou (ver correção do
@@ -411,7 +411,7 @@ export function efeitoDaFalha({ lancou = false, resultado } = {}) {
 }
 
 /**
- * Bug 02/10 (sessões 70f74dbb/d163cb50): `gcal_listar_eventos {}` aparecia sem a faixa que o
+ * Bug 02/10 (caso da faixa escondida): `gcal_listar_eventos {}` aparecia sem a faixa que o
  * handler resolveu (padrão escondido) e o modelo consultava de novo. Genérico: se o resultado traz
  * `periodo_consultado.descricao`, a linha da consulta mostra a faixa ao lado dos parâmetros.
  * Aceita objeto ou JSON em string; qualquer outra forma → null.
@@ -482,7 +482,7 @@ export function entregaDoLoop(saida, { corteHistorico = 0.7, autorizadas } = {})
     }
   }
   /**
-   * N3 (correção fluxo de bug, sessão d82b949d/23-09): o cabeçalho antigo ("Confira se batem com
+   * N3 (correção fluxo de bug, 23-09): o cabeçalho antigo ("Confira se batem com
    * o pedido; se faltar algo ou a escolha estiver errada, chame de novo ou outra função") deixava
    * em aberto SE o dado do resultado era confiável — o modelo, vendo confiança baixa, tratou isso
    * como "o dado pode estar errado" e refez a MESMA consulta (`gcal_listar_eventos` com

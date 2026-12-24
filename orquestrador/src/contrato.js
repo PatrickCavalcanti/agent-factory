@@ -9,7 +9,7 @@
 //   "Sem isso o contrato chega à LLM como `nova_nota?: object` — o nome do
 //    campo e mais nada —, e ela tem que adivinhar a forma a partir da prosa do
 //    prompt. Foi o que produziu `args.nova_nota.status nao e permitido` na
-//    sessão b8c740e5 (o schema declara os campos; a compilação é que os perdia)."
+//    sessão medida (o schema declara os campos; a compilação é que os perdia)."
 //
 // O que este módulo produz:
 //

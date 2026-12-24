@@ -61,7 +61,7 @@ Além desses, `package.json` (um pacote, `exports`, peers) e o script `test` dif
 
 ## Remendos do Ariadne portados
 
-Origem: `/home/user/ariadne-artifact-studio`, `src/fabrica/`, mudanças desde a sincronia `d6c1d17f`
+Origem: repositório do Ariadne (`ariadne-artifact-studio`), `src/fabrica/`, mudanças desde a sincronia `d6c1d17f`
 (22/09) que não vieram do Igris.
 
 | Ariadne | Aqui | Resumo |

@@ -60,7 +60,7 @@
 // FIM. A única remoção possível é perda de permissão (ver `acumular`), e é
 // correto que ela quebre.
 //
-// Medido em conversa real (sessão `69f5e981`, turnos 5→8): **99,9% do prefixo
+// Medido em conversa real (sessão medida do prefixo, turnos 5→8): **99,9% do prefixo
 // do system preservado** quando entra um contrato novo — o único byte que
 // diverge é o `</funcoes_carregadas>`, que o append empurra para a frente.
 // Quando entra uma CAPACIDADE nova, cai para ~23%: o índice cresce antes dos
@@ -265,8 +265,8 @@ export function refDaTool(ref) {
  * **Por que agrupado por capacidade, e não por tipo de conteúdo.** A versão
  * anterior tinha uma seção global de índices e outra de manuais. Isso fazia
  * uma capacidade NOVA acrescentar ao índice — que fica ANTES dos manuais —, e
- * portanto deslocar TODOS os manuais de TODAS as capacidades. Medido na sessão
- * `69f5e981`: quando `anexos` carregou, o prefixo caiu de 99,9% para 22,7%,
+ * portanto deslocar TODOS os manuais de TODAS as capacidades. Medido na mesma
+ * sessão: quando `anexos` carregou, o prefixo caiu de 99,9% para 22,7%,
  * derrubando 19k chars de contratos que não tinham mudado em nada.
  *
  * Com a capacidade como bloco fechado, capacidade nova é append puro: entra no
@@ -842,8 +842,8 @@ function legendasPadrao(n, { mecanicaNoCatalogo = false, estrategia } = {}) {
  * @property {Array<{ nome: string, conteudo: string }>} [extrasDoTurno] blocos extras da mensagem deste turno (spec
  *   2026-10-29, cauda efêmera e despejo): entram DEPOIS dos efêmeros e ANTES dos anexos e do pedido. Ficam fora
  *   do system; `conteudo` vazio é descartado. A seção de cada um sai em `secoes` com `destino: 'turno'`.
- * @property {MensagemDoTurno[]} [aposOPedido] Correção A (fluxo de bug, sessões 54862f78/08cd7835,
- *   22-09): mensagens do loop do Jev com confiança acima do corte (par `assistant`/`tool_result`,
+ * @property {MensagemDoTurno[]} [aposOPedido] Correção A (fluxo de bug, caso do rastro antes do
+ *   pedido, 22-09): mensagens do loop do Jev com confiança acima do corte (par `assistant`/`tool_result`,
  *   `entregaDoLoop`/loop-do-turno.js), que precisam entrar DEPOIS da mensagem `usr` — nunca junto
  *   de `historico` (turnos ANTERIORES). Antes desta correção, `index.js` juntava as duas coisas
  *   num `historico` só, e o par do Jev pousava ANTES do pedido deste turno: o modelo lia a

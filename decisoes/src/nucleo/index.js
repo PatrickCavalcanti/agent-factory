@@ -2,7 +2,7 @@
 //
 // Núcleo genérico "estado + perguntas → respostas" (N1–N3, adendo §15 da spec): qualquer
 // módulo que precise de uma decisão orientada por LLM — não só a hidratação do Jev — importa
-// daqui (`@igris/decisions/nucleo`). Ver docs/project-architecture/decisions.md (Task 0.3)
+// daqui (`@igris/decisions/nucleo`). Ver a documentação interna do host (Task 0.3)
 // para o contrato completo e um exemplo guiado ("quais memórias carregar").
 //
 // `criarCliente` (cliente HTTP do endpoint de decisões) e `criarFetchKeepAlive`/`aquecer`

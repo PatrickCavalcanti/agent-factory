@@ -5,7 +5,7 @@ import { criarOrquestrador } from '../src/index.js';
 import { systemVazio } from '../src/prompt-builder.js';
 
 /**
- * Task 14 (`docs/superpowers/plans/done/2026-09-19-kairos-upstream-e-dois-vetores-na-fabrica.md`,
+ * Task 14 (plano interno do host `2026-09-19-kairos-upstream-e-dois-vetores-na-fabrica`,
  * spec §2 F4) — regressão de ponta a ponta na fábrica dos dois vetores fundidos pelo máximo
  * (kairos 0.831, K2). Divergência declarada com a spec §4 (que cita a bancada): a prova aqui é
  * um teste determinístico com embedder controlado (mesmo padrão de `limiares.test.js`), porque a
@@ -75,7 +75,7 @@ function capacidades() {
         // já vinha vazio mesmo sem NENHUM override de `tool.hydrate` — o teste abaixo
         // provaria "nada hidrata" por vacuidade (nenhuma função jamais hidrataria neste
         // catálogo), não pelo efeito do corte 1.5. Confirmado por script manual
-        // (`E:\tmp`, descartado): sem esta tool, `hydrate` fica `[]` mesmo com o corte
+        // (script descartável): sem esta tool, `hydrate` fica `[]` mesmo com o corte
         // DEFAULT (0.15).
         {
           name: 'resumir',

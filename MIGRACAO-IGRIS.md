@@ -11,7 +11,7 @@ O guia anterior (`0.1.0`, a primeira troca da fábrica própria pela biblioteca:
 `prefixoDoEnvelope`, `criarProvedorDeCliente`, trava M-1 etc.) já foi executado: o Igris está na `0.1.1`
 (`pnpm-workspace.yaml:67` e `:87` do Igris). Ele continua no histórico: `git show 4bfbc9e:MIGRACAO-IGRIS.md`.
 
-Legenda de caminhos: `packages/…` é do Igris, relativo a `E:\Projetos\Igris`; os da fábrica (`orquestrador/`,
+Legenda de caminhos: `packages/…` é do Igris, relativo à raiz do repositório do Igris; os da fábrica (`orquestrador/`,
 `decisoes/`, `apoio/`) são relativos a este repositório. A cola do Igris fica em
 `packages/executor/src/orchestration/fabrica/`, abreviada aqui como `fabrica/` quando o contexto é do Igris.
 
@@ -479,7 +479,7 @@ A `0.4.1` acrescenta uma opção, `capacidadesCarregadas`, e **mais nada**. **O 
 ## 11. De `0.4.1` para `0.4.2`: a capacidade de ação carregada pela chave conta como uso
 
 A `0.4.2` muda uma regra do despejo e **mais nada**. **O Igris não muda:** o Igris não usa `cargaPorChave` nem `cargaPorFato`
-(conferido em 2026-12-02: `grep` em `e:\Projetos\Igris`, fora de `node_modules`, não acha nenhum dos dois), e sem elas, ou sem o despejo, o turno é o da `0.4.1`, byte a byte (`test/compat-sem-conhecimento.test.js`).
+(conferido em 2026-12-02: `grep` no repositório do Igris, fora de `node_modules`, não acha nenhum dos dois), e sem elas, ou sem o despejo, o turno é o da `0.4.1`, byte a byte (`test/compat-sem-conhecimento.test.js`).
 O porquê está em `orquestrador/CAPACIDADES.md` §13.6.
 
 - **O que muda.** Com o despejo ligado, a capacidade de ação que a chave ou o fato carrega deixa de sair por falta de uso do

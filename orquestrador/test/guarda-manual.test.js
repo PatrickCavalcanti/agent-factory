@@ -216,13 +216,13 @@ test('meta-tool (load_capability) não é guardada — chama normal mesmo sem ne
 });
 
 /**
- * N-guarda (correção fluxo de bug, sessão fbab5b12/22-09): `load_capability`
+ * N-guarda (correção fluxo de bug, caso da lista de tarefas, 22-09): `load_capability`
  * seguido, NO MESMO TURNO, da chamada direta da função — a chamada direta tem
  * que EXECUTAR (handler real chamado), não recusar de novo. Antes desta
  * correção, `registryDoTurno` fixava `nomesComManual` uma vez, ANTES de o
  * genos rodar, e nunca reconsultava o que `load_capability` trouxe no meio do
  * turno — o par `load_capability`/chamada direta se repetia (medido: 5
- * chamadas, ~30s, sessão fbab5b12 interação 34734295) até o modelo desistir e
+ * chamadas, ~30s, caso da lista de tarefas) até o modelo desistir e
  * usar `call_capability` (a meta-tool, nunca guardada) para conseguir
  * executar.
  */
@@ -308,7 +308,7 @@ test('sem load_capability antes: a chamada direta continua recusada (não regres
 });
 
 test('capacidade com prefixarTools:false: o load_capability ensina o nome CRU (o que o registry tem) e a chamada por ele roda no mesmo turno', async () => {
-  // Defeito medido (sessão fd97c8ba, interação 8cfec8d2, 2026-10-10): o kairos devolve o manual com o cabeçalho
+  // Defeito medido (caso do nome prefixado, 2026-10-10): o kairos devolve o manual com o cabeçalho
   // `## <provider>__<key>` (exposedName dele, sempre prefixado); a fábrica registra os poderes pelo nome cru. O modelo
   // chamou `gestao-documentos__arquivo_salvar_anexo`, tomou "Unknown tool … not registered in this run" e só passou por call_capability.
   const chamadasReais = [];

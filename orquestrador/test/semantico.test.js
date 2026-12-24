@@ -146,7 +146,7 @@ test('sem embedder, capacidade semântica lança com mensagem acionável', async
  * RESOLVIDO no kairos 0.831.260919 (Fase 1 da série, bump feito na Task 10 deste plano,
  * `pnpm-workspace.yaml`). O ACHADO original abaixo (mantido por histórico — documentava o
  * comportamento ANTIGO que este teste hoje prova como corrigido) foi registrado em
- * `docs/pendencias/2026-09-10-fabrica-de-orquestradores.md` (marcada resolvida na Task 15
+ * pendência interna do host `2026-09-10-fabrica-de-orquestradores` (marcada resolvida na Task 15
  * deste plano, não aqui):
  *
  * ACHADO original — verificado por mutação (removi a linha e rodei a suíte inteira; nada

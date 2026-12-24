@@ -113,7 +113,7 @@ test('carregar traz as funções da capacidade para o passo seguinte', async () 
 });
 
 // Comportamento antigo era "tira a função do espaço" — sumia de `acao` e o Jev escolhia um
-// substituto em silêncio (re-revisão 7fe31cb7). Agora segue oferecida, só sem perguntas de argumento.
+// substituto em silêncio (re-revisão de 24/09). Agora segue oferecida, só sem perguntas de argumento.
 test('parâmetro obrigatório sem opção: função segue oferecida em acao, sem perguntas de argumento', async () => {
   const cliente = jevRoteirizado([{ acao: 'pronto' }]);
   await rodarLoop({
@@ -125,7 +125,7 @@ test('parâmetro obrigatório sem opção: função segue oferecida em acao, sem
   assert.equal(Object.keys(cliente.chamadas[0].questions).some((k) => k.startsWith('arg_gcal_ver_evento')), false);
 });
 
-// Melhoria B (sessão 2026-09-23, medição de sessões reais 74c42d74/6cf1cfec): antes desta
+// Melhoria B (sessão 2026-09-23, medição de sessões reais de continuação curta): antes desta
 // melhoria, uma reconsulta EXATA (mesma função, mesmos argumentos, já bem-sucedida) só era pega
 // pela trava `jaChamadas` (tirar a função do espaço e continuar para MAIS uma chamada ao Jev,
 // que então respondia `pronto` porque a função já não estava mais oferecida — 3 chamadas ao
@@ -245,11 +245,11 @@ test('I3: k=1, Jev escolhe função SEM params fora das K → executa no mesmo p
   assert.equal(cliente.chamadas.length, 2);
 });
 
-// Correção (revisão do conjunto, 7fe31cb7, 24/09): antes, `faltaObrigatoria` tirava a função do
+// Correção (revisão do conjunto, 24/09): antes, `faltaObrigatoria` tirava a função do
 // espaço em SILÊNCIO (`tirar` + `continue`) — o motor só encerrava com "espaço esgotado" quando
 // não sobrava mais nada para perguntar, sem o modelo nunca saber que a escolha do Jev ficou sem
 // resposta válida. Agora encerra na mesma chamada, devolvendo a função em `paraOModelo` — mesmo
-// tratamento do caminho (a), "obrigatório sem opção" (ver os testes "correção 7fe31cb7" abaixo).
+// tratamento do caminho (a), "obrigatório sem opção" (ver os testes "correção de 24/09" abaixo).
 test('faltaObrigatoria: obrigatória com opções sem resposta válida → encerra e devolve paraOModelo', async () => {
   const cliente = jevRoteirizado([{ acao: 'f' }]);
   let executou = false;
@@ -264,14 +264,14 @@ test('faltaObrigatoria: obrigatória com opções sem resposta válida → encer
   assert.equal(cliente.chamadas.length, 1);
 });
 
-// Correção (revisão do conjunto, 7fe31cb7, 24/09): irmão do bug de "obrigatório sem opção"
-// (caminho (a), testes "correção 7fe31cb7" abaixo) — aqui o parâmetro TEM opção (foi perguntado em
+// Correção (revisão do conjunto, 24/09): irmão do bug de "obrigatório sem opção"
+// (caminho (a), testes "correção de 24/09" abaixo) — aqui o parâmetro TEM opção (foi perguntado em
 // `comArgs`), mas a resposta não veio válida. Antes desta correção, a função saía do espaço em
 // SILÊNCIO e o Jev reselecionava outra função no passo seguinte — o modelo nunca sabia que a
 // escolha original (`alvo`) ficou sem resposta e recebia o resultado de `outra` como se fosse a
 // resposta certa ao pedido original — mesma classe do defeito corrigido em 9edeea6b. Vermelho antes
 // da correção (Jev reselecionava e executava `outra`); verde depois (encerra na mesma chamada, sem
-// reselecionar). Prova do revisor: `E:\tmp\rev-7fe31cb7\prova-irmaos.mjs`, caso A.
+// reselecionar). Prova do revisor: script descartável, caso A.
 test('faltaObrigatoria com função irmã disponível: encerra sem reselecionar (não repete o bug de 9edeea6b)', async () => {
   const alvo = fn('alvo', [{ nome: 'x', obrigatoria: true, opcoes: opt('v1', 'v2') }], 'c');
   const outra = fn('outra', [], 'c');
@@ -524,7 +524,7 @@ test('U1: abort síncrono dentro de aoPasso(chamada) não deixa unhandledRejecti
   }
 });
 
-// --- Correção sessão fbab5b12 (22/09): "Tem uma lista de tarefa aí chamado trabalho." — o Jev
+// --- Correção do caso da lista de tarefas (22/09): "Tem uma lista de tarefa aí chamado trabalho." — o Jev
 // escolheu `task_listar` com `confiancaAcao` 0.26 (abaixo do corte 0,4) e o loop virou `pronto`
 // sem executar nada, mesmo as funções de LEITURA somando 0,89 contra 0,09 de `pronto` (ele só
 // estava dividido sobre QUAL leitura, não SE deveria ler).
@@ -532,7 +532,7 @@ test('U1: abort síncrono dentro de aoPasso(chamada) não deixa unhandledRejecti
 // Task 4 (piso de execução): com o piso padrão (0,4) este caso — `confiancaAcao` 0,26 — passou a ir
 // para `paraOModelo` em vez de executar (ver os testes `piso:` no fim do arquivo). O mecanismo da soma
 // das leituras segue valendo: aqui é provado com o piso desligado (`cortes.execucao: 0`).
-test('fbab5b12 (piso desligado): confiança de ação abaixo do corte, mas soma das leituras acima do corte → executa a função escolhida', async () => {
+test('caso da lista de tarefas (piso desligado): confiança de ação abaixo do corte, mas soma das leituras acima do corte → executa a função escolhida', async () => {
   const probs = { task_listas: 0.39, task_listar: 0.38, task_ver: 0.12, pronto: 0.09, bloqueado: 0.02, task_historico: 0 };
   const cliente = jevRoteirizado([
     { acao: 'task_listar', conf: 0.26, probs, args: { lista: 'Projetos / Trabalho' } },
@@ -698,7 +698,7 @@ test('rodarLoop manda `state.conversa` ao Jev, saneado (item invalido/vazio cai 
   const cliente = jevRoteirizado([{ acao: 'pronto' }]);
   const conversa = [
     { papel: 'usuario', texto: 'oi' },
-    { papel: 'assistente', texto: 'Oi, Patrick.' },
+    { papel: 'assistente', texto: 'Oi, Mariana.' },
     { papel: 'invalido', texto: 'nao deveria entrar' },
     { papel: 'usuario', texto: '' },
     { papel: 'usuario' },
@@ -710,7 +710,7 @@ test('rodarLoop manda `state.conversa` ao Jev, saneado (item invalido/vazio cai 
   });
   assert.deepEqual(cliente.chamadas[0].state.conversa, [
     { papel: 'usuario', texto: 'oi' },
-    { papel: 'assistente', texto: 'Oi, Patrick.' },
+    { papel: 'assistente', texto: 'Oi, Mariana.' },
   ]);
 });
 
@@ -740,7 +740,7 @@ test('conversa gigante cede ANTES de contexto sob pressao do teto de 16.000 char
   assert.deepEqual(state.contexto, { nota: 'contexto pequeno' }, 'contexto pequeno sobrevive intacto — conversa cede primeiro (ordemDeCorte)');
 });
 
-// Melhoria A (2026-09-23, spec §4.1 addendum, medição de sessões reais 74c42d74/6cf1cfec):
+// Melhoria A (2026-09-23, spec §4.1 addendum, medição de sessões reais de continuação curta):
 // `consultasAnteriores` — consultas de leitura de turno(s) anteriores da mesma sessão (função +
 // argumentos + sucesso, SEM resultado), campo de PRIMEIRA CLASSE no estado (nunca dentro de
 // `contexto`), mesmo tratamento de `conversa`.
@@ -756,7 +756,7 @@ test('rodarLoop manda `state.consultasAnteriores` ao Jev, saneado (item invalido
     { args: { x: 1 } },
   ];
   await rodarLoop({
-    pergunta: 'e a da OKDS?', espaco: { funcoes: [fn('task_listar')], candidatas: [] }, cliente,
+    pergunta: 'e a da ACME?', espaco: { funcoes: [fn('task_listar')], candidatas: [] }, cliente,
     executar: async () => ({}), consultasAnteriores,
   });
   assert.deepEqual(cliente.chamadas[0].state.consultasAnteriores, [
@@ -813,7 +813,7 @@ test('sob pressao: conversa cede completamente ANTES de consultasAnteriores perd
   );
 });
 
-// Melhoria C (sessão 2026-09-23/24, decisão do dono — sessão real 0201256f: "e as concluídas?"
+// Melhoria C (sessão 2026-09-23/24, decisão do dono — caso real: "e as concluídas?"
 // perdeu `task_listar` do `comArgs` do passo 1 porque a ordem por score do kairos o deixou em 7º
 // lugar, fora do K de 3, mesmo sendo a MESMA função que `consultasAnteriores` mostra ter sido
 // executada no turno anterior). Agora as funções do turno anterior entram no TOPO da ordem que
@@ -834,14 +834,14 @@ test('Melhoria C: consultasAnteriores prioriza comArgs no passo 1, mesmo com sco
   assert.ok(chave in cliente.chamadas[0].questions, 'task_listar (7º na ordem por score) deveria ter recebido pergunta de argumento no passo 1, herdada de consultasAnteriores');
 });
 
-// --- Correção (sessão 7fe31cb7, 24/09): "Tô livre quinta de manhã?" depois de "O que eu tenho
+// --- Correção (24/09): "Tô livre quinta de manhã?" depois de "O que eu tenho
 // na agenda amanhã?" — o Jev escolheu `gcal_disponibilidade` fora das K (confiança 0,84), que
 // exige `timeMin`/`timeMax` obrigatórios SEM opção nenhuma (o Jev nunca inventa valor, spec
 // §3.2). O código antigo promovia a escolha mesmo assim; no passo seguinte ela caía no `tirar` de
 // obrigatório-sem-opção e SUMIA do espaço sem aviso — o Jev reselecionava `gcal_listar_eventos`
 // herdando `periodo:"amanha"` do turno anterior com confiança 0,24 (o pedido nomeava OUTRO dia),
 // e essa segunda escolha era entregue como resposta confiável (0,99) ao pedido original.
-test('correção 7fe31cb7: Jev escolhe fora das K função com obrigatório sem opção → encerra sem reselecionar, devolve paraOModelo', async () => {
+test('correção de 24/09: Jev escolhe fora das K função com obrigatório sem opção → encerra sem reselecionar, devolve paraOModelo', async () => {
   const disponibilidade = fn('gcal_disponibilidade', [
     { nome: 'timeMin', obrigatoria: true, opcoes: [] },
     { nome: 'timeMax', obrigatoria: true, opcoes: [] },
@@ -888,7 +888,7 @@ test('foraDasK com parâmetro real askável continua promovendo normalmente (nã
 });
 
 // Teste prometido pelo comentário acima mas nunca escrito (achado da revisão do conjunto,
-// 7fe31cb7): função fora das K com parâmetro MISTO — um askável (com opções) e outro obrigatório
+// de 24/09): função fora das K com parâmetro MISTO — um askável (com opções) e outro obrigatório
 // SEM opção nenhuma. A checagem `paramsFn.some((p) => p.obrigatoria && !p.opcoes.length)` (caminho
 // (a), `rodar-loop.js`) precisa disparar mesmo quando NEM TODOS os parâmetros são o caso ruim —
 // prova que o `.some(...)` não depende de a função inteira ser "só" obrigatório-sem-opção.
@@ -910,7 +910,7 @@ test('caminho (a) com parâmetro MISTO (um askável, outro obrigatório sem opç
   assert.equal(cliente.chamadas.length, 1);
 });
 
-// Re-revisão do conjunto (7fe31cb7), irmão DENTRO das K: função com obrigatório sem opção que cai
+// Re-revisão do conjunto (24/09), irmão DENTRO das K: função com obrigatório sem opção que cai
 // entre as K (`comArgs`) era tirada do espaço (`tirar`) e por isso também SUMIA das opções de
 // `acao` daquele passo — o Jev nunca a via e escolhia um substituto (`gcal_listar_eventos`
 // herdando `periodo` do turno anterior), a mesma troca silenciosa do caminho fora das K. Agora ela
@@ -932,7 +932,7 @@ function jevQueSoEscolheOferecido(preferencias) {
   };
 }
 
-test('correção 7fe31cb7 (irmão dentro das K): função com obrigatório sem opção entre as K segue oferecida em acao e, escolhida, devolve paraOModelo', async () => {
+test('correção de 24/09 (irmão dentro das K): função com obrigatório sem opção entre as K segue oferecida em acao e, escolhida, devolve paraOModelo', async () => {
   const disponibilidade = fn('gcal_disponibilidade', [
     { nome: 'timeMin', obrigatoria: true, opcoes: [] },
     { nome: 'timeMax', obrigatoria: true, opcoes: [] },
@@ -1005,7 +1005,7 @@ test('Melhoria C: sem consultasAnteriores, a ordem por score decide comArgs norm
 
 // ---------------------------------------------------------------------------------------------
 // Lote 2 (30/09, bancada): dois defeitos da mesma classe — a leitura rodava mais larga (ou vazia)
-// que o pedido. Reproduzidos com o Jev real antes da correção (sessões 4f6eaeeb e 64102b97).
+// que o pedido. Reproduzidos com o Jev real antes da correção (dois casos reais).
 //   (1) `note_buscar {}`: o manifesto declara `query` e `pasta` opcionais e a exigência "um dos dois"
 //       só existia no código da tool (`params_required`). Irmão: `note_ler` (id|path, ambos livres).
 //   (2) `arquivo_listar {}`: "a pasta de atas" não existe entre as opções e o Jev só tinha as pastas
@@ -1014,7 +1014,7 @@ test('Melhoria C: sem consultasAnteriores, a ordem por score decide comArgs norm
 const GRUPO_BUSCA = [['query'], ['pasta']];
 const buscarNotas = (capacidade = 'notas') => fn('note_buscar', [
   { nome: 'query', obrigatoria: false, opcoes: [], umDe: GRUPO_BUSCA },
-  { nome: 'pasta', obrigatoria: false, opcoes: opt('Sebrae', 'Igris'), umDe: GRUPO_BUSCA },
+  { nome: 'pasta', obrigatoria: false, opcoes: opt('Escola', 'Igris'), umDe: GRUPO_BUSCA },
 ], capacidade);
 
 test('lote 2 / defeito 1: note_buscar com pasta = sem_argumento (nenhum grupo completo) vai para paraOModelo e NÃO executa', async () => {
@@ -1033,14 +1033,14 @@ test('lote 2 / defeito 1: note_buscar com pasta = sem_argumento (nenhum grupo co
 });
 
 test('lote 2 / controle: note_buscar com o grupo `pasta` satisfeito executa pelo Jev', async () => {
-  const cliente = jevRoteirizado([{ acao: 'note_buscar', args: { pasta: 'Sebrae' }, mais: 'nao', confMais: 0.95 }]);
+  const cliente = jevRoteirizado([{ acao: 'note_buscar', args: { pasta: 'Escola' }, mais: 'nao', confMais: 0.95 }]);
   const executados = [];
   const r = await rodarLoop({
-    pergunta: 'Procura nas anotações da pasta Sebrae.',
+    pergunta: 'Procura nas anotações da pasta Escola.',
     espaco: { funcoes: [buscarNotas()], candidatas: [] }, cliente,
     executar: async (f, args) => { executados.push([f.nome, args]); return { ok: true, notas: [] }; },
   });
-  assert.deepEqual(executados, [['note_buscar', { pasta: 'Sebrae' }]]);
+  assert.deepEqual(executados, [['note_buscar', { pasta: 'Escola' }]]);
   assert.equal(r.paraOModelo, undefined);
 });
 
@@ -1065,7 +1065,7 @@ test('lote 2 / irmão: note_ler (id|path, ambos sem opções) é só-o-modelo �
 });
 
 test('lote 2 / defeito 2: valor_fora_da_lista (parâmetro opcional) vai para paraOModelo e NÃO executa', async () => {
-  const listar = fn('arquivo_listar', [{ nome: 'pasta', obrigatoria: false, opcoes: opt('Cidade Empreendedora', 'Desenhos') }], 'docs');
+  const listar = fn('arquivo_listar', [{ nome: 'pasta', obrigatoria: false, opcoes: opt('Projetos da Escola', 'Desenhos') }], 'docs');
   const cliente = jevRoteirizado([{ acao: 'arquivo_listar', args: { pasta: FORA_DA_LISTA } }]);
   const executados = [];
   const r = await rodarLoop({

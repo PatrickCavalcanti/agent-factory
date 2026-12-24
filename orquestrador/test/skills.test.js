@@ -6,7 +6,7 @@ import { systemVazio } from '../src/prompt-builder.js';
 import { estrategiaEnvelope } from '../src/protocolo/envelope.js';
 
 /**
- * Task 11 (`docs/superpowers/specs/2026-09-20-contrato-de-fonte-memoria-e-habilidades-design.md`
+ * Task 11 (spec interna do host `2026-09-20-contrato-de-fonte-memoria-e-habilidades-design`
  * §3.6, F9/F10, §7) — skills do poder `habilidades` ponta a ponta no kairos: o kairos SÓ SUGERE
  * (anel `skill`, bloco `turn:context`), nunca carrega sozinho; quem carrega de verdade é
  * `hab_carregar` (fora deste turno — chamado pelo host via `aoSemear`, ou pelo modelo via tool de

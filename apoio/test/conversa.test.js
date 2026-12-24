@@ -12,13 +12,13 @@ import { conversaDoHistorico, LIMITES_CONVERSA_PADRAO } from '../src/conversa.js
 test('formato: extrai { papel, texto } de user/assistant, mais antiga primeiro, preservando a ordem', () => {
   const mensagens = [
     { role: 'user', content: 'oi' },
-    { role: 'assistant', content: 'Oi, Patrick.' },
+    { role: 'assistant', content: 'Oi, Mariana.' },
     { role: 'user', content: 'que dia é hoje?' },
     { role: 'assistant', content: '(data de hoje)' },
   ];
   assert.deepEqual(conversaDoHistorico(mensagens), [
     { papel: 'usuario', texto: 'oi' },
-    { papel: 'assistente', texto: 'Oi, Patrick.' },
+    { papel: 'assistente', texto: 'Oi, Mariana.' },
     { papel: 'usuario', texto: 'que dia é hoje?' },
     { papel: 'assistente', texto: '(data de hoje)' },
   ]);

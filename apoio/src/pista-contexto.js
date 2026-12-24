@@ -251,7 +251,7 @@ function introducaoNomeiaPlural(texto) {
  * compras:"), e as linhas que seguem são atributos ou itens dela — contá-las seria recusar uma
  * referência única. Essa discriminação é o que fecha, por construção, a família "cabeçalho que nomeia
  * o tipo + duas linhas de atributo" que fez a contagem ampla de linhas subir o falso positivo de
- * 18,5% para 44,4% (E:/tmp/r6, ver task-1-report.md).
+ * 18,5% para 44,4% (medido com um script de bancada).
  */
 function temEnumeracaoMultilinha(texto) {
   if (typeof texto !== 'string' || !texto.includes('\n')) return false;

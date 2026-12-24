@@ -49,7 +49,7 @@ export const PISO_ESCRITA = 0.7;
 // custa um passo (~400-500ms, dentro do orçamento); errar para ENCERRAR de menos custa um turno
 // inteiro do modelo de chat tendo que descobrir e chamar a função que faltou (ordens de
 // grandeza mais caro) — por isso o corte é alto.
-// Calibração 2 (sessão 2026-09-23/24, `E:\tmp\exp-mais.mjs`/`exp-mais-2.mjs`, Jev real via
+// Calibração 2 (sessão 2026-09-23/24, scripts de bancada, Jev real via
 // Vercel, ver o comentário grande em passo.js sobre o novo texto de `mais`): com o texto de
 // cobertura de assunto, 0,7 (valor de partida desta melhoria) deixava passar 44% de
 // encerramento errado nos casos de pedido composto — a confiança de `não` nesses casos chegou a
@@ -60,7 +60,7 @@ export const CORTE_FIM_PADRAO = 0.85;
 export const K_PADRAO = 3;
 /** Spec 2026-10-14 §5.3: confiança mínima de `intencao_vale` para a intenção do turno anterior valer. Não medido. */
 export const CORTE_INTENCAO = 0.7;
-// Calibração 4 (sessão 2026-09-23/24, diagnóstico com sessões reais b54c4434/81854a56): funções
+// Calibração 4 (sessão 2026-09-23/24, diagnóstico com sessões reais): funções
 // recém-carregadas por `carregar_<capacidade>` não têm score do anel `tool` do kairos (nunca
 // avaliadas no primeiro `discover` do turno, porque a capacidade não estava carregada) —
 // `espacoDoLoop`/`ordenarPorScore` (@igris/orchestrator, `loop-do-turno.js`) não tem como
@@ -245,7 +245,7 @@ function normalizarParams(params) {
  *   (nunca dentro de `contexto`: `conversa` é um campo de PRIMEIRA CLASSE do estado, não um
  *   extra opaco do host). Ausente/vazia: `state` sai idêntico a antes desta mudança.
  *   `consultasAnteriores` (Melhoria A, sessão 2026-09-23, spec §4.1 addendum — medição de sessões
- *   reais 74c42d74/6cf1cfec: "e a da OKDS?" perdia `periodo:"semana"` porque o Jev só via o TEXTO
+ *   reais de continuação curta: "e a da ACME?" perdia `periodo:"semana"` porque o Jev só via o TEXTO
  *   da conversa, nunca QUAL função/argumento o turno anterior de fato consultou): as consultas de
  *   LEITURA que o loop executou em turno(s) anteriores da mesma sessão — nome da função +
  *   argumentos + se deu certo, SEM o resultado (o host — `@igris/executor` `turno.js` — já corta
@@ -320,7 +320,7 @@ export async function rodarLoop({ pergunta, contexto = null, espaco, cliente, ex
     : [];
   // Argumentos da consulta anterior mais recente de cada função (só as que deram certo): um
   // argumento que o Jev herda dali, com o mesmo valor, não derruba a confiança do item — ver
-  // `herdados` em `lerPasso` (uso real 757739e5: "e as concluídas?" herdou a lista, trocou só o
+  // `herdados` em `lerPasso` (caso das concluídas, uso real: "e as concluídas?" herdou a lista, trocou só o
   // status, e a confiança final caiu para 0,4 → bloco → o modelo refez a consulta).
   const argsHerdados = {};
   for (const c of consultasAnterioresSeguras) if (c.ok) argsHerdados[c.funcao] = c.args;
@@ -362,7 +362,7 @@ export async function rodarLoop({ pergunta, contexto = null, espaco, cliente, ex
   const passos = [];
   let funcoes = [...(espacoSeguro.funcoes ?? [])].filter((f) => f && typeof f.nome === 'string');
   let candidatas = [...(espacoSeguro.candidatas ?? [])].filter((c) => c && typeof c.id === 'string');
-  // Correção (sessão 7fe31cb7, 24/09): `extra` carrega campos opcionais do resultado de fim —
+  // Correção (24/09): `extra` carrega campos opcionais do resultado de fim —
   // hoje só `paraOModelo` (funções que o Jev escolheu mas não pôde preencher, ver a checagem de
   // "obrigatório sem opção" mais abaixo). Opcional e não usado pela maioria dos `fim(...)`
   // existentes — `extras` vira `{}` quando ausente, sem mudar nenhum contrato antigo.
@@ -400,7 +400,7 @@ export async function rodarLoop({ pergunta, contexto = null, espaco, cliente, ex
     const declarados = intencaoAtiva() ? comOpcoesDeclaradas(herdados, argsDeclarados[nome]) : herdados;
     return comOpcoesRotuladas(declarados, rotuladosAgora());
   };
-  // Melhoria C (sessão 2026-09-23/24, decisão do dono — sessão 0201256f: "e as concluídas?"
+  // Melhoria C (sessão 2026-09-23/24, decisão do dono — caso real: "e as concluídas?"
   // perdeu `task_listar` do `comArgs` do passo 1 porque o kairos só pontua a PERGUNTA ATUAL —
   // `task_listar` caiu em 7º na ordem por score, fora do K de 3, mesmo sendo a MESMA função que
   // `consultasAnteriores` mostra ter sido executada no turno anterior). As funções que o turno
@@ -440,7 +440,7 @@ export async function rodarLoop({ pergunta, contexto = null, espaco, cliente, ex
   // as probabilidades que o próprio Jev deu em `acao` (spec §3.2) — a prioridade do turno
   // anterior é REAPLICADA a cada passo logo abaixo (`ordemComPrioridadeAnterior`), não só aqui,
   // senão a partir do passo 2 a atualização de `ordem` pelo `peloJev` a apagaria.
-  // Função da consulta anterior FORA do espaço deste turno (dono, 10/10, bancada 28098471): a capacidade dela ficou
+  // Função da consulta anterior FORA do espaço deste turno (dono, 10/10, caso de bancada): a capacidade dela ficou
   // carregada de antes, mas o espaço só traz as que o anel provider classificou NESTE turno — "busca de novo esse
   // desenho" não tinha `arquivo_buscar` para repetir. Traz SÓ essas funções, pela capacidade do nome exposto
   // (`cap__fn`), com o mesmo `carregar` das candidatas; falha ou demora não atrapalha o loop.
@@ -522,7 +522,7 @@ export async function rodarLoop({ pergunta, contexto = null, espaco, cliente, ex
       for (const { nome, params } of resolvidos) {
         // Propriedade obrigatória sem opção (spec §3.2: o Jev nunca inventa valor): a função NÃO
         // recebe perguntas de argumento neste passo — mas continua no espaço e, portanto, entre as
-        // opções de `acao`. Correção (re-revisão do conjunto, 7fe31cb7): o `tirar(nome)` antigo
+        // opções de `acao`. Correção (re-revisão do conjunto de 24/09): o `tirar(nome)` antigo
         // tirava a função também de `acao`, então o Jev nunca a via e escolhia um substituto
         // (`gcal_listar_eventos` herdando `periodo` do turno anterior no lugar de
         // `gcal_disponibilidade`) — a mesma troca silenciosa do caminho fora das K. Se o Jev a
@@ -573,7 +573,7 @@ export async function rodarLoop({ pergunta, contexto = null, espaco, cliente, ex
           // `conversa` cede PRIMEIRO: é texto livre, a fonte menos estruturada de pano de fundo.
           // `consultasAnteriores` cede em SEGUNDO — mais estruturado e mais barato de o Jev
           // aproveitar para herdar argumento (é o dado que a Melhoria A introduz para resolver
-          // "e a da OKDS?" perdendo `periodo`), então mais protegido que a conversa em texto
+          // "e a da ACME?" perdendo `periodo`), então mais protegido que a conversa em texto
           // livre — mas ainda cede ANTES do `rastro`: o que o loop já consultou NESTE turno
           // pesa mais que o que foi consultado em turnos passados.
           { rotulo: 'conversa', cortar: () => (state.conversa?.length ? (state.conversa.shift(), true) : false) },
@@ -688,7 +688,7 @@ export async function rodarLoop({ pergunta, contexto = null, espaco, cliente, ex
 
       // I1: o corte de "vale como pronto" usa a confiança da AÇÃO, não o mínimo com argumentos
       // (`confianca`, que continua indo para o rastro — é o que a entrega usa pra histórico/bloco).
-      // Correção (sessão fbab5b12, 22/09): "Tem uma lista de tarefa aí chamado trabalho" — o Jev
+      // Correção (caso da lista de tarefas, 22/09): "Tem uma lista de tarefa aí chamado trabalho" — o Jev
       // escolheu `task_listar` com `confiancaAcao` 0.26 (abaixo do corte 0,4) e o loop virou
       // `pronto` sem executar nada, mesmo as funções de LEITURA somando 0,89 contra 0,09 de
       // `pronto` (ele só estava dividido sobre QUAL leitura, não SE deveria ler). Quando a ação
@@ -763,7 +763,7 @@ export async function rodarLoop({ pergunta, contexto = null, espaco, cliente, ex
         registro.abaixoDoPiso = true;
         return fim('pronto', `confiança abaixo do piso de ${fn.autorizada ? 'escrita' : 'execução'} (${lido.confiancaAcao.toFixed(2)} < ${pisoDaFuncao}): ${fn.nome}`, { paraOModelo: [{ nome: fn.nome, capacidade: fn.capacidade }] });
       }
-      // Correção (revisão do conjunto, 7fe31cb7, 24/09): irmão do bug de "obrigatório sem opção"
+      // Correção (revisão do conjunto, 24/09): irmão do bug de "obrigatório sem opção"
       // (caminho (a), acima) — aqui o parâmetro TEM opção (foi perguntado em `comArgs`), mas a
       // resposta não veio válida (ausente, inválida, ou a pergunta nem coube no TETO_PERGUNTAS do
       // passo — `lerPasso`, `passo.js`). Chegamos aqui só quando a ação já passou pelo corte de
@@ -771,7 +771,7 @@ export async function rodarLoop({ pergunta, contexto = null, espaco, cliente, ex
       // função com confiança. `tirar(fn.nome); continue;` (comportamento antigo) fazia a função sair
       // do espaço em SILÊNCIO e o Jev reselecionava outra no passo seguinte, sem o modelo nunca
       // saber que a escolha original ficou sem resposta — mesma classe do defeito corrigido em
-      // 9edeea6b (prova do revisor: `E:\tmp\rev-7fe31cb7\prova-irmaos.mjs`, caso A). Mesmo
+      // 9edeea6b (prova do revisor, script descartável, caso A). Mesmo
       // tratamento do caminho (a): encerra aqui e devolve a função para o modelo decidir/perguntar
       // o argumento que faltou, sem gastar mais um passo reselecionando.
       //
@@ -808,7 +808,7 @@ export async function rodarLoop({ pergunta, contexto = null, espaco, cliente, ex
       }
       // Calibração 3b (pista do controller, confirmada no diagnóstico): a reconsulta acima só
       // pega quem já passou por um `mais: 'nao'` — quando o PRIMEIRO `mais` depois da chamada
-      // original veio `sim` (baixa confiança, cenário #26 "e a da OKDS?"), o Jev ainda assim
+      // original veio `sim` (baixa confiança, cenário #26 "e a da ACME?"), o Jev ainda assim
       // reselecionava a MESMA função com um argumento herdado A MENOS (ex.: sem `periodo`),
       // como quem "confere sem o palpite" — e essa primeira reconsulta reduzida escapava do
       // guard acima por não ter passado por um `nao` ainda. Aqui o corte é só nos ARGUMENTOS,
@@ -832,7 +832,7 @@ export async function rodarLoop({ pergunta, contexto = null, espaco, cliente, ex
         }
       }
 
-      // Melhoria B (sessão 2026-09-23, medição de sessões reais 74c42d74/6cf1cfec): reconsulta
+      // Melhoria B (sessão 2026-09-23, medição de sessões reais de continuação curta): reconsulta
       // EXATA de uma chamada já bem-sucedida neste turno — mesma função, MESMOS argumentos (não
       // um subconjunto: isso já é a Calibração 3b acima, que cobre "menos argumentos que uma vez
       // anterior") — encerra o loop aqui, SEM depender de `mais`: reexecutar a função com os
@@ -860,7 +860,7 @@ export async function rodarLoop({ pergunta, contexto = null, espaco, cliente, ex
         // I3: função sem parâmetro obrigatório e sem opção nenhuma não precisa de mais uma
         // rodada só para perguntar argumentos que não existem — executa já, neste passo.
         const paramsFn = comFontesExtras(await paramsDe(fn, orc.prazoTotalMs - decorrido()), fn.nome);
-        // Correção (sessão 7fe31cb7, 24/09), caminho (a): a escolha fora das K pode ter parâmetro
+        // Correção (24/09), caminho (a): a escolha fora das K pode ter parâmetro
         // obrigatório sem opção nenhuma (ex.: `gcal_disponibilidade` exige `timeMin`/`timeMax`,
         // livres, sem fonte de opção) — o Jev nunca inventa valor (spec §3.2), então promover essa
         // função só adiava o problema: no passo seguinte ela caía no `tirar` de obrigatório-sem-
@@ -870,7 +870,7 @@ export async function rodarLoop({ pergunta, contexto = null, espaco, cliente, ex
         // original. Decide aqui, na mesma chamada que descobriu o parâmetro sem opção — sem gastar
         // o passo de promoção — e devolve a função escolhida em `paraOModelo` para o modelo
         // preencher o argumento (ele tem o pedido em texto livre; o Jev só escolhe entre opções).
-        // `{ nome, capacidade }` (revisão do conjunto, 7fe31cb7): mesma forma que `rastro` já usa —
+        // `{ nome, capacidade }` (revisão do conjunto de 24/09): mesma forma que `rastro` já usa —
         // o orquestrador casa por nome+capacidade, não só por nome (que pode repetir entre
         // capacidades diferentes).
         // Lote 2: `exigeOModelo` = obrigatório sem opção OU grupos obrigatórios (`umDe`) que o Jev não completa.

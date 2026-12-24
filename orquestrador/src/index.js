@@ -652,7 +652,7 @@ export function mensagemDeToolDesconhecida(toolName, nomesDoCatalogo = new Map()
  * No nativo, a função do catálogo COM manual pode ser chamada pelo nome, como no envelope do Igris: a chamada vira
  * `call_capability` antes de o genos ver a resposta.
  *
- * O nativo só oferece ao modelo as três meta-tools (lista fixa: é o começo do prefixo de cache, `7ac494bb`), e as
+ * O nativo só oferece ao modelo as três meta-tools (lista fixa: é o começo do prefixo de cache), e as
  * funções do catálogo executavam só por `call_capability`. O modelo, vendo o manual completo, chamava pelo nome: no chat
  * do Ariadne, no primeiro turno de toda conversa com o manual de `codigo` no prompt (4 de 4, de 2026-10-29 a 2026-11-14,
  * mesmo com os textos sem nome de função). A pessoa via um erro vermelho e o turno pagava uma ida a mais ao provider.
@@ -936,7 +936,7 @@ function mapaDeNomesDoRegistry(manager) {
       // devolvia undefined, `refs` ficava vazio e a funcao retornava o discover
       // INTACTO — sem erro, sem log.
       //
-      // Efeito medido (2026-09-19, sessao 5b9c99c3): o turno 1 carregava
+      // Efeito medido (2026-09-19, sessao real): o turno 1 carregava
       // `codigo` e o estado de saida nao registrava nada; o turno 2 recomecava
       // sem a capacidade, e o modelo so operava porque lembrava da conversa.
       // Todo o controle de prompt entre turnos dependia desta string.
@@ -1090,7 +1090,7 @@ async function contratosParaRefs(manager, refs, jaNoSystem, nomeDe = null) {
     if (typeof texto !== 'string' || !texto.trim()) continue;
     // O label vira o NOME da função quando ela não está no índice do turno (acumulador, "2. Manuais"). A linha de
     // índice do kairos (`bash — Executa…`) ali virava `<function name="bash — Executa…">`: nem o modelo nem o guarda de
-    // manual a reconheciam, e a função carregada num turno anterior era recarregada (sessão 68607343, 10/10).
+    // manual a reconheciam, e a função carregada num turno anterior era recarregada (caso do turno de confirmação, 10/10).
     extras.push({ ref, content: texto, label: nomeDe ? nomeDe(providerId, key) : (tool.indexLine ?? key) });
   }
   return extras;
@@ -1111,19 +1111,19 @@ async function contratosDeCarregadas(manager, estadoAnterior, jaNoSystem, nomeDe
 /**
  * Correção B (fluxo de bug, spec 2026-09-22 §6.4): blocos de contrato para as funções cujo manual
  * o modelo precisa ter neste turno por causa do loop do Jev — as que o loop EXECUTOU COM SUCESSO
- * e as que ele ESCOLHEU mas não executou (`paraOModelo`, revisão do conjunto 7fe31cb7) — mesmo
+ * e as que ele ESCOLHEU mas não executou (`paraOModelo`, revisão do conjunto de 24/09) — mesmo
  * quando não são `fixa`/pinned.
  *
  * Sem isto, a spec §6.4 ("o modelo SEMPRE tem o contrato do que foi usado") só se sustentava para
  * função `fixa` — que hidrata sempre, fora do ranking. Uma função usada pelo loop sem ser `fixa`
  * (ex.: `task_listas`, `gcal_ver_evento`, `gcal_listar_calendarios`, `gcal_status` — pendência
- * "orchestrator/kairos (loop, IMPORTANTE)", `docs/pendencias/2026-09-22-loop-de-decisao-do-jev.md`)
+ * "orchestrator/kairos (loop, IMPORTANTE)", pendência interna `2026-09-22-loop-de-decisao-do-jev`)
  * dependia de `promoverNoTurno` (acima, bloco do loop) fazer um SEGUNDO `bridge.prepareTurn`
  * hidratá-la — o que só funciona por ACIDENTE: `comCarregadasNoTurno`/`applySessionPolicy` marcam
  * a ref em `discoverAumentado.tools.hydrate` (entra em `state.hydratedTools`), mas o discover
  * FRESCO que `bridge.prepareTurn` roda em cima desse estado recalcula `tools.hydrate` pela RANKING
  * de verdade (`hydrateProvider`, kairos `resolve/hydrate.ts`) — sem `pinned`, sem bater o embedder,
- * a função não entra, ponto final (medido: `E:\tmp\debug-n1.mjs`, comentário do teste "N1: função
+ * a função não entra, ponto final (medido com script de bancada; comentário do teste "N1: função
  * ainda não hidratada..." em `test/loop-do-jev.test.js`). O caminho que já funciona para uma
  * função hidratada em turno ANTERIOR (`contratosDeCarregadas`, acima) resolve o mesmo problema
  * aqui: o manual entra como bloco `turno` de classe 'contrato' — `acumular()` (prompt-builder.js,
@@ -1860,7 +1860,7 @@ export function criarOrquestrador(config) {
       // montado só com a `descricao` — texto escrito para humano ler.
       //
       // Foi o defeito medido no pipeline V2 do Ariadne (pendência
-      // 2026-09-12, pipeline 64dd4273): nenhuma capacidade declarava
+      // 2026-09-12, pipeline medido): nenhuma capacidade declarava
       // `semanticText` nem `awareness`, o ranking não ofereceu candidato
       // nenhum, o modelo chamou tool que nunca hidratou e o prompt passou a
       // compensar com nomes literais de tool. Nada disso apareceu como erro —
@@ -2850,7 +2850,7 @@ export function criarOrquestrador(config) {
    *   `acumulacao.system.capacidades[].funcoes[]` (ver `executarTurno`), em
    *   vez de recalculado aqui dentro.
    *
-   *   N-guarda (correção fluxo de bug, sessão fbab5b12/22-09): `nomesComManual`
+   *   N-guarda (correção fluxo de bug, caso da lista de tarefas, 22-09): `nomesComManual`
    *   sozinho não basta mais — ele é fixado ANTES do turno rodar, e não
    *   destrava o que `load_capability` carregou NO MEIO do turno. `manager`/
    *   `carregadasNoTurno` (opcionais, ausentes = comportamento antigo) dão ao
@@ -2921,7 +2921,7 @@ export function criarOrquestrador(config) {
   }
 
   /**
-   * Instruções da capacidade junto do manual do `load_capability` (dono, 10/10, sessão efd02127): a capacidade que entra
+   * Instruções da capacidade junto do manual do `load_capability` (dono, 10/10, caso real): a capacidade que entra
    * NO MEIO do turno só trazia os contratos das funções — o `prompt.md` do poder (no caso, as "duas cadências" do quadro
    * visual: uma etapa por chamada, fala com `await`) só chegaria no turno seguinte. Vai uma vez por capacidade no turno, e
    * nunca para quem já tem as instruções no prompt.
@@ -2973,7 +2973,7 @@ export function criarOrquestrador(config) {
   }
 
   /**
-   * N-guarda (correção fluxo de bug, sessão fbab5b12/22-09): traduz refs cruas
+   * N-guarda (correção fluxo de bug, caso da lista de tarefas, 22-09): traduz refs cruas
    * (as três formas que `load_capability` aceita: key, ref completa `provider/
    * tool/key`, nome exposto) pedidas DURANTE o turno para o conjunto de NOMES
    * EXPOSTOS que elas destravam — mesma tradução de `comCarregadasNoTurno`
@@ -3174,7 +3174,7 @@ export function criarOrquestrador(config) {
           // convenção de nome exposto é a fábrica (`nomeExposto`), não o kairos.
           // O mesmo vale para o manual do `load_capability`: o kairos escreve o cabeçalho de cada função com o `exposedName`
           // DELE (`## <provider>__<key>`, sempre prefixado), e a capacidade com `prefixarTools: false` (os poderes da fábrica)
-          // está no registry pelo nome cru. Medido (sessão fd97c8ba, 2026-10-10): o modelo chamou o nome do cabeçalho, tomou
+          // está no registry pelo nome cru. Medido (caso do nome prefixado, 2026-10-10): o modelo chamou o nome do cabeçalho, tomou
           // "Unknown tool" e só passou na volta seguinte, por `call_capability`.
           if (nome === 'search_capabilities') return comNomeExposto(saida);
           if (nome === 'load_capability') {
@@ -3259,8 +3259,8 @@ export function criarOrquestrador(config) {
     // relê essa referência A CADA CHAMADA (nunca um valor capturado no
     // instante da montagem do registry), porque `load_capability` pode rodar
     // entre a montagem do registry e a chamada direta seguinte, no MESMO
-    // turno. Sem isto — o defeito medido (sessão fbab5b12, interação
-    // 34734295): o modelo chamou `load_capability({refs:["task_listas"]})`
+    // turno. Sem isto — o defeito medido (caso da lista de tarefas,
+    // 22-09): o modelo chamou `load_capability({refs:["task_listas"]})`
     // seguido de `task_listas({})`, e a segunda recusou "manual não
     // carregado" porque `nomesComManual` foi calculado a partir do prompt
     // ACUMULADO ANTES do turno começar (`nomesComManualNoPrompt(acumulacao)`,
@@ -3969,7 +3969,7 @@ export function criarOrquestrador(config) {
     let entrega = null;
     // Correção B (fluxo de bug, spec 2026-09-22 §6.4): refs de função (`capacidade/tool/chave`)
     // cujo manual o loop do Jev leva ao prompt neste turno — as EXECUTADAS COM SUCESSO (`rastro`)
-    // mais as ESCOLHIDAS e não executadas (`paraOModelo`; revisão do conjunto, 7fe31cb7). O nome
+    // mais as ESCOLHIDAS e não executadas (`paraOModelo`; revisão do conjunto de 24/09). O nome
     // não diz "usadas": o conjunto inclui função que o loop NÃO executou. Declarado aqui (mesma
     // razão das flags acima) para sobreviver ao `finally` do bloco do loop e alimentar
     // `contratosDoLoop`, logo antes de `construtor.acumular(...)`.
@@ -4143,7 +4143,7 @@ export function criarOrquestrador(config) {
           }
           // Voto real mas tier final ≠ `full` (`explain.tier` = decisão FINAL do refinador do anel
           // `skill`; `proposedTier` seria só a do motor): candidata só é sugerida, não promove o
-          // poder dono (caso real 107433a5: votos 0,31/0,38 promoveram `habilidades` inteiro).
+          // poder dono (caso real: votos 0,31/0,38 promoveram `habilidades` inteiro).
           // `refiner` ausente (J0) segue promovendo como antes.
           const explicada = explainSkill.get(ref);
           if (voto && explicada.tier !== 'full') {
@@ -4387,9 +4387,9 @@ export function criarOrquestrador(config) {
         // `finally`. É o conjunto INTEIRO de refs usadas com sucesso — não só `refsParaPromover`
         // (que exclui as já hidratadas): o de-dup contra `blocks.turn` que `contratosParaRefs` já
         // faz cobre a sobreposição (função `fixa`/pinned que já tem manual pela via normal).
-        // Correção (revisão do conjunto, 7fe31cb7, 24/09): agora soma `refsParaOModelo` (logo
+        // Correção (revisão do conjunto, 24/09): agora soma `refsParaOModelo` (logo
         // abaixo) — ver o comentário dela para o porquê.
-        // Correção (revisão do conjunto, 7fe31cb7, 24/09): `saidaDoLoop.paraOModelo` é a função que
+        // Correção (revisão do conjunto, 24/09): `saidaDoLoop.paraOModelo` é a função que
         // o Jev ESCOLHEU mas não pôde preencher — parâmetro obrigatório sem opção nenhuma, ou com
         // opção mas sem resposta válida, grupo obrigatório (`anyOf`/`oneOf`) incompleto, ou valor que
         // o pedido cita fora das opções (`valor_fora_da_lista`) (spec §3.2, `rodar-loop.js`) — o motor encerra e devolve
@@ -4399,7 +4399,7 @@ export function criarOrquestrador(config) {
         // `promoverNoTurno` faz um SEGUNDO `bridge.prepareTurn`, que recalcula `tools.hydrate` pelo
         // RANKING de verdade (`hydrateProvider`, kairos `resolve/hydrate.ts`) e nunca hidrata uma
         // função sem `fixa`/pinned que não bate o embedder — a tool nunca ganhava manual, só pagava
-        // o discover extra à toa (medido: `E:\tmp\rev-7fe31cb7\prova-manual.mjs`, a chamada direta
+        // o discover extra à toa (medido com script do revisor: a chamada direta
         // do modelo voltava `manual_nao_carregado`). Consertado somando estas refs a
         // `refsComManualDoLoop` (mesmo caminho de `usadas`, acima) — `contratosDoLoop` hidrata o
         // manual direto, sem depender de ranking (ver o JSDoc de `contratosDoLoop`) — e TIRANDO-as
@@ -4530,7 +4530,7 @@ export function criarOrquestrador(config) {
         for (const s of semeadas) {
           // Dedup (fix 2026-10-29): skill que já estava na memória de trabalho (`jaCarregada`, corpo
           // idêntico ao disco) já entra no system a cada turno por `info:memoria/piso/trabalho` —
-          // repetir o corpo aqui (11 mil caracteres, medido na sessão 5ca73137) só duplica. Fica o
+          // repetir o corpo aqui (11 mil caracteres, medido no caso da habilidade já semeada) só duplica. Fica o
           // registro em `skillsJaSemeadas` (fabrica.json). Skill com EDIÇÕES na memória nem chega
           // aqui: o host a recusa (`memoria_com_edicoes`, cai em `falhas`/renderErrors) e a versão
           // editada já está no system pela memória.
@@ -4853,7 +4853,7 @@ export function criarOrquestrador(config) {
     const contratosExtras = await contratosDeCarregadas(manager, estadoSemNegados, blocks.turn, nomeDaFuncao);
     // Correção B (fluxo de bug, spec 2026-09-22 §6.4): contrato das funções que o loop do Jev
     // executou com sucesso NESTE turno, e das que ele escolheu e não executou (`paraOModelo`,
-    // revisão do conjunto 7fe31cb7), para as que a promoção acima (bloco do loop) não conseguiu
+    // revisão do conjunto de 24/09), para as que a promoção acima (bloco do loop) não conseguiu
     // hidratar de verdade (não são `fixa`/pinned, ranking não bateu) — ver JSDoc de
     // `contratosDoLoop`. `jaNoSystem` inclui `contratosExtras` para não duplicar uma ref que as
     // DUAS origens (carregada em turno anterior E usada pelo loop agora) pediram.
@@ -5069,7 +5069,7 @@ export function criarOrquestrador(config) {
       // regra de não guardar payload de tool (spec L7: não atravessa turnos; `ctx.processedMessages`,
       // que alimenta `entrada.historico` do turno SEGUINTE, nunca carrega o que só existe aqui) —
       // e por isso entra em `aposOPedido`, nunca somado a `historico`. Correção A (fluxo de bug,
-      // sessões 54862f78/08cd7835, 22-09): antes desta correção o rastro entrava ANTES do `usr`
+      // caso do rastro antes do pedido, 22-09): antes desta correção o rastro entrava ANTES do `usr`
       // (junto de `historico`), e o modelo lia a chamada do Jev como se fosse de um turno passado
       // — ver JSDoc de `aposOPedido`.
       historico: entrada.historico || [],
@@ -5390,7 +5390,7 @@ export function criarOrquestrador(config) {
         // 🚨 A CHAVE SEGMENTA O CACHE NO PROVIDER. Cair no `runId` — que é
         // `randomUUID()` NOVO a cada turno — faz o turno seguinte procurar o
         // prefixo noutra gaveta: por mais idêntico que ele seja, não há como
-        // acertar. Medido (sessão d359a6e8): dentro do turno 1 o cache subia
+        // acertar. Medido (caso do cache zerado no turno 2): dentro do turno 1 o cache subia
         // (4247 → 4259 → 5044 → 5691 → 7726) e a PRIMEIRA chamada do turno 2
         // vinha `cache=0`, com 7204 tokens de entrada reprocessados. Parecia
         // invalidação por mudança no system; era chave nova.
@@ -5858,7 +5858,7 @@ export function criarOrquestrador(config) {
             corteHistorico: config.loop?.corteHistorico ?? 0.7,
             destinos: entrega?.destinos ?? { historico: 0, bloco: 0, erro: 0 },
             rastro: (saidaDoLoop.rastro ?? []).map(({ resultado, ...resto }) => ({ ...resto, ...(autorizadasDoLoop.has(resto.fn) ? { autorizacaoId: autorizadasDoLoop.get(resto.fn).id } : {}) })),
-            // Correção (revisão do conjunto, 7fe31cb7, 24/09): funções que o Jev escolheu mas não
+            // Correção (revisão do conjunto, 24/09): funções que o Jev escolheu mas não
             // pôde preencher (obrigatório sem opção, com opção mas sem resposta válida, grupo obrigatório
             // incompleto, ou valor fora das opções) —
             // hidratadas para o modelo neste turno via `contratosDoLoop` (união com

@@ -14,7 +14,7 @@
 // NADA em memória — exatamente o que sobra depois de um reinício do processo. Os vetores só podem
 // vir do arquivo. O teste `processo real` fecha a doubt com um `spawn` de verdade, num `node` novo.
 //
-// Todos os arquivos vão para `%TEMP%` — nunca para o `dataDir` do Igris (`E:/Projetos/Igris/data`).
+// Todos os arquivos vão para `%TEMP%` — nunca para o `dataDir` do Igris (a pasta `data` do repositório do Igris).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, existsSync, rmSync } from 'node:fs';

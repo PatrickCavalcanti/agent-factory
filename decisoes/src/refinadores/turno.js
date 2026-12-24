@@ -20,7 +20,7 @@ import { refinadoresDoChat, PADRAO_PROVIDER, PADRAO_TOOL, PADRAO_SKILL } from '.
  * — RASO por anel (`{ ...REFINO_PADRAO, ...json, provider: { ...REFINO_PADRAO.provider,
  * ...json.provider } , ... }`), nunca substitui um anel inteiro por um objeto parcial.
  */
-// Orçamentos — histórico de calibração (21/09, sessão `5d786bc9` depois `1be5fa6d`/`08cb76d8`):
+// Orçamentos — histórico de calibração (21/09, sessões reais sucessivas):
 // começou em 600/800 (só `provider`, 3 perguntas, ~520ms, respondia a tempo; `skill`/`tool`
 // caíam em `jev:degradado (timeout)` em TODO turno); subiu para 1000/2000 e depois para
 // 1100/2200 (folga de 50ms para o caso quente de `skill`, 35 perguntas, 416–964ms, que perdia o
@@ -48,7 +48,7 @@ import { refinadoresDoChat, PADRAO_PROVIDER, PADRAO_TOOL, PADRAO_SKILL } from '.
 // 3 do kairos) + onda 2 (até 1100) — soma que já passa de 2600ms de refino puro sem contar
 // scoring/hidratação; 3000 deixava pouca folga.
 // Modo combinado é o PADRÃO (22/09, ajuste pontual): a medição de 21/09 (sessões
-// `97c4bc58`/`3fae43e0`, Vercel) mostrou que a chamada combinada em si respondia em 432–752 ms,
+// reais, Vercel) mostrou que a chamada combinada em si respondia em 432–752 ms,
 // dentro do orçamento — o que estourava não era o prazo, era o CACHE: só cobria 6 de 18 funções
 // por turno porque as capacidades de PISO (memoria/redator/roteiros, sempre carregadas pelo
 // host) nunca eram candidatas do anel `provider` (só os itens do anel viravam extra — ver
@@ -57,7 +57,7 @@ import { refinadoresDoChat, PADRAO_PROVIDER, PADRAO_TOOL, PADRAO_SKILL } from '.
 // duas causas foram corrigidas (extras também cobrem `input.state.loadedProviders`; o anel
 // `tool` grava as próprias respostas via o gancho `aoResponder` de `criarRefinadorJev`) — com
 // isso o modo combinado volta a ser o padrão.
-// Histórico (21/09, sessão `5d786bc9` depois `1be5fa6d`/`08cb76d8`): antes desta correção, o modo
+// Histórico (21/09, sessões reais sucessivas): antes desta correção, o modo
 // combinado sofria com o cache raso e o dono voltou temporariamente ao modo V1 (commit
 // `5d3d3bbc`, pendência "medicao pos-entrega — chamada combinada estoura o prazo") para o teste
 // seguinte — decisão revertida aqui, com a causa raiz corrigida. Os dois modos anteriores

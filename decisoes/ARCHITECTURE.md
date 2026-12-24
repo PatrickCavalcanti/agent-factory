@@ -1,13 +1,13 @@
 # ARCHITECTURE — @igris/decisions
 
-> **Copiado de `igris@430d2c9`; o texto ainda descreve o Igris como host de referência.** Links para `docs/`, `packages/executor` e `packages/powers` apontam para o GitHub do Igris no sha de origem; ver [`ORIGEM.md`](../ORIGEM.md).
+> **Copiado de `igris@430d2c9`; o texto ainda descreve o Igris como host de referência.** Documentos do host citados aqui são internos e não fazem parte deste repositório; caminhos `packages/…` são do Igris. Ver [`ORIGEM.md`](../ORIGEM.md).
 
-> Molde: `docs/ok-playbook/templates/ARCHITECTURE.md`. Ver também a spec
-> [`2026-09-17-decisoes-jev-hidratacao-design.md`](https://github.com/PatrickCavalcanti/igris/blob/430d2c9/docs/superpowers/specs/done/2026-09-17-decisoes-jev-hidratacao-design.md)
-> (§15 para o núcleo reutilizável e a hidratação por power) e o plano
-> [`2026-09-18-nucleo-e-hidratacao-por-power.md`](https://github.com/PatrickCavalcanti/igris/blob/430d2c9/docs/superpowers/plans/2026-09-18-nucleo-e-hidratacao-por-power.md)
+> Molde: template de `ARCHITECTURE.md` (documentação interna do host). Ver também a spec interna do host
+> `2026-09-17-decisoes-jev-hidratacao-design`
+> (§15 para o núcleo reutilizável e a hidratação por power) e o plano interno do host
+> `2026-09-18-nucleo-e-hidratacao-por-power`
 > para o histórico de decisão. Para quem vai **usar o núcleo numa decisão
-> nova** (não mexer na estrutura deste pacote): `docs/project-architecture/decisions.md`.
+> nova** (não mexer na estrutura deste pacote): há um guia na documentação interna do host.
 > Este doc nasce com o pacote — atualize-o no mesmo commit que mudar a
 > estrutura interna.
 
@@ -48,9 +48,8 @@ importado diretamente fora do próprio pacote, exceto pelos subpaths que o
 sob medida (ex.: a bancada em `eval/`).
 
 Uma aplicação de decisão **nova** (não a hidratação) não entra por aqui —
-importa `@igris/decisions/nucleo` diretamente. Ver
-`docs/project-architecture/decisions.md` para o contrato do núcleo e um
-exemplo guiado; este documento cobre só a estrutura interna do pacote e a
+importa `@igris/decisions/nucleo` diretamente. O
+contrato do núcleo e um exemplo guiado estão na documentação interna do host; este documento cobre só a estrutura interna do pacote e a
 hidratação como primeira aplicação real dele.
 
 ## `src/nucleo/` — núcleo genérico (N1–N3, spec §15)
@@ -70,16 +69,16 @@ aplicação de decisão nova (não só a hidratação) importa daqui, via o subp
 | `src/nucleo/index.js` | Reexporta os quatro acima + `criarCliente`/`criarFetchKeepAlive`/`aquecer` (de `../cliente.js`/`../transporte.js` — já eram genéricos antes da Fase 0, não movidos por risco a `test/cliente.test.js`/`test/transporte.test.js`). |
 
 Contrato completo e exemplo guiado ("quais memórias carregar"):
-`docs/project-architecture/decisions.md`.
+documentação interna do host.
 
 ## `src/loop/` — loop de decisão do Jev (pré-hidratação do turno, spec 2026-09-22)
 
 Terceiro consumidor de `src/nucleo/`, ao lado da hidratação (abaixo) e de `src/refinadores/`
-(o refino por anel — ver `docs/project-architecture/decisions.md §7.1` para o contrato dele;
+(o refino por anel — o contrato dele está na documentação interna do host, §7.1;
 não documentado nesta seção porque não há mudança de estrutura interna a registrar aqui além
 do que §7.1 já cobre). Subpath `@igris/decisions/loop` (`package.json`: `"./loop":
 "./src/loop/index.js"`). Contrato de uso e onde cada peça liga no host:
-`docs/project-architecture/decisions.md §7.2`.
+documentação interna do host, §7.2.
 
 | Arquivo | Responsabilidade |
 |---|---|
@@ -513,7 +512,7 @@ Dependência de workspace: só `@igris/providers` — ver "Regra de pureza" acim
   média e a nota é 0 (abaixo do corte da base: o local descarta tudo), e com 2 nós as notas saem em ±1, uma para cada lado, qualquer que seja a
   consulta (medido com índice real e embedder falso). Os testes que exercitam o local com catálogo pequeno ficaram fixados; a **borda de produção**
   segue aberta — `IGRIS_CHAT_FABRICA_POWERS` restrito, ou usuário novo com poucos powers (o catálogo do dono tem 38/442/39 nós, bem longe disso) — e
-  nenhum teste cobre 1 nó. Pendência: `docs/pendencias/2026-10-06-decisor-local-de-selecao.md` (D9).
+  nenhum teste cobre 1 nó. Pendência interna do host: `2026-10-06-decisor-local-de-selecao` (D9).
 - Recorte por contrato (top-K de tools em vez do bundle inteiro do power)
   não existe aqui — é decisão da costura (E1 do plano), fica para quando o
   executor portar para a fábrica.

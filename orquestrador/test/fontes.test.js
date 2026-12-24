@@ -5,7 +5,7 @@ import { criarOrquestrador } from '../src/index.js';
 import { systemVazio } from '../src/prompt-builder.js';
 
 /**
- * Task 5 (`docs/superpowers/specs/2026-09-20-contrato-de-fonte-memoria-e-habilidades-design.md`
+ * Task 5 (spec interna do host `2026-09-20-contrato-de-fonte-memoria-e-habilidades-design`
  * §3.1, §3.4 passos 3-4) — `FonteDeclarada` no contrato de capacidade: o `piso` da fonte entra
  * no catálogo do agente pela MESMA validação de `config.contribuicoes`, e `skills()` é
  * registrada no kairos junto do provider da capacidade (`capacidades.js#montarProviders`,
@@ -79,7 +79,7 @@ export function fonteFake(selecao = {}) {
         destination: 'system:stable',
         priority: 1032,
         description: 'Memórias sempre presentes',
-        read: async () => '## Memória — sempre\n- **nome:** Patrick',
+        read: async () => '## Memória — sempre\n- **nome:** Mariana',
       }],
       async selecionar(ctx, sem) {
         chamadas.push({ vetor1: sem.vetor1, capacidadesCarregadas: sem.capacidadesCarregadas });
@@ -138,7 +138,7 @@ test('(a) catálogo: piso da fonte entra no system e a skill da fonte é registr
   const { payload, discover } = await orq.executarTurno({ texto: PERGUNTA, estado: ESTADO_INICIAL });
 
   assert.match(payload.system, /Memória — sempre/);
-  assert.match(payload.system, /Patrick/);
+  assert.match(payload.system, /Mariana/);
 
   assert.ok(discover.skills, 'discover tem skills');
   assert.ok(
@@ -158,7 +158,7 @@ test('(b) capacidade sem `fonte`: catálogo monta normalmente, sem piso nem skil
 });
 
 /**
- * Task 6 (`docs/superpowers/specs/2026-09-20-contrato-de-fonte-memoria-e-habilidades-design.md`
+ * Task 6 (spec interna do host `2026-09-20-contrato-de-fonte-memoria-e-habilidades-design`
  * §3.1, §3.4 passos 3-4) — `executarTurno` passa a chamar `selecionar(ctx, { vetor1, embedar })`
  * de todas as fontes em paralelo com prazo, pôr `incluidos` como blocos `turn:context` na
  * mensagem do turno, promover `carregar` pelo MESMO caminho que o decisor usa, embedar o texto
@@ -337,7 +337,7 @@ test('(i-controle) fonte no prazo: aoFechar chamado uma vez com (ctx, selecao)',
   );
 });
 
-// Task 8 (`docs/superpowers/plans/2026-09-21-ajustes-de-uso-da-fabrica.md`, correção): antes
+// Task 8 (plano interno do host `2026-09-21-ajustes-de-uso-da-fabrica`, correção): antes
 // desta correção o `forEach` de `aoFechar` ficava só no caminho de SUCESSO do `try` de
 // `executarTurno` — se o laço agêntico do genos (`orchestrator.start`) lançasse, o `finally` só
 // removia o listener de abort e `aoFechar` nunca rodava, perdendo a telemetria/hits daquele

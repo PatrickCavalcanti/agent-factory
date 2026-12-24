@@ -14,7 +14,7 @@ import { resolverProtocolo } from '../src/protocolo/index.js';
  * como tool nativa, com schema — e o modelo chama o que a lista de tools do
  * provider oferece, não o que o texto do prompt pede.
  *
- * Foi medido em uso real (sessão de 2026-09-18, interação 54d76fd4): depois de
+ * Foi medido em uso real (sessão de 2026-09-18): depois de
  * `load_capability(["codigo__ler_codigo","codigo__editar_codigo"])`, o modelo
  * chamou `codigo__ler_codigo` DIRETO, tomou `manual_nao_carregado` do guarda,
  * recarregou, chamou direto de novo, tomou a recusa de novo — e só então
@@ -133,7 +133,7 @@ test('o contrato do protocolo declara `registraCapacidades` nos três, e só `na
  * nenhum host, então o fallback `runId` (`randomUUID()` por turno) era o
  * caminho ÚNICO.
  *
- * Medido antes do conserto (sessão d359a6e8): dentro do turno 1 o cache subia
+ * Medido antes do conserto (caso do cache zerado no turno 2): dentro do turno 1 o cache subia
  * de 4247 a 7726 tokens; a primeira chamada do turno 2 vinha `cache=0`, com
  * 7204 tokens reprocessados. O sintoma parecia invalidação por mudança no
  * system — e o system realmente muda —, mas a causa era a chave.

@@ -182,7 +182,7 @@ test('aoChamada recebe início e fim da MESMA chamada', async () => {
   assert.deepEqual(eventos, ['inicio:c1', 'fim:c1']);
 });
 
-// Sessão 74dc43a0 (2026-10-20): `navegador__clicar {"ref":"e10"}` virou a chamada "e10" com
+// Sessão real (2026-10-20): `navegador__clicar {"ref":"e10"}` virou a chamada "e10" com
 // `powerId: null` no registro — `abrir()` lia `args.ref` de QUALQUER tool como a ref interna
 // da meta-tool `call_capability`. Função com argumento próprio chamado `ref` mantém o nome.
 test('tool com argumento `ref` próprio mantém o nome e os args na chamada e em operacoes', async () => {

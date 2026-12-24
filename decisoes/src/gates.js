@@ -5,7 +5,7 @@ import { NENHUM, SEM_ARGUMENTO, enumUtilizavelDePrefetch, candidatoUtilizavel, m
 // hidratarItem: piso POR ITEM do top-k de next_tool (agora `sugestao`, não mais `hidratar` —
 // ver H1/H5, adendo §15). Sem ele, quando a tool top é de power já carregado a costura (E5)
 // descia para o próximo colocado mesmo a 0,01 e carregava um power sem relação com o pedido
-// (633e40d8: async-shadows; 0ce718d7: navegador).
+// (casos reais: async-shadows e navegador).
 // hidratarPower (H2, adendo §15): corte do `noul` por power CANDIDATO — 0,7 é o ponto que
 // dominou `choice` nos dois eixos de erro na bancada (`eval/README.md`, `textos.b1`).
 export const CORTES_PADRAO = { semHidratacao: 0.3, topK: 0.5, k: 3, hidratarItem: 0.2, hidratarPower: 0.7, prefetch: 0.7, dica: 0.7, prefetchArg: 0.7 };
@@ -67,7 +67,7 @@ export function aplicarGates(answers, { catalogo, candidatos = {}, perguntasDosP
   // leitura de answers['pfarg_<tool>_<param>'] (reconstrução, sem regex, mesma lógica de
   // respostasDosPowers abaixo): resposta ausente, confiança abaixo do corte, ou valor fora
   // do enum descartam o item inteiro — dado da janela errada é pior que não pré-executar
-  // (e0833cf2). `sem_argumento` só omite o parâmetro (a tool usa seu próprio padrão). Param
+  // (caso real medido). `sem_argumento` só omite o parâmetro (a tool usa seu próprio padrão). Param
   // com enum não utilizável nunca teve pergunta gerada (mesmo predicado dos dois lados), então
   // aqui é tratado como se não tivesse enum: não entra em paramsComEnum, não é lido, não pode
   // descartar o item.

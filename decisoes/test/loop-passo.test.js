@@ -108,7 +108,7 @@ test('lerPasso: função escolhida com argumentos válidos; confiança é o mín
   assert.equal(r.faltaObrigatoria, false);
 });
 
-// Uso real 757739e5: "e as concluídas?" herdou a lista da consulta anterior e trocou só o
+// Caso das concluídas (uso real): "e as concluídas?" herdou a lista da consulta anterior e trocou só o
 // status; a confiança do argumento herdado derrubava o item para o bloco de confiança baixa.
 test('lerPasso: argumento herdado com o mesmo valor da consulta anterior não entra no mínimo', () => {
   const answers = {
@@ -128,13 +128,13 @@ test('lerPasso: argumento herdado com o mesmo valor da consulta anterior não en
   assert.equal(outraFn.confianca, 0.4);
 });
 
-// Correção (sessão 7fe31cb7, 24/09): "Tô livre quinta de manhã?" (hoje é quinta à noite) depois de
+// Correção (caso da herança de período, 24/09): "Tô livre quinta de manhã?" (hoje é quinta à noite) depois de
 // "O que eu tenho na agenda amanhã?" — o Jev herdou `periodo:"amanha"` com confiança 0,24 (as
 // probabilidades reais medidas: amanha 0,35, semana 0,22, sem_argumento 0,21 — o Jev claramente
 // incerto), e como o valor batia com a consulta anterior, a herança escondia essa incerteza do
 // mínimo — o item saiu do loop com confiança 0,99 (só da ação) e o modelo respondeu sobre o dia
 // errado. Valores exatos do artefato real (fabrica.json da sessão).
-test('lerPasso: PISO_CONFIANCA_HERANCA — herança com confiança abaixo do piso entra no mínimo normalmente (sessão 7fe31cb7)', () => {
+test('lerPasso: PISO_CONFIANCA_HERANCA — herança com confiança abaixo do piso entra no mínimo normalmente (caso da herança de período)', () => {
   const gcalListarEventos = {
     nome: 'gcal_listar_eventos',
     params: [{ nome: 'periodo', obrigatoria: false, opcoes: [{ valor: 'amanha' }, { valor: 'semana' }, { valor: 'hoje' }] }],
@@ -149,7 +149,7 @@ test('lerPasso: PISO_CONFIANCA_HERANCA — herança com confiança abaixo do pis
   assert.equal(r.confianca, 0.24, 'abaixo do piso (0,3): a herança não conta, o argumento incerto entra no mínimo');
 });
 
-test('lerPasso: PISO_CONFIANCA_HERANCA — herança com confiança acima do piso (0,4) continua fora do mínimo (regressão do 2c52f84c, sessão 757739e5)', () => {
+test('lerPasso: PISO_CONFIANCA_HERANCA — herança com confiança acima do piso (0,4) continua fora do mínimo (regressão do 2c52f84c, caso das concluídas)', () => {
   const r = lerPasso({
     acao: { choice: 'task_listar', confidence: 1 },
     [chaveDeArg('task_listar', 'lista')]: { choice: 'Contas a pagar', confidence: 0.4 },
@@ -291,7 +291,7 @@ const buscar = () => ({
   nome: 'note_buscar',
   params: [
     { nome: 'query', obrigatoria: false, opcoes: [], umDe: [['query'], ['pasta']] },
-    { nome: 'pasta', obrigatoria: false, opcoes: [{ valor: 'Sebrae' }, { valor: 'Igris' }], umDe: [['query'], ['pasta']] },
+    { nome: 'pasta', obrigatoria: false, opcoes: [{ valor: 'Escola' }, { valor: 'Igris' }], umDe: [['query'], ['pasta']] },
   ],
 });
 
@@ -302,10 +302,10 @@ test('lerPasso umDe: nenhum grupo completo (pasta = sem_argumento, query sem op�
   assert.deepEqual(r.argsOmitidos, ['query', 'pasta']);
 });
 
-test('lerPasso umDe: um grupo satisfeito executa normalmente (note_buscar {pasta: "Sebrae"})', () => {
-  const r = lerPasso({ acao: { choice: 'note_buscar', confidence: 0.9 }, [chaveDeArg('note_buscar', 'pasta')]: { choice: 'Sebrae', confidence: 0.9 } }, { comArgs: [buscar()] });
+test('lerPasso umDe: um grupo satisfeito executa normalmente (note_buscar {pasta: "Escola"})', () => {
+  const r = lerPasso({ acao: { choice: 'note_buscar', confidence: 0.9 }, [chaveDeArg('note_buscar', 'pasta')]: { choice: 'Escola', confidence: 0.9 } }, { comArgs: [buscar()] });
   assert.equal(r.faltaObrigatoria, false);
-  assert.deepEqual(r.args, { pasta: 'Sebrae' });
+  assert.deepEqual(r.args, { pasta: 'Escola' });
 });
 
 test('lerPasso umDe: grupo de vários membros só conta completo com todos preenchidos', () => {

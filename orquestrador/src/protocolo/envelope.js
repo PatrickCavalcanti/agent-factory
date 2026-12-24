@@ -21,7 +21,7 @@ import { AVISO_PERTO_DO_TETO } from './perto-do-teto.js';
 // `args` é string, não objeto, no texto abaixo: cada tool tem um formato de
 // argumentos diferente e o schema do envelope é fechado, então não há como
 // declarar campos fixos para algo que varia por tool. Motivo completo, com o
-// log real dos dois vendors testados (sessão c936d250), em
+// log real dos dois vendors testados, em
 // `envelope-schema.js` (comentário de `COMANDO.args`).
 const INVARIANTE = `<protocolo>
 

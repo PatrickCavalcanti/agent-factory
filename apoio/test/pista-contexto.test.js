@@ -1380,7 +1380,7 @@ test('R8/M6: o verbo "lista" segura a barreira de tema no histórico', () => {
 });
 
 test('resposta curta: pista com a pergunta do assistente primeiro, cortada pelo fim', () => {
-  const pergunta = `${'x'.repeat(600)} Aprova essa estrutura, incluindo Fundect?`;
+  const pergunta = `${'x'.repeat(600)} Aprova essa estrutura, incluindo Fomento?`;
   const conversa = [
     { papel: 'usuario', texto: 'Apresente a estrutura sugerida para o documento.' },
     { papel: 'assistente', texto: pergunta },
@@ -1390,7 +1390,7 @@ test('resposta curta: pista com a pergunta do assistente primeiro, cortada pelo 
   assert.equal(d.motivo, 'resposta-curta');
   assert.equal(d.regra, 'resposta-curta');
   assert.ok(d.pista.startsWith('x'), 'assistente primeiro');
-  assert.ok(d.pista.includes('Aprova essa estrutura, incluindo Fundect?'), 'corte pelo fim preserva a pergunta');
+  assert.ok(d.pista.includes('Aprova essa estrutura, incluindo Fomento?'), 'corte pelo fim preserva a pergunta');
   assert.ok(d.pista.includes('Apresente a estrutura'), 'pedido do usuário depois');
   assert.ok(d.chars <= 600);
   assert.equal(d.chars, d.pista.length);
@@ -1403,7 +1403,7 @@ test('resposta curta com intenção: texto da intenção entra primeiro e o tota
     { papel: 'assistente', texto: `${'a'.repeat(800)} Aprova?` },
   ];
   const d = decidirPistaDeContexto({
-    texto: 'sim, mas sem a Fundect', conversa,
+    texto: 'sim, mas sem a Fomento', conversa,
     continuidade: { trivial: false, motivo: 'intencao', classe: 'curta', pistaDaIntencao: `conhecimento__kb_no_gravar: Cria ou edita nó. ${'i'.repeat(300)}` },
   });
   assert.equal(d.aplicar, true);
@@ -1426,7 +1426,7 @@ test('sem continuidade, "ok" continua trivial (B3.3 intacta)', () => {
 const respostaCurta = { trivial: false, motivo: 'pergunta+curta', classe: 'confirmacao' };
 
 test('resposta curta: proposta com árvore entre crases triplas aplica, sem as cercas e com a pergunta', () => {
-  const proposta = 'Proponho esta estrutura:\n```\n📁 Convênios\n  📁 Fundect\n  🔗 Edital 2026\n```\nAprova?';
+  const proposta = 'Proponho esta estrutura:\n```\n📁 Convênios\n  📁 Fomento\n  🔗 Edital 2026\n```\nAprova?';
   const d = decidirPistaDeContexto({
     texto: 'pode',
     conversa: [
@@ -1439,7 +1439,7 @@ test('resposta curta: proposta com árvore entre crases triplas aplica, sem as c
   assert.equal(d.motivo, 'resposta-curta');
   assert.equal(d.regra, 'resposta-curta');
   assert.ok(!d.pista.includes('```'), 'sem as cercas');
-  assert.ok(d.pista.includes('📁 Fundect'), 'conteúdo do bloco permanece');
+  assert.ok(d.pista.includes('📁 Fomento'), 'conteúdo do bloco permanece');
   assert.ok(d.pista.includes('Aprova?'), 'a pergunta permanece');
 });
 

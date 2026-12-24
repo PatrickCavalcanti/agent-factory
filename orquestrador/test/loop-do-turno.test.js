@@ -49,7 +49,7 @@ test('entrega: confiança alta vira histórico no formato do genos; baixa vai s�
   assert.equal(resultado.content, JSON.stringify({ eventos: [1] }, null, 2));
   assert.deepEqual(r.destinos, { historico: 1, bloco: 1, erro: 1 });
   assert.ok(r.bloco.startsWith('<pre_hidratacao>'));
-  // N3 (correção fluxo de bug, sessão d82b949d/23-09): o cabeçalho precisa deixar claro que as
+  // N3 (correção fluxo de bug, 23-09): o cabeçalho precisa deixar claro que as
   // consultas foram EXECUTADAS de verdade (dados reais, não hipotéticos) e que "confiança baixa"
   // é sobre a escolha de parâmetros/consulta, não sobre a veracidade do dado — só refazer quando
   // os parâmetros usados não cobrirem o pedido.
@@ -66,7 +66,7 @@ test('entrega: confiança alta vira histórico no formato do genos; baixa vai s�
   assert.ok(r.bloco.includes('task_ver {} — falhou: sem banco'));
 });
 
-// N1 (correção fluxo de bug, sessão fbab5b12/22-09): o teto de 4000 chars
+// N1 (correção fluxo de bug, caso da lista de tarefas, 22-09): o teto de 4000 chars
 // (`resumir`) não pode mais cortar o `tool_result` semeado de um item de
 // confiança ALTA — só o bloco `<pre_hidratacao>` (confiança baixa) continua
 // cortado. Ver o JSDoc de `comoOGenos` em loop-do-turno.js.

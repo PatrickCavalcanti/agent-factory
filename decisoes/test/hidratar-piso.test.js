@@ -1,6 +1,6 @@
 // Piso de SUGESTÃO por item: o top-k de next_tool não pode arrastar tool de probabilidade
-// ínfima só porque as mais prováveis são de powers já carregados. Casos reais: 633e40d8
-// (async-shadows a 0,01), 0ce718d7 (navegador a 0,07), ebb5337c (lembretes a 0,07).
+// ínfima só porque as mais prováveis são de powers já carregados. Casos reais medidos:
+// async-shadows a 0,01, navegador a 0,07 e lembretes a 0,07.
 //
 // Fase 1 (H5, adendo §15, 2026-09-18): este arquivo testava o campo `hidratar` — a hidratação
 // de power passou a vir do `noul` por power candidato (ver hidratar-power.test.js), e o que
@@ -20,12 +20,12 @@ const catalogo = [
   { name: 'gcal_listar_eventos', power: 'google-calendar' },
 ];
 
-test('633e40d8: top muito confiante, resto ínfimo — só a tool top entra em sugestao', () => {
+test('caso async-shadows: top muito confiante, resto ínfimo — só a tool top entra em sugestao', () => {
   const d = aplicarGates({ next_tool: { choice: 'task_listar', confidence: 0.92, probabilities: { task_listar: 0.93, load_bundle: 0.03, executar_tool_em_background: 0.01 } } }, { catalogo });
   assert.deepEqual(d.sugestao.map((h) => h.power), ['tarefas']);
 });
 
-test('0ce718d7 / ebb5337c: 0,07 não entra', () => {
+test('casos navegador e lembretes: 0,07 não entra', () => {
   const a = aplicarGates({ next_tool: { choice: 'task_listar', confidence: 0.57, probabilities: { task_listar: 0.58, load_bundle: 0.15, abrir_navegador: 0.07 } } }, { catalogo });
   assert.deepEqual(a.sugestao.map((h) => h.power), ['tarefas']);
   const b = aplicarGates({ next_tool: { choice: 'task_listar', confidence: 0.58, probabilities: { task_listar: 0.59, load_bundle: 0.1, reminder_listar: 0.07 } } }, { catalogo });

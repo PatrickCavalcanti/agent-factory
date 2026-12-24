@@ -5,8 +5,8 @@ import { criarOrquestrador, derivarRefino } from '../src/index.js';
 import { systemVazio } from '../src/prompt-builder.js';
 
 /**
- * Task 9 (`docs/superpowers/plans/done/2026-09-20-decisor-por-anel-refinadores-do-kairos.md`,
- * spec `docs/superpowers/specs/done/2026-09-20-decisor-por-anel-refinadores-do-kairos-design.md`
+ * Task 9 (plano interno do host `2026-09-20-decisor-por-anel-refinadores-do-kairos`,
+ * spec interna do host `2026-09-20-decisor-por-anel-refinadores-do-kairos-design`
  * R1/R5/R6, §3.3) — o gancho `aoDescobrir` (J3, `test/ao-descobrir.test.js`, removido nesta
  * task) saiu: o decisor entre o discover e a montagem do prompt, que rodava DEPOIS do discover
  * do kairos e disparava um SEGUNDO `bridge.prepareTurn` por fora para aplicar o que pediu, foi
@@ -69,7 +69,7 @@ function fonteFake(selecao = {}) {
         destination: 'system:stable',
         priority: 1032,
         description: 'Memórias sempre presentes',
-        read: async () => '## Memória — sempre\n- **nome:** Patrick',
+        read: async () => '## Memória — sempre\n- **nome:** Mariana',
       }],
       async selecionar() {
         return { incluidos: [], candidatos: [], carregar: [], semear: [], enriquecer: null, ...selecao };
@@ -244,7 +244,7 @@ test('(c) sem `refinadores`: explain não ganha proposedTier/refiner, e o compor
   // omitir `refinadores` não muda nada do comportamento pré-refino (R1: "sem refiners, saída
   // idêntica à de 0.832").
   assert.match(payload.system, /Memória — sempre/);
-  assert.match(payload.system, /Patrick/);
+  assert.match(payload.system, /Mariana/);
 
   for (const entrada of discover.explain) {
     assert.equal(entrada.proposedTier, undefined, `entrada ${entrada.ref} não devia ter proposedTier sem refinador registrado: ${JSON.stringify(entrada)}`);
@@ -321,7 +321,7 @@ test('(f.2) eventosDoKairos inclui refiner.fallback do turno, quando o refinador
 });
 
 /**
- * Task 10 (`docs/superpowers/plans/done/2026-09-20-decisor-por-anel-refinadores-do-kairos.md`,
+ * Task 10 (plano interno do host `2026-09-20-decisor-por-anel-refinadores-do-kairos`,
  * spec R10, §3.3) — a promoção de `carregar` das fontes (antigo bloco "Task 6") deixa de
  * disparar um SEGUNDO `bridge.prepareTurn` por fora: entra no ESTADO passado ao PRIMEIRO
  * `prepareTurn` (`estadoKairosDoTurno`, `src/index.js`), que o kairos já trata como
@@ -707,7 +707,7 @@ test('(k.2) I3a + wrapper memoizado (N1): tool NUNCA memoiza, e a tool fixa do p
 });
 
 /**
- * Task 11 (`docs/superpowers/plans/done/2026-09-20-decisor-por-anel-refinadores-do-kairos.md`,
+ * Task 11 (plano interno do host `2026-09-20-decisor-por-anel-refinadores-do-kairos`,
  * spec R11/§3.4) — `refino: { msTotal, degradado, porAnel: { <ring>: { enviados, respondidos,
  * ms, degradado, mudancas } } }` no retorno de `executarTurno` (e no `info` de `aoMontar`,
  * checado à parte em `test/ao-montar.test.js`), derivado de `prepared.discoverResult.explain`
@@ -885,7 +885,7 @@ test('(p) I3a dispara um segundo prepareTurn: piso que falha SÓ na segunda leit
           read: async () => {
             chamadasRead += 1;
             if (chamadasRead === 2) throw new Error('falhou na segunda leitura');
-            return '## Memória — sempre\n- **nome:** Patrick';
+            return '## Memória — sempre\n- **nome:** Mariana';
           },
         }],
         async selecionar() { return { incluidos: [], candidatos: [], carregar: [], semear: [], enriquecer: null }; },

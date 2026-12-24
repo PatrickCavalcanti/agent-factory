@@ -167,7 +167,7 @@ test('o estado de sessão registra o provider carregado no meio do turno', async
   );
 });
 
-// Dono, 10/10 (sessão 68607343): num turno de CONFIRMAÇÃO ("sim") o discover não roda — antes só o piso era
+// Dono, 10/10 (caso do turno de confirmação): num turno de CONFIRMAÇÃO ("sim") o discover não roda — antes só o piso era
 // reconstruído e o que o turno anterior carregou por `load_capability` sumia; o modelo recarregava tudo.
 test('turno trivial ("sim") mantém a capacidade carregada no turno anterior por load_capability, com o manual', async () => {
   const o = montar([

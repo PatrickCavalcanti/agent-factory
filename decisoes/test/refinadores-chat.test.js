@@ -64,7 +64,7 @@ test('refinadorDeCapacidades: a pergunta cita "capacidade" e a descrição do it
 
 // ---------------------------------------------------------------------------------------
 // 22/09: perguntasExtras também cobre capacidades já carregadas (piso) que não são item do
-// anel — medição de 21/09 (sessões 97c4bc58/3fae43e0): o cache só cobria 6 de 18 funções
+// anel — medição de 21/09 (sessões reais): o cache só cobria 6 de 18 funções
 // porque as capacidades de PISO (memoria/redator/roteiros, sempre carregadas) nunca eram
 // candidatas do anel `provider`.
 // ---------------------------------------------------------------------------------------
@@ -89,7 +89,7 @@ test('refinadorDeCapacidades: perguntasExtras cobre também as funções de inpu
 // ---------------------------------------------------------------------------------------
 // 23/09 (ajuste pontual): perguntasExtras também cobre capacidadesDePiso (ids de piso que o
 // HOST já conhece), independente de input.state.loadedProviders — que no PRIMEIRO turno com
-// refino da sessão ainda está vazio (medição de 21/09, sessões 40d6f594/27a76c4c: as ~15
+// refino da sessão ainda está vazio (medição de 21/09, sessões reais: as ~15
 // funções do piso nunca entravam na chamada combinada no primeiro turno).
 // ---------------------------------------------------------------------------------------
 
