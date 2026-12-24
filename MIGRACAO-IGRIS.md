@@ -280,6 +280,7 @@ Esses o Igris já roda. O resto (`git log v0.1.1..HEAD --oneline`):
 | `0.2.5` | 2026-11-27 | Contribuição por chave (`chaves`, `catalogoDeChaves`, `semanticaSemChave`, `limiaresDeConversa`). | Não (opt-in) |
 | `0.3.0` | 2026-11-27 | Índice, carga por chave, corte de função, fiação do decisor e da seleção local, teto do system, registro de casos. | **Sim**: este guia |
 | `0.4.0` | 2026-11-28 | Capacidade de conhecimento (itens, carga por chave e por fato, tetos, despejo por item). | Não (opt-in): §9 |
+| `0.4.5` | — | Escrita do loop que pode ter executado sai como efeito desconhecido; o sinal do loop chega ao handler. | **Sim**: §14 |
 
 Detalhe de cada versão em `CHANGELOG.md`. Os commits de documentação (`e599c8b`, `042d8ad`, `a505950`) não mudam código.
 
@@ -505,4 +506,20 @@ A `0.4.4` traz um campo novo e opcional e **mais nada**. **O Igris não muda:** 
 
 - **`declaracaoDeUso` (opcional).** Só no protocolo `nativo` (R20). **O Igris não precisa dele:** no envelope o modelo já declara
   em `_contribuicoes_usadas`.
+- Peers: não mudaram.
+
+## 14. De `0.4.4` para `0.4.5`: escrita com efeito desconhecido
+
+A `0.4.5` não tem campo novo para ligar: o comportamento vale para quem usa o loop com escrita autorizada. Sem loop, ou só com
+leituras, a única diferença é o sinal entregue ao handler. O porquê e a lista completa estão no `CHANGELOG.md`.
+
+O que muda para o Igris:
+
+- **Mais chamadas saem como "sem confirmação".** Handler de escrita que lança ou devolve texto `Erro:` (menos o de argumento
+  inválido) e código `timeout`, `cancelled` ou `internal` passam a levar a marca, mesmo sem `error.details`. O Igris retira
+  essas funções das autorizações do loop até o modelo chamá-las com sucesso.
+- **`c.erro` de `aoChamada` ganha o começo `efeito desconhecido — `** nessas chamadas. Onde o registro usa esse texto como
+  mensagem (handler que lançou), ele aparece no registro e no cartão, junto da linha própria do host no turno seguinte.
+- **A marca posta pelo host no item do rastro continua valendo**: marcar de novo não muda nada.
+- **O handler recebe o sinal do loop** e é abortado no prazo dele.
 - Peers: não mudaram.

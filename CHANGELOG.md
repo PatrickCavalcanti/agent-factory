@@ -3,6 +3,38 @@
 Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versões por tag `vX.Y.Z`,
 consumidas por `git+https://github.com./PatrickCavalcanti/agent-factory.git#semver:^X.Y.Z`.
 
+## [0.4.5]
+
+**Escrita do loop que cai no meio sai como efeito desconhecido, não como falha.** Antes, só o prazo e o cancelamento
+levavam essa marca: uma conexão que caía depois do envio aparecia como `FALHOU (confirmado)`, e a escrita podia ser
+repetida. Só muda o que envolve escrita autorizada (`fn.autorizada`) e o sinal de cancelamento.
+
+### Mudado
+
+- **`rodarLoop`: `executar` que rejeita numa escrita autorizada é `efeitoDesconhecido: true`.** A exceção é o erro com
+  `falhaConfirmada: true` (nada foi executado). `{ ok: false }` devolvido continua sendo falha confirmada. Quem usa o motor
+  direto e rejeita para dizer "não executei" precisa marcar o erro. Leitura não muda.
+- **`executar` do loop no orquestrador** classifica a falha com `efeitoDaFalha`. Falha confirmada: recusa do `can`, texto
+  `Erro: Argumentos invalidos para …`, `isError: true` e `ok: false` sem marca. Todo o resto é desconhecido: handler que
+  lança, outro texto `Erro:`, código `timeout`, `cancelled` ou `internal`, e retorno que não se reconhece.
+- **Marca do host:** um `ok: false` de resultado incerto leva `error.details.efeito_desconhecido: true`.
+- **`aoChamada` (fase `fim`) e `operacoes`** levam `efeitoDesconhecido: true` e `erro: "efeito desconhecido — <motivo>"` na
+  escrita autorizada que pode ter executado. Antes, `erro` era só o motivo.
+- **Bloco `<pre_hidratacao>`:** a linha passa a dizer `EFEITO DESCONHECIDO (<motivo>): a execução foi disparada e a
+  confirmação não chegou; …`. Função autorizada nesse estado não tem o manual antecipado no turno.
+- **O handler chamado pelo loop recebe sempre o sinal do loop** (`signal` e `abortSignal`: turno e prazo), mesmo que o `ctx`
+  do turno traga outro. Handler que respeita o sinal passa a ser interrompido no prazo do loop.
+
+### Adicionado
+
+- **`efeitoDaFalha({ lancou, resultado })`** em `./loop-do-turno`: `'nao_ocorreu'` ou `'desconhecido'`.
+
+### Corrigido
+
+- No prazo do loop, o sinal entregue a `executar` nem sempre era abortado: os dois relógios vencem juntos e, quando o da
+  corrida disparava antes, o do sinal era cancelado.
+- Rejeição ou exceção sem texto (`reject('')`) saía como sucesso.
+
 ## [0.4.4] — 2026-12-02
 
 **O modelo pode marcar o que usou também no protocolo `nativo`.** No envelope ele declara o uso em `_contribuicoes_usadas`; no

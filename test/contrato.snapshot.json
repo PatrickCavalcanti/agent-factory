@@ -84,6 +84,7 @@
     "TETO_ACOMPANHA_POR_PODER",
     "TETO_VIEW_AUTO_POR_PODER",
     "capacidadesDoLoop",
+    "efeitoDaFalha",
     "entregaDoLoop",
     "espacoDoLoop",
     "falhaDoResultado",
