@@ -70,7 +70,7 @@ async function turno({ handler, leitura = false, can, ctx = { sessionId: 's1' },
           async decidir() {
             const acao = visto.decidiu ? 'pronto' : fn.nome;
             visto.decidiu = true;
-            return { answers: { acao: { choice: acao, confidence: 0.95, probabilities: { [acao]: 0.95 } }, mais: { choice: 'sim', confidence: 0.99 } }, ms: 1 };
+            return { answers: { acao: { choice: acao, confidence: 0.95, probabilities: { [acao]: 0.95 } }, mais: { choice: 'sim', confidence: 0.99 }, manda_agora: { noul: 0.95 } }, ms: 1 };
           },
         };
         return rodarLoop({

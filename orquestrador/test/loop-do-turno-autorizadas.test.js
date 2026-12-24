@@ -34,12 +34,20 @@ test('autorizadas vêm antes das leituras', () => {
   assert.deepEqual(e.funcoes.map(f => f.nome), ['autorizada_a1', 'task_listar']);
 });
 
-test('fora do turno não oferece; candidata oferece ao carregar', () => {
+test('fora do turno não oferece; candidata oferece a ação já no primeiro passo, sem precisar carregar', () => {
   const autorizacoes = [aut('a1', 'turnon', {}, 'luz')];
   assert.deepEqual(espaco(autorizacoes, { carregadas: [] }).funcoes, []);
   const e = espaco(autorizacoes, { carregadas: [], candidatas: [ha.id] });
+  assert.deepEqual(e.funcoes.map(f => f.nome), ['autorizada_a1']);
+  assert.deepEqual(e.candidatas, [], 'sem leitura, não sobra o que carregar');
+});
+
+test('candidata com leitura e ação autorizada: a ação é oferecida e a capacidade segue carregável', () => {
+  const mista = { ...ha, tools: [...ha.tools, { name: 'estado', effect: 'read', description: 'estado', handler }] };
+  const e = espaco([aut('a1', 'turnon', {}, 'luz')], { capacidades: [mista], carregadas: [], candidatas: [ha.id] });
+  assert.deepEqual(e.funcoes.map(f => f.nome), ['autorizada_a1']);
   assert.deepEqual(e.candidatas.map(c => c.id), [ha.id]);
-  assert.deepEqual(e.funcoesDe(ha.id).map(f => f.nome), ['autorizada_a1']);
+  assert.deepEqual(e.funcoesDe(ha.id).map(f => f.nome), ['autorizada_a1', 'mcp-home-assistant__estado']);
 });
 
 test('ferramenta ausente e servidor desligado não oferecem autorização', () => {

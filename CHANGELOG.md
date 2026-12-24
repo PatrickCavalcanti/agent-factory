@@ -3,6 +3,23 @@
 Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versões por tag `vX.Y.Z`,
 consumidas por `git+https://github.com./PatrickCavalcanti/agent-factory.git#semver:^X.Y.Z`.
 
+## [Não publicado]
+
+### Corrigido
+
+- **Turno cancelado durante a preparação não inicia mais o agente.** Antes, só o cancelamento depois do início era obedecido.
+- **A ação autorizada era oferecida, mas nem sempre escolhida**, sobretudo ao pedir a mesma de novo e nas capacidades que
+  ainda não estavam carregadas. Agora ela entra nas opções já no primeiro passo, e o texto do decisor diz que repetir vale.
+
+### Mudado
+
+- **Segunda trava da escrita autorizada**: com ação autorizada entre as opções, a chamada ao decisor leva também
+  `manda_agora` (nota de 0 a 1), que julga só o texto do pedido. Abaixo de `PISO_MANDA_AGORA` (0,5), ou sem resposta, a ação
+  não roda e vai para o modelo (`semOrdemNoPedido` no passo). **Dublê de decisor em teste do host precisa responder
+  `manda_agora: { noul: 0.95 }`** para a ação rodar.
+- A capacidade de uma ação autorizada escolhida entra no turno mesmo sem `carregar_*`.
+- Sem ação autorizada nas opções, as perguntas ao decisor são as mesmas de antes, letra por letra.
+
 ## [0.4.7] — 2026-12-24
 
 **Ação autorizada do loop que passa da espera termina em segundo plano.** Vale só para o host que declara

@@ -12,6 +12,7 @@ function jevRoteirizado(roteiro) {
       const answers = { acao: { choice: r.acao, confidence: r.conf ?? 0.9, probabilities: r.probs ?? { [r.acao]: r.conf ?? 0.9 } } };
       for (const [param, valor] of Object.entries(r.args ?? {})) answers[`arg_${r.acao}_${param}`] = { choice: valor, confidence: r.confArgs ?? 0.9 };
       if (r.mais !== undefined) answers.mais = { choice: r.mais, confidence: r.confMais ?? 0.9 };
+      answers.manda_agora = { noul: 0.95 };
       return { answers, ms: 3 };
     },
   };

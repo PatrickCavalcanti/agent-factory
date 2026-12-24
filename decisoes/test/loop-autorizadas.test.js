@@ -1,15 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { rodarLoop, PISO_ESCRITA } from '../src/loop/index.js';
+import { rodarLoop, PISO_ESCRITA, PISO_MANDA_AGORA } from '../src/loop/index.js';
 import { perguntasDoPasso } from '../src/loop/passo.js';
 
 const luz = { nome: 'autorizada_a1', descricao: 'ligar luz do escritório', capacidade: 'mcp-ha', autorizada: { id: 'a1', args: { area: 'escritório' } }, params: async () => [] };
 const leitura = { nome: 'task_listar', descricao: 'lista', capacidade: 'tarefas', params: async () => [] };
-function clienteQue(acao, conf, probs) {
+function clienteQue(acao, conf, probs, mandaAgora = { noul: 0.95 }) {
   const chamadas = [];
   return { chamadas, async decidir({ state, questions }) {
     chamadas.push({ state, questions });
-    return { answers: { acao: { choice: chamadas.length === 1 ? acao : 'pronto', confidence: conf, probabilities: probs ?? { [acao]: conf } }, mais: { choice: 'nao', confidence: 0.99 } }, ms: 3 };
+    return { answers: { acao: { choice: chamadas.length === 1 ? acao : 'pronto', confidence: conf, probabilities: probs ?? { [acao]: conf } }, mais: { choice: 'nao', confidence: 0.99 }, ...(mandaAgora ? { manda_agora: mandaAgora } : {}) }, ms: 3 };
   } };
 }
 const base = { candidatas: [], comArgs: [], rastro: [] };
@@ -60,4 +60,47 @@ test('soma de probabilidades não promove ação autorizada abaixo do corte de a
   const r = await rodarLoop({ pergunta: 'Liga a luz.', espaco: { funcoes: [luz, leitura], candidatas: [] }, cortes: { acao: 0.8, escrita: 0.5 }, cliente: clienteQue(luz.nome, 0.55, { [luz.nome]: 0.55, [leitura.nome]: 0.4 }), executar: async fn => { chamadas.push(fn.nome); return '{}'; } });
   assert.deepEqual(chamadas, []);
   assert.equal(r.estado, 'pronto');
+});
+
+test('com ação autorizada, nenhum texto manda escolher `pronto` para toda escrita; sem ela, o texto é o de sempre', () => {
+  const com = perguntasDoPasso({ ...base, funcoes: [luz] }).acao;
+  const sem = perguntasDoPasso({ ...base, funcoes: [leitura] }).acao;
+  assert.match(com.criteria.pronto, /escrita que nenhuma opção AUTORIZADA faz/);
+  assert.match(com.instructions, /escrita \(criar, editar, apagar\) que nenhuma opção AUTORIZADA faz/);
+  assert.match(JSON.stringify(sem), /é uma ação de escrita \(criar, editar, apagar\), ou/);
+  assert.match(sem.criteria.pronto, /é pedido de escrita, ou/);
+});
+
+test('ação autorizada não gasta vaga das funções que recebem perguntas de argumento', async () => {
+  const opcao = { nome: 'p', obrigatoria: false, opcoes: [{ valor: 'x' }] };
+  const leituras = ['l1', 'l2', 'l3'].map((nome) => ({ nome, descricao: nome, capacidade: 'c', params: async () => [opcao] }));
+  const autorizadas = ['a1', 'a2', 'a3'].map((id) => ({ ...luz, nome: `autorizada_${id}`, autorizada: { id, args: {} } }));
+  const cliente = clienteQue('pronto', 0.95);
+  await rodarLoop({ pergunta: 'minhas tarefas', espaco: { funcoes: [...autorizadas, ...leituras], candidatas: [] }, cliente, executar: async () => '{}' });
+  assert.deepEqual(Object.keys(cliente.chamadas[0].questions).filter((k) => k.startsWith('arg_')), ['arg_l1_p', 'arg_l2_p', 'arg_l3_p']);
+});
+
+test('a conferência do pedido só é perguntada quando há ação autorizada', () => {
+  const q = perguntasDoPasso({ ...base, funcoes: [luz, leitura] });
+  assert.match(JSON.stringify(q.manda_agora), /ligar luz do escritório/);
+  assert.doesNotMatch(JSON.stringify(q.manda_agora), /task_listar|"lista"/);
+  assert.equal('manda_agora' in perguntasDoPasso({ ...base, funcoes: [leitura] }), false);
+});
+
+test('ação escolhida com certeza, mas o pedido sozinho não a manda fazer: não executa e vai para o modelo', async () => {
+  assert.equal(PISO_MANDA_AGORA, 0.5);
+  for (const resposta of [{ noul: 0.32 }, { noul: Number.NaN }, { noul: 1.7 }, { noul: '0.9' }, null]) {
+    const chamadas = [];
+    const r = await rodarLoop({ pergunta: 'ok', espaco: { funcoes: [luz], candidatas: [] }, cliente: clienteQue(luz.nome, 0.95, undefined, resposta), executar: async (fn) => { chamadas.push(fn.nome); return '{}'; } });
+    assert.deepEqual(chamadas, [], JSON.stringify(resposta));
+    assert.equal(r.estado, 'pronto');
+    assert.deepEqual(r.paraOModelo, [{ nome: luz.nome, capacidade: luz.capacidade }]);
+    assert.equal(r.passos[0].semOrdemNoPedido, true);
+  }
+});
+
+test('leitura não depende da conferência do pedido', async () => {
+  const chamadas = [];
+  await rodarLoop({ pergunta: 'minhas tarefas', espaco: { funcoes: [luz, leitura], candidatas: [] }, cliente: clienteQue(leitura.nome, 0.9, undefined, { noul: 0.05 }), executar: async (fn) => { chamadas.push(fn.nome); return '[]'; } });
+  assert.deepEqual(chamadas, [leitura.nome]);
 });

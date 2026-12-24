@@ -280,7 +280,10 @@ export function espacoDoLoop({ capacidades, carregadas, candidatas, paramsDe, au
   for (const id of candidatas) {
     if (noTurno.has(id)) continue;
     const cap = porId.get(id);
-    if (cap && ((cap.tools ?? []).some((t) => t.effect === 'read') || acoesAutorizadas(cap, autorizacoes).length > 0)) listaCandidatas.push({ id, descricao: cap.descricao });
+    if (!cap) continue;
+    // A ação autorizada não espera o carregamento: `carregar_<capacidade>` não diz que ela existe, e o decisor escolhia `pronto`.
+    funcoes.push(...acoesAutorizadas(cap, autorizacoes));
+    if ((cap.tools ?? []).some((t) => t.effect === 'read')) listaCandidatas.push({ id, descricao: cap.descricao });
   }
   return {
     funcoes: [...funcoes.filter((f) => f.autorizada), ...ordenarPorScore(funcoes.filter((f) => !f.autorizada), scoresPorRef)],

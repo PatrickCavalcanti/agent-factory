@@ -44,6 +44,9 @@ export const CORTE_ACAO_PADRAO = 0.4;
 export const PISO_EXECUCAO = 0.4;
 // Escrita autorizada exige maior confiança; configurável por cortes.escrita.
 export const PISO_ESCRITA = 0.7;
+// Segunda trava da escrita autorizada: a resposta de `manda_agora` (passo.js), que julga só o texto do pedido. Medido com o
+// decisor real em 24/12: ordens de verdade ficaram em 0,71 ou mais; "ok", "mais uma vez" e "anota aí: …", em 0,32 ou menos.
+export const PISO_MANDA_AGORA = 0.5;
 // Melhoria 1 (sessão 2026-09-23): corte de confiança de `mais` para o loop encerrar SEM chamar
 // o Jev de novo (ver `MAIS_NAO` em passo.js e o uso logo abaixo). Errar para EXECUTAR de mais
 // custa um passo (~400-500ms, dentro do orçamento); errar para ENCERRAR de menos custa um turno
@@ -510,7 +513,8 @@ export async function rodarLoop({ pergunta, contexto = null, espaco, cliente, ex
       ];
       // `soOModeloPreenche`: funções que já se mostraram com obrigatório sem opção — não disputam
       // vaga de K de novo (seguem oferecidas em `acao`, ver o laço de `comArgs`, abaixo).
-      const candidatosParaK = ordemParaK.filter((nome) => !soOModeloPreenche.has(nome) && funcoes.some((f) => f.nome === nome));
+      // Ação autorizada também não: os argumentos dela são fixos, não há o que perguntar.
+      const candidatosParaK = ordemParaK.filter((nome) => !soOModeloPreenche.has(nome) && funcoes.some((f) => f.nome === nome && !f.autorizada));
       // Registro para o tracer (`espacoOferecido.prioridadeConsultasAnteriores` abaixo): quais
       // funções do turno anterior de fato disputaram vaga de K neste passo (ainda no espaço,
       // ainda sem sucesso neste turno) — não muda a ordenação por si só, só documenta a origem.
@@ -691,6 +695,7 @@ export async function rodarLoop({ pergunta, contexto = null, espaco, cliente, ex
         ...(lido.argsAbaixoDoPiso?.length ? { argsAbaixoDoPiso: lido.argsAbaixoDoPiso } : {}),
         probabilidades: lido.probabilidades, ms: meta.ms,
         ...(n === 1 && intencaoSegura.length ? { intencaoVale: lido.intencaoVale } : {}),
+        ...(funcoesOferecidas.some((f) => f.autorizada) ? { mandaAgora: lido.mandaAgora } : {}),
         // Instrumentação completa (2026-09-23): espaço oferecido + a chamada bruta ao Jev deste
         // passo — o host (fábrica) decide se preserva ou descarta em modo `resumo`
         // (`IGRIS_TRACE_FABRICA`); o motor sempre captura (são referências, não cópias
@@ -778,6 +783,11 @@ export async function rodarLoop({ pergunta, contexto = null, espaco, cliente, ex
       if (lido.confiancaAcao < pisoDaFuncao) {
         registro.abaixoDoPiso = true;
         return fim('pronto', `confiança abaixo do piso de ${fn.autorizada ? 'escrita' : 'execução'} (${lido.confiancaAcao.toFixed(2)} < ${pisoDaFuncao}): ${fn.nome}`, { paraOModelo: [{ nome: fn.nome, capacidade: fn.capacidade }] });
+      }
+      // Sem resposta (`null`) conta como não: na dúvida a escrita não sai sozinha, vai para o modelo decidir.
+      if (fn.autorizada && !(lido.mandaAgora >= PISO_MANDA_AGORA)) {
+        registro.semOrdemNoPedido = true;
+        return fim('pronto', `o texto do pedido não manda fazer agora (${lido.mandaAgora === null ? 'sem resposta' : lido.mandaAgora.toFixed(2)} < ${PISO_MANDA_AGORA}): ${fn.nome}`, { paraOModelo: [{ nome: fn.nome, capacidade: fn.capacidade }] });
       }
       // Correção (revisão do conjunto, 24/09): irmão do bug de "obrigatório sem opção"
       // (caminho (a), acima) — aqui o parâmetro TEM opção (foi perguntado em `comArgs`), mas a

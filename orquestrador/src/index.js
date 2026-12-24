@@ -4455,8 +4455,13 @@ export function criarOrquestrador(config) {
         for (const ref of refsIntencao) refsComManualDoLoop.add(ref);
         const providersJaCarregados = new Set(prepared.discoverResult.providers?.load ?? []);
         const refsJaHidratadas = new Set(prepared.discoverResult.tools?.hydrate ?? []);
+        // Ação autorizada de capacidade só candidata roda sem passar por `carregar_*`. A capacidade dela entra no turno do
+        // mesmo jeito, qualquer que seja o desfecho: é com ela que o modelo confere, corrige ou tenta de novo.
+        const capacidadesDasAcoes = [...(saidaDoLoop.rastro ?? []), ...(saidaDoLoop.paraOModelo ?? [])]
+          .filter((item) => autorizadasDoLoop.has(item?.fn ?? item?.nome))
+          .map((item) => item.capacidade);
         const providersParaPromover = new Set(
-          [...promocoesSkills, ...carregadasPeloJev, ...refsIntencao.map((r) => r.split('/')[0])].filter((id) => !providersJaCarregados.has(id)),
+          [...promocoesSkills, ...carregadasPeloJev, ...capacidadesDasAcoes, ...refsIntencao.map((r) => r.split('/')[0])].filter((id) => !providersJaCarregados.has(id)),
         );
         const refsParaPromover = new Set(
           [...usadas].filter((ref) => !refsJaHidratadas.has(ref)),
