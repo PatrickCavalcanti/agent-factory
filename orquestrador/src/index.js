@@ -5524,7 +5524,8 @@ export function criarOrquestrador(config) {
       try {
         // A fila do genos abre na chamada de start (síncrono): a porta do ctx é
         // ligada logo depois, e o que ela guardou entra na primeira iteração.
-        const inicio = orchestrator.start({ runId });
+        // Cancelado durante a preparação: não há o que iniciar. Não depende do genos, que até a 0.3.14 perdia esse cancelamento.
+        const inicio = entrada.abortSignal?.aborted ? Promise.resolve({ type: 'cancelled', runId }) : orchestrator.start({ runId });
         if (typeof ctx.registrarAlvoDeMensagem === 'function') {
           ctx.registrarAlvoDeMensagem((m) => {
             const r = orchestrator.enqueueUserMessage(runId, {
