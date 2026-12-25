@@ -283,6 +283,7 @@ Esses o Igris já roda. O resto (`git log v0.1.1..HEAD --oneline`):
 | `0.4.5` | — | Escrita do loop que pode ter executado sai como efeito desconhecido; o sinal do loop chega ao handler. | **Sim**: §14 |
 | `0.4.6` | — | Só exemplos, comentários e documentos. Nenhum código mudou. | Não |
 | `0.4.7` | — | Ação autorizada do loop que passa da espera pode terminar em segundo plano. | Só ao ligar: §15 |
+| `0.4.8` | — | Cancelar na preparação vale; a ação autorizada passa por uma conferência do pedido. | **Sim**: §16 |
 
 Detalhe de cada versão em `CHANGELOG.md`. Os commits de documentação (`e599c8b`, `042d8ad`, `a505950`) não mudam código.
 
@@ -541,3 +542,10 @@ O que o Igris precisa fazer para ligar:
 - **Pôr teto próprio.** Handler que nunca responde não gera desfecho.
 - **`autorizacoes[].esperaMs`** é opcional; o host valida a faixa.
 - Peers: não mudaram.
+
+## 16. De `0.4.7` para `0.4.8`: cancelar na preparação e conferência da ação autorizada
+
+- **Subir o `genos-orchestrator` para `0.3.15`** junto (peer `^0.3.15`).
+- **Decisor falso em teste** precisa responder `manda_agora: { noul: 0.95 }` e `pede_a_mais: { noul: 0.1 }`, e o texto do
+  pedido precisa citar a coisa do rótulo. Senão a ação autorizada não roda.
+- Nenhuma mudança de código no host.

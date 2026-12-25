@@ -3,7 +3,7 @@
 Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versões por tag `vX.Y.Z`,
 consumidas por `git+https://github.com./PatrickCavalcanti/agent-factory.git#semver:^X.Y.Z`.
 
-## [Não publicado]
+## [0.4.8] — 2026-12-24
 
 ### Corrigido
 
@@ -14,14 +14,14 @@ consumidas por `git+https://github.com./PatrickCavalcanti/agent-factory.git#semv
 
 ### Mudado
 
+- **`peerDependencies`: `genos-orchestrator` `^0.3.15`** (era `^0.3.12`). É ela que obedece ao cancelamento pedido antes do início.
 - **Conferência da escrita autorizada**: com ação autorizada entre as opções, a chamada ao decisor leva mais duas notas de 0 a
   1, sobre o texto do pedido sozinho. `manda_agora`: abaixo de `PISO_MANDA_AGORA` (0,5) a ação não roda. `pede_a_mais`: acima
   de `TETO_PEDE_A_MAIS` (0,45) o pedido traz detalhe que os argumentos fixos perderiam, e ela também não roda. A confiança
   da ação e as duas notas, multiplicadas, precisam ainda dar `PISO_CONJUNTO_ESCRITA` (0,46). Por isso `cortes.escrita`
-  abaixo de 0,46 deixa de ter efeito. E o pedido precisa falar da coisa que o rótulo
-  nomeia, conferido no texto, sem modelo: "cria uma nota" não roda "criar nota do dia", e "liga a tomada da bancada" não roda
-  "ligar a luz da bancada". "Liga a luz" continua rodando "ligar luz do escritório". Em qualquer desses casos, ou sem resposta, a ação vai para o
-  modelo (`naoDizORotulo`, `semOrdemNoPedido`, `pedidoTrazMais` ou `notaConjuntaBaixa` no passo). **O texto do pedido em
+  abaixo de 0,46 deixa de ter efeito. E o pedido precisa falar da coisa que o rótulo nomeia, conferido no texto, sem modelo: "cria uma nota" não roda "criar nota do dia", e "liga a tomada da bancada" não roda
+  "ligar a luz da bancada". "Liga a luz" continua rodando "ligar luz do escritório". Em qualquer desses casos, ou sem
+  resposta, a ação vai para o modelo (`naoDizORotulo`, `semOrdemNoPedido`, `pedidoTrazMais` ou `notaConjuntaBaixa` no passo). **O texto do pedido em
   teste do host precisa citar a coisa do rótulo**. **Dublê de decisor em teste do
   host precisa responder `manda_agora: { noul: 0.95 }` e `pede_a_mais: { noul: 0.1 }`** para a ação rodar.
 - Por isso, "tenta de novo" e "sim" seguem pelo modelo, não pelo caminho rápido; pedidos com mais de uma parte, em geral, também.

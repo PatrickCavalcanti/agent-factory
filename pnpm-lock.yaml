@@ -16,8 +16,8 @@ importers:
         specifier: git+https://github.com./PatrickCavalcanti/kairos.git#semver:^0.841.261103
         version: git+https://github.com./PatrickCavalcanti/kairos.git#66bfa30891581a57589bb4c2f3f68faa23e621be
       genos-orchestrator:
-        specifier: git+https://github.com./PatrickCavalcanti/genos-orchestrator.git#semver:^0.3.13
-        version: git+https://github.com./PatrickCavalcanti/genos-orchestrator.git#1cabdba12f3894ef2c04e64c46e954620b0ef941
+        specifier: git+https://github.com./PatrickCavalcanti/genos-orchestrator.git#semver:^0.3.15
+        version: git+https://github.com./PatrickCavalcanti/genos-orchestrator.git#2d6df2660e2ed49ae119f3c4b353c31284a81185
 
 packages:
 
@@ -30,9 +30,9 @@ packages:
     resolution: {integrity: sha512-lMkyes8iHrG+mk6WH7X70MdCLI2RS0FwNBY1PyQ8UemaijE2m5mv5A0Niy3HtbYTFrgkUEQjFMXmSAk2hQDuPQ==}
     engines: {node: '>=8.0.0'}
 
-  genos-orchestrator@git+https://github.com./PatrickCavalcanti/genos-orchestrator.git#1cabdba12f3894ef2c04e64c46e954620b0ef941:
-    resolution: {commit: 1cabdba12f3894ef2c04e64c46e954620b0ef941, repo: https://github.com./PatrickCavalcanti/genos-orchestrator.git, type: git}
-    version: 0.3.13
+  genos-orchestrator@git+https://github.com./PatrickCavalcanti/genos-orchestrator.git#2d6df2660e2ed49ae119f3c4b353c31284a81185:
+    resolution: {commit: 2d6df2660e2ed49ae119f3c4b353c31284a81185, repo: https://github.com./PatrickCavalcanti/genos-orchestrator.git, type: git}
+    version: 0.3.15
     engines: {node: '>=22.0.0', pnpm: '>=10.0.0'}
 
   zod@3.25.76:
@@ -42,12 +42,12 @@ snapshots:
 
   '@okds/kairos@git+https://github.com./PatrickCavalcanti/kairos.git#66bfa30891581a57589bb4c2f3f68faa23e621be':
     dependencies:
-      genos-orchestrator: git+https://github.com./PatrickCavalcanti/genos-orchestrator.git#1cabdba12f3894ef2c04e64c46e954620b0ef941
+      genos-orchestrator: git+https://github.com./PatrickCavalcanti/genos-orchestrator.git#2d6df2660e2ed49ae119f3c4b353c31284a81185
       zod: 3.25.76
 
   '@opentelemetry/api@1.10.0': {}
 
-  genos-orchestrator@git+https://github.com./PatrickCavalcanti/genos-orchestrator.git#1cabdba12f3894ef2c04e64c46e954620b0ef941:
+  genos-orchestrator@git+https://github.com./PatrickCavalcanti/genos-orchestrator.git#2d6df2660e2ed49ae119f3c4b353c31284a81185:
     dependencies:
       '@opentelemetry/api': 1.10.0
       zod: 3.25.76
