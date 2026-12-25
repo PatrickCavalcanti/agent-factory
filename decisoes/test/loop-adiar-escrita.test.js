@@ -12,7 +12,7 @@ function clienteQue(acao) {
     passos += 1;
     return { answers: {
       acao: { choice: passos === 1 ? acao : 'pronto', confidence: 0.95, probabilities: { [acao]: 0.95 } },
-      mais: { choice: 'nao', confidence: 0.99 },
+      mais: { choice: 'nao', confidence: 0.99 }, manda_agora: { noul: 0.95 }, pede_a_mais: { noul: 0.1 },
     }, ms: 1 };
   } };
 }

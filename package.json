@@ -1,6 +1,6 @@
 {
   "name": "@okds/agent-factory",
-  "version": "0.4.7",
+  "version": "0.4.8",
   "type": "module",
   "exports": {
     ".": "./orquestrador/src/index.js",
@@ -65,11 +65,11 @@
   },
   "peerDependencies": {
     "@okds/kairos": ">=0.840.261021 <0.842.0",
-    "genos-orchestrator": "^0.3.12"
+    "genos-orchestrator": "^0.3.15"
   },
   "devDependencies": {
     "@okds/kairos": "git+https://github.com./PatrickCavalcanti/kairos.git#semver:^0.841.261103",
-    "genos-orchestrator": "git+https://github.com./PatrickCavalcanti/genos-orchestrator.git#semver:^0.3.13"
+    "genos-orchestrator": "git+https://github.com./PatrickCavalcanti/genos-orchestrator.git#semver:^0.3.15"
   },
   "dependencies": {
     "zod": "^3.25.76"

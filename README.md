@@ -41,7 +41,7 @@ catálogo do pnpm, a linha acima vai no catálogo e o `package.json` declara `"c
 
 ### Peers: kairos e genos, UMA cópia de cada
 
-`@okds/kairos` (`>=0.840.261021 <0.842.0`) e `genos-orchestrator` (`^0.3.12`) são **peerDependencies** —
+`@okds/kairos` (`>=0.840.261021 <0.842.0`) e `genos-orchestrator` (`^0.3.15`) são **peerDependencies** —
 semver, não URL git, porque o pnpm recusa URL git em peer. O consumidor declara os dois (com a URL
 git, como faz para qualquer dependência privada) **na raiz do workspace e em cada pacote que importa
 este** e `zod` vem junto como dependência normal.
@@ -196,6 +196,7 @@ não é abortada: o loop para de esperar e ela termina em segundo plano. O `roda
 | O quê | Forma |
 |---|---|
 | Ligar | existir `config.loop.aoTerminarAdiada` |
+| Quando a ação roda | O decisor a escolhe, o texto do pedido a manda fazer agora e não traz detalhe que os argumentos fixos perderiam; senão o modelo decide |
 | Tempo da ação | `autorizacoes[].esperaMs`, opcional, contado do disparo; sem ele, a sobra do prazo do loop |
 | Soltou | `aoChamada({ fase: 'adiada', adiadaId, id, nome, ref, args, origem: 'jev', autorizacaoId })`, no lugar do `fim` |
 | Terminou | `aoTerminarAdiada({ adiadaId, nome, ref, args, origem: 'jev', autorizacaoId, ok, resultado, erro?, efeitoDesconhecido? })` |

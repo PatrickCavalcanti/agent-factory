@@ -28,19 +28,41 @@ const INSTRUCAO_CONVERSA = 'Se "conversa" vier no estado, use-a só para entende
 // pelo texto de `acao` (aqui) e pelo texto de cada `arg_*` (mais abaixo) — sem repetir o
 // parágrafo inteiro duas vezes.
 const INSTRUCAO_CONSULTAS_ANTERIORES = 'Se "consultasAnteriores" vier no estado, é a lista de consultas de turnos anteriores (função + argumentos usados, sem o resultado) — use-a para saber o que já foi perguntado antes e herdar argumento omitido numa continuação curta (ex.: "e a da OKDS?" reusa o período da consulta anterior, só trocando o calendário). Isso NUNCA é resposta pronta: um pedido que troca um valor já consultado (status, período, calendário, lista) por outro — ex.: "e as concluídas?" depois de ver as pendentes — pede uma consulta NOVA com o valor trocado, nunca `pronto`; isso não vale para pedido de escrita nem confirmação de uma ação já descrita, mesmo que cite um valor de filtro.';
+const ESCRITA = 'é uma ação de escrita (criar, editar, apagar)';
 const INSTRUCOES_ACAO = 'Você prepara dados para um assistente responder o pedido do usuário. '
   + 'Escolha a função de leitura cujo RESULTADO traz a informação que o pedido quer, e que ainda não está no rastro. '
   + 'Funções de diagnóstico ou de listagem auxiliar (conexão, lista de listas, lista de calendários) só quando o próprio pedido for sobre elas. '
   + 'Escolha `carregar_<capacidade>` quando a informação estiver numa capacidade ainda não carregada. '
-  + 'Escolha `pronto` quando nenhuma consulta ajuda: o pedido é conversa, é uma ação de escrita (criar, editar, apagar), ou o RASTRO DESTE TURNO já contém a resposta — "conversa" e "consultasAnteriores" nunca contam sozinhos como resposta já dada, só servem para herdar valor omitido. '
+  + 'Escolha `pronto` quando nenhuma consulta ajuda: o pedido é conversa, ' + ESCRITA + ', ou o RASTRO DESTE TURNO já contém a resposta — "conversa" e "consultasAnteriores" nunca contam sozinhos como resposta já dada, só servem para herdar valor omitido. '
   + INSTRUCAO_CONVERSA + ' ' + INSTRUCAO_CONSULTAS_ANTERIORES;
 const DESC_ACAO_PRONTO = 'Nenhuma consulta ajuda agora: é conversa, é pedido de escrita, ou o rastro DESTE TURNO já tem a resposta.';
+// Com ação autorizada entre as opções, "escrita = pronto" valendo para tudo contradizia a exceção: o voto se dividia.
+const SEM_AUTORIZADA = ' que nenhuma opção AUTORIZADA faz';
+const INSTRUCOES_ACAO_COM_AUTORIZADAS = INSTRUCOES_ACAO.replace(ESCRITA, ESCRITA + SEM_AUTORIZADA);
+const DESC_ACAO_PRONTO_COM_AUTORIZADAS = DESC_ACAO_PRONTO.replace('é pedido de escrita', `é pedido de escrita${SEM_AUTORIZADA}`);
 const DESC_ACAO_BLOQUEADO = 'O pedido quer uma informação que nenhuma das funções traz.';
 
 // Spec 2026-10-10 §4.1: memórias orientam a escolha, só entre funções e valores das opções.
 const INSTRUCAO_MEMORIAS = 'Se "contexto" vier no estado, são memórias do usuário aplicáveis a este pedido; quando uma delas indica a chamada para este pedido, escolha essa função (e só valores que estejam entre as opções) — a memória orienta a escolha, nunca cria função ou valor que não esteja nas opções.';
 
-const INSTRUCAO_AUTORIZADAS = 'Opções marcadas AUTORIZADA são ações de escrita que o dono já autorizou, com argumentos fixos: isto é exceção à regra de escolher `pronto` para escrita. Escolha uma delas somente quando o pedido do usuário pede exatamente aquela ação; nunca por semelhança vaga, e nunca para um pedido que não a pede.';
+// Medido em 24/12: logo depois de pré-carregar a ação no mesmo chat, a versão com a lista do que NÃO pede a ação derrubava
+// a confiança para 0,48-0,64 (abaixo do piso). Aqui fica só a escolha; o que barra são as conferências de
+// `rodar-loop.js` (`manda_agora`, `pede_a_mais`, as três notas juntas e o rótulo no texto do pedido).
+const INSTRUCAO_AUTORIZADAS = 'Opções marcadas AUTORIZADA são ações de escrita que o dono já autorizou, com argumentos fixos: isto é exceção à regra de escolher `pronto` para escrita. '
+  + 'Escolha a AUTORIZADA sempre que o pedido atual mandar fazer agora a ação do rótulo, mesmo que "conversa" a mostre já feita, em andamento ou pré-carregada (pré-carregar só a deixou pronta, não a executou). '
+  + 'Nunca a escolha por semelhança vaga, quando o pedido só fala da ação, muda o tempo de espera dela, pede o contrário, outro alvo ou outro momento.';
+
+// Conferência da ação autorizada, na MESMA chamada: `acao` escolhe olhando a conversa inteira e, logo depois de uma ação
+// feita, um "ok" ou "mais uma vez" bastava para escolhê-la de novo. A pergunta manda olhar só o
+// texto do pedido; a conversa vai na mesma chamada e ainda pesa um pouco, por isso há também a conferência sem modelo.
+const INSTRUCAO_MANDA_AGORA = 'Olhe só o texto de "pedido", como se não houvesse conversa anterior. Ele é uma ordem para o assistente fazer agora uma das ações da lista abaixo, dizendo nele mesmo qual é? '
+  + 'Responda alto quando é uma ordem direta para fazer agora, também quando é para fazer outra vez ("de novo", "mais uma"). '
+  + 'Responda baixo quando o texto não diz qual é a ação ("ok", "sim", "de novo?"), só fala dela, pergunta, nega, muda o tempo de espera, põe condição ou horário, manda anotar, lembrar ou avisar alguém dela, ou pede algo além do que a lista diz. Ações: ';
+
+// A outra metade da conferência: os argumentos da ação são fixos, então tudo que o pedido trouxer a mais se perderia.
+const INSTRUCAO_PEDE_A_MAIS = 'Olhe só o texto de "pedido", como se não houvesse conversa anterior. As ações da lista abaixo são botões prontos: fazem só o que o rótulo diz, sem receber nenhum detalhe. '
+  + 'O texto de "pedido" traz algum detalhe do que deve ser feito que o botão deixaria de fora: um conteúdo ou itens para escrever, um assunto, uma pessoa, uma data, um valor, uma cor, um lugar ou um título que o rótulo não tem? Conta também a palavra que só completa a frase do rótulo (o rótulo diz "cheguei", o pedido diz "cheguei em casa" ou "cheguei bem"), e a coisa do mesmo tipo com outro nome (o rótulo diz "relatório de vendas", o pedido diz "relatório de férias"). '
+  + 'Responda alto quando algum detalhe do pedido se perderia ao apertar o botão. Responda baixo quando o pedido só dá a ordem, mesmo com cumprimento, "por favor", o motivo, "de novo" ou "agora". Botões: ';
 
 // Spec 2026-10-10 §4.1: a instrução de memória também vale nas perguntas de argumento (a memória costuma trazer o
 // valor, ex.: a área do dispositivo), sempre restrita às opções.
@@ -173,16 +195,22 @@ export function perguntasDoPasso({ funcoes, candidatas, comArgs, rastro = [], te
     criteria[f.nome] = f.autorizada ? `AUTORIZADA — ${base}` : (sufixo ? `${base} ${sufixo}` : base);
   }
   for (const c of candidatas) criteria[`${PREFIXO_CARREGAR}${c.id}`] = `Carregar a capacidade ${c.id}${c.descricao ? `: ${c.descricao}` : ''}`;
-  criteria[ACAO_PRONTO] = DESC_ACAO_PRONTO;
+  const temAutorizadas = funcoes.some((f) => f.autorizada);
+  criteria[ACAO_PRONTO] = temAutorizadas ? DESC_ACAO_PRONTO_COM_AUTORIZADAS : DESC_ACAO_PRONTO;
   criteria[ACAO_BLOQUEADO] = DESC_ACAO_BLOQUEADO;
   // Melhoria 1: `mais` entra em toda chamada, junto de `acao` — 2 perguntas de base agora
   // (antes 1) antes das `arg_*` das K funções; o teto de `TETO_PERGUNTAS` abaixo já conta a
   // partir daqui, então uma função com muitos parâmetros perde 1 opção de argumento a menos
   // pelo mesmo teto — folga que sobra com K=3 (spec §3.2).
-  const temAutorizadas = funcoes.some((f) => f.autorizada);
-  const instrucaoAcao = [INSTRUCOES_ACAO, temMemorias && INSTRUCAO_MEMORIAS, temAutorizadas && INSTRUCAO_AUTORIZADAS].filter(Boolean).join(' ');
+  const instrucaoAcao = [temAutorizadas ? INSTRUCOES_ACAO_COM_AUTORIZADAS : INSTRUCOES_ACAO, temMemorias && INSTRUCAO_MEMORIAS, temAutorizadas && INSTRUCAO_AUTORIZADAS].filter(Boolean).join(' ');
   const questions = { acao: choice(instrucaoAcao, criteria), mais: choice(instrucoesMais(rastro), CRITERIOS_MAIS) };
   let total = 2;
+  if (temAutorizadas) {
+    const acoes = `${funcoes.filter((f) => f.autorizada).map((f) => f.descricao || f.nome).join('; ')}.`;
+    questions.manda_agora = noul(INSTRUCAO_MANDA_AGORA + acoes);
+    questions.pede_a_mais = noul(INSTRUCAO_PEDE_A_MAIS + acoes);
+    total += 2;
+  }
   if (Array.isArray(intencao) && intencao.length) {
     questions.intencao_vale = noul(instrucaoIntencao(intencao));
     total += 1;
@@ -300,13 +328,17 @@ export function lerPasso(answers, { comArgs, herdados = {}, pisoExecucao = 0 }) 
   const m = answers?.mais;
   const mais = typeof m?.choice === 'string' ? m.choice : null;
   const confiancaMais = confValida(m?.confidence);
+  const ma = answers?.manda_agora;
+  const mandaAgora = typeof ma?.noul === 'number' && ma.noul >= 0 && ma.noul <= 1 ? ma.noul : null;
+  const pm = answers?.pede_a_mais;
+  const pedeAMais = typeof pm?.noul === 'number' && pm.noul >= 0 && pm.noul <= 1 ? pm.noul : null;
   const iv = answers?.intencao_vale;
   const intencaoVale = typeof iv?.noul === 'number' && Number.isFinite(iv.noul) ? iv.noul : null;
   const alvo = comArgs.find((f) => f.nome === acao);
   if (!alvo) {
     return {
       acao, confianca: confAcao, confiancaAcao: confAcao, args: null, argsOmitidos: [], probabilidades,
-      foraDasK: true, faltaObrigatoria: false, foraDaLista: [], argsAbaixoDoPiso: [], mais, confiancaMais, intencaoVale,
+      foraDasK: true, faltaObrigatoria: false, foraDaLista: [], argsAbaixoDoPiso: [], mais, confiancaMais, intencaoVale, mandaAgora, pedeAMais,
     };
   }
   const args = {};
@@ -353,6 +385,6 @@ export function lerPasso(answers, { comArgs, herdados = {}, pisoExecucao = 0 }) 
   }
   return {
     acao, confianca, confiancaAcao: confAcao, args: faltaObrigatoria || foraDaLista.length ? null : args, argsOmitidos, probabilidades,
-    foraDasK: false, faltaObrigatoria, foraDaLista, argsAbaixoDoPiso, mais, confiancaMais, intencaoVale,
+    foraDasK: false, faltaObrigatoria, foraDaLista, argsAbaixoDoPiso, mais, confiancaMais, intencaoVale, mandaAgora, pedeAMais,
   };
 }

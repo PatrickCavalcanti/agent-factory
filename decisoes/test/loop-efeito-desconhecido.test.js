@@ -26,7 +26,7 @@ function clienteQue(acao, conf) {
       return {
         answers: {
           acao: { choice: chamadas.length === 1 ? acao : 'pronto', confidence: conf, probabilities: { [acao]: conf } },
-          mais: { choice: 'nao', confidence: 0.99 },
+          mais: { choice: 'nao', confidence: 0.99 }, manda_agora: { noul: 0.95 }, pede_a_mais: { noul: 0.1 },
         },
         ms: 3,
       };

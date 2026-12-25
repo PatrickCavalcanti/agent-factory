@@ -4312,7 +4312,10 @@ export function criarOrquestrador(config) {
               let r;
               let motivo;
               let lancou = false;
-              try {
+              // Última conferência antes do efeito: o cancelamento pode ter chegado no próprio aviso de início.
+              const naoComecou = Boolean(signal?.aborted);
+              if (naoComecou) motivo = 'cancelado antes de começar';
+              else try {
                 // O sinal do loop (turno + prazo) vale sobre o que o `ctx` trouxer: é ele que diz para parar ESTA chamada.
                 r = await fn.tool.handler(argsReais, { ...ctxDaFerramenta, ...ctx, ...(signal ? { signal, abortSignal: signal } : {}) });
                 // I1 (revisão de qualidade da Fase 3): `criarHandlerDePower` NUNCA lança — todo
@@ -4325,7 +4328,7 @@ export function criarOrquestrador(config) {
                 lancou = true;
                 motivo = String(erro?.message || erro) || 'erro sem mensagem';
               }
-              const efeito = motivo ? efeitoDaFalha({ lancou, resultado: r }) : null;
+              const efeito = naoComecou ? 'nao_ocorreu' : motivo ? efeitoDaFalha({ lancou, resultado: r }) : null;
               // Escrita que pode ter executado: o host e o registro do turno leem isso, não "falhou".
               const falha = !motivo ? {}
                 : autorizada && efeito === 'desconhecido' ? { erro: `efeito desconhecido — ${motivo}`, efeitoDesconhecido: true }
@@ -4455,8 +4458,13 @@ export function criarOrquestrador(config) {
         for (const ref of refsIntencao) refsComManualDoLoop.add(ref);
         const providersJaCarregados = new Set(prepared.discoverResult.providers?.load ?? []);
         const refsJaHidratadas = new Set(prepared.discoverResult.tools?.hydrate ?? []);
+        // Ação autorizada de capacidade só candidata roda sem passar por `carregar_*`. A capacidade dela entra no turno do
+        // mesmo jeito, qualquer que seja o desfecho: é com ela que o modelo confere, corrige ou tenta de novo.
+        const capacidadesDasAcoes = [...(saidaDoLoop.rastro ?? []), ...(saidaDoLoop.paraOModelo ?? [])]
+          .filter((item) => autorizadasDoLoop.has(item?.fn ?? item?.nome))
+          .map((item) => item.capacidade);
         const providersParaPromover = new Set(
-          [...promocoesSkills, ...carregadasPeloJev, ...refsIntencao.map((r) => r.split('/')[0])].filter((id) => !providersJaCarregados.has(id)),
+          [...promocoesSkills, ...carregadasPeloJev, ...capacidadesDasAcoes, ...refsIntencao.map((r) => r.split('/')[0])].filter((id) => !providersJaCarregados.has(id)),
         );
         const refsParaPromover = new Set(
           [...usadas].filter((ref) => !refsJaHidratadas.has(ref)),
@@ -5524,7 +5532,8 @@ export function criarOrquestrador(config) {
       try {
         // A fila do genos abre na chamada de start (síncrono): a porta do ctx é
         // ligada logo depois, e o que ela guardou entra na primeira iteração.
-        const inicio = orchestrator.start({ runId });
+        // Cancelado durante a preparação: não há o que iniciar. Não depende do genos, que até a 0.3.14 perdia esse cancelamento.
+        const inicio = entrada.abortSignal?.aborted ? Promise.resolve({ type: 'cancelled', runId }) : orchestrator.start({ runId });
         if (typeof ctx.registrarAlvoDeMensagem === 'function') {
           ctx.registrarAlvoDeMensagem((m) => {
             const r = orchestrator.enqueueUserMessage(runId, {

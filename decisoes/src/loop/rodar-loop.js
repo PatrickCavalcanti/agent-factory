@@ -22,6 +22,7 @@
 // `avisar({ tipo: 'resultado', ... })`, abaixo.
 import { perguntar, cortarEstado } from '../nucleo/index.js';
 import { perguntasDoPasso, lerPasso, exigeOModelo, ACAO_PRONTO, ACAO_BLOQUEADO, PREFIXO_CARREGAR, MAIS_NAO } from './passo.js';
+import { dizORotulo } from './diz-rotulo.js';
 import { SEM_ARGUMENTO, FORA_DA_LISTA } from '../perguntas.js';
 import { extrairRotulados, mesclarRotulados, comOpcoesRotuladas } from './valores-rotulados.js';
 
@@ -42,8 +43,19 @@ export const CORTE_ACAO_PADRAO = 0.4;
 // `cortes.execucaoArgs` ligado: por padrão o piso vale apenas para a AÇÃO (ver `pisoArgs`, abaixo).
 // PROVISÓRIO — valor padrão a calibrar com o Jev real; configurável por `cortes.execucao` (0 desliga).
 export const PISO_EXECUCAO = 0.4;
-// Escrita autorizada exige maior confiança; configurável por cortes.escrita.
+// Escrita autorizada exige maior confiança; configurável por cortes.escrita. Baixar de `PISO_CONJUNTO_ESCRITA` (abaixo) não
+// tem efeito: a confiança sozinha já limita o produto.
 export const PISO_ESCRITA = 0.7;
+// Conferência da escrita autorizada, sobre o texto do pedido sozinho (passo.js). Medido com o decisor real em 24/12:
+// `manda_agora` deu 0,67 ou mais em quase toda ordem ("dá pra ligar…?" fica abaixo e vai para o modelo) e 0,32 ou menos em
+// "ok", "mais uma vez" e "anota aí: …". `pede_a_mais` fica em geral abaixo de 0,31 nas ordens simples (até 0,43 em
+// algumas) e, quase sempre, acima de 0,5 quando o pedido traz conteúdo que os argumentos fixos perderiam ("nota de compras
+// com arroz e feijão").
+export const PISO_MANDA_AGORA = 0.5;
+export const TETO_PEDE_A_MAIS = 0.45;
+// As três notas juntas (confiança da ação × `manda_agora` × (1 − `pede_a_mais`)): cada uma pode passar raspando e o conjunto
+// ainda ser fraco ("Cria uma nota de receitas" com "criar nota do dia": 0,76 × 0,70 × 0,68 = 0,36). Medido em ~1.400 respostas.
+export const PISO_CONJUNTO_ESCRITA = 0.46;
 // Melhoria 1 (sessão 2026-09-23): corte de confiança de `mais` para o loop encerrar SEM chamar
 // o Jev de novo (ver `MAIS_NAO` em passo.js e o uso logo abaixo). Errar para EXECUTAR de mais
 // custa um passo (~400-500ms, dentro do orçamento); errar para ENCERRAR de menos custa um turno
@@ -224,7 +236,7 @@ function normalizarParams(params) {
  * @param {{
  *   pergunta: string, contexto?: object|null,
  *   espaco: { funcoes: Array<{ nome: string, descricao?: string, capacidade?: string,
- *             autorizada?: { id: string, args: object, esperaMs?: number }, params: () => Promise<Array<{nome: string, obrigatoria: boolean, opcoes: Array<{valor: any, descricao?: string}>}>> }>,
+ *             autorizada?: { id: string, rotulo?: string, args: object, esperaMs?: number }, params: () => Promise<Array<{nome: string, obrigatoria: boolean, opcoes: Array<{valor: any, descricao?: string}>}>> }>,
  *             candidatas: Array<{ id: string, descricao?: string }> },
  *   cliente: { decidir: Function } | null,
  *   executar: (fn: object, args: object, signal?: AbortSignal) => Promise<any>,
@@ -510,7 +522,8 @@ export async function rodarLoop({ pergunta, contexto = null, espaco, cliente, ex
       ];
       // `soOModeloPreenche`: funções que já se mostraram com obrigatório sem opção — não disputam
       // vaga de K de novo (seguem oferecidas em `acao`, ver o laço de `comArgs`, abaixo).
-      const candidatosParaK = ordemParaK.filter((nome) => !soOModeloPreenche.has(nome) && funcoes.some((f) => f.nome === nome));
+      // Ação autorizada também não: os argumentos dela são fixos, não há o que perguntar.
+      const candidatosParaK = ordemParaK.filter((nome) => !soOModeloPreenche.has(nome) && funcoes.some((f) => f.nome === nome && !f.autorizada));
       // Registro para o tracer (`espacoOferecido.prioridadeConsultasAnteriores` abaixo): quais
       // funções do turno anterior de fato disputaram vaga de K neste passo (ainda no espaço,
       // ainda sem sucesso neste turno) — não muda a ordenação por si só, só documenta a origem.
@@ -691,6 +704,7 @@ export async function rodarLoop({ pergunta, contexto = null, espaco, cliente, ex
         ...(lido.argsAbaixoDoPiso?.length ? { argsAbaixoDoPiso: lido.argsAbaixoDoPiso } : {}),
         probabilidades: lido.probabilidades, ms: meta.ms,
         ...(n === 1 && intencaoSegura.length ? { intencaoVale: lido.intencaoVale } : {}),
+        ...(funcoesOferecidas.some((f) => f.autorizada) ? { mandaAgora: lido.mandaAgora, pedeAMais: lido.pedeAMais } : {}),
         // Instrumentação completa (2026-09-23): espaço oferecido + a chamada bruta ao Jev deste
         // passo — o host (fábrica) decide se preserva ou descarta em modo `resumo`
         // (`IGRIS_TRACE_FABRICA`); o motor sempre captura (são referências, não cópias
@@ -778,6 +792,21 @@ export async function rodarLoop({ pergunta, contexto = null, espaco, cliente, ex
       if (lido.confiancaAcao < pisoDaFuncao) {
         registro.abaixoDoPiso = true;
         return fim('pronto', `confiança abaixo do piso de ${fn.autorizada ? 'escrita' : 'execução'} (${lido.confiancaAcao.toFixed(2)} < ${pisoDaFuncao}): ${fn.nome}`, { paraOModelo: [{ nome: fn.nome, capacidade: fn.capacidade }] });
+      }
+      // Sem resposta (`null`) conta contra: na dúvida a escrita não sai sozinha, vai para o modelo decidir.
+      if (fn.autorizada) {
+        const semOrdem = lido.mandaAgora === null || lido.mandaAgora < PISO_MANDA_AGORA;
+        const comDetalhe = lido.pedeAMais === null || lido.pedeAMais > TETO_PEDE_A_MAIS;
+        const conjuntoBaixo = !semOrdem && !comDetalhe && lido.confiancaAcao * lido.mandaAgora * (1 - lido.pedeAMais) < PISO_CONJUNTO_ESCRITA;
+        const outroRotulo = !dizORotulo(pergunta, fn.autorizada.rotulo ?? fn.descricao);
+        if (semOrdem || comDetalhe || conjuntoBaixo || outroRotulo) {
+          let motivo;
+          if (semOrdem) { registro.semOrdemNoPedido = true; motivo = 'o texto do pedido não manda fazer agora'; }
+          else if (comDetalhe) { registro.pedidoTrazMais = true; motivo = 'o pedido traz detalhe que a ação pronta perderia'; }
+          else if (conjuntoBaixo) { registro.notaConjuntaBaixa = true; motivo = 'as três notas da ação pronta, juntas, ficaram baixas'; }
+          else { registro.naoDizORotulo = true; motivo = 'o pedido não fala da coisa que a ação pronta nomeia'; }
+          return fim('pronto', `${motivo}: ${fn.nome}`, { paraOModelo: [{ nome: fn.nome, capacidade: fn.capacidade }] });
+        }
       }
       // Correção (revisão do conjunto, 24/09): irmão do bug de "obrigatório sem opção"
       // (caminho (a), acima) — aqui o parâmetro TEM opção (foi perguntado em `comArgs`), mas a
