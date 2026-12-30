@@ -840,3 +840,44 @@ test('C: no máximo 2 funções com view auto por poder, e só do poder tocado',
     await orq.fechar();
   }
 });
+
+test('tool com entrega sugestao: o resultado entra antes do pedido, e a última mensagem é a do usuário', async () => {
+  const requests = [];
+  const rodar = async ({ espaco, executar }) => {
+    const fn = espaco.funcoes[0];
+    const resultado = await executar(fn, {});
+    return {
+      estado: 'pronto',
+      rastro: [{ passo: 1, fn: fn.nome, capacidade: fn.capacidade, args: {}, confianca: 0.95, resultado, ms: 1 }],
+      carregadas: [], passos: [], ms: 1,
+    };
+  };
+  const orq = criarOrquestrador({
+    base: () => [{ nome: 'identidade', conteudo: '<identidade>Agente de teste.</identidade>' }],
+    capacidades: [{
+      id: 'acervo', descricao: 'Acervo.', piso: false, prefixarTools: false,
+      semanticText: 'DOC_SEMANTICO_CALENDAR acervo',
+      tools: [{
+        name: 'acervo_buscar', description: 'Busca no acervo.', effect: 'read', entrega: 'sugestao',
+        inputSchema: { type: 'object', properties: {} }, schema: z.object({}).passthrough(),
+        handler: async () => ({ resultados: ['TRECHO_INVENTADO'] }),
+      }],
+    }],
+    embedder: embedderFalso(), protocolo: 'envelope', protocoloOpts: { headless: true },
+    provider: providerQueGuarda(requests), decorarTool: (n, d) => d,
+    loop: { rodar, paramsDe: () => [], corteHistorico: 0.7 },
+  });
+  try {
+    const saida = await orq.executarTurno({ texto: 'PERGUNTA_DO_USUARIO_MARCADOR quanto custa?' });
+    const msgs = requests[0].messages;
+    const ultima = msgs.at(-1);
+    assert.equal(ultima.role, 'user');
+    assert.match(ultima.content, /<busca_automatica>[\s\S]*TRECHO_INVENTADO[\s\S]*<\/busca_automatica>/);
+    assert.ok(ultima.content.endsWith('PERGUNTA_DO_USUARIO_MARCADOR quanto custa?'));
+    assert.ok(!msgs.some((m) => m.role === 'tool_result'), 'nada como tool_result');
+    assert.ok(!msgs.some((m) => m.role === 'assistant' && m.content.includes('acervo_buscar')), 'nada como fala do assistente');
+    assert.equal(saida.loop.destinos.sugestao, 1);
+  } finally {
+    await orq.fechar();
+  }
+});

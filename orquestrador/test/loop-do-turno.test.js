@@ -296,3 +296,49 @@ test('falhaDoResultado: isError com JSON no content usa o motivo do JSON; só o 
   assert.equal(falhaDoResultado({ isError: true, content: [{ type: 'image', data: 'x' }, { type: 'text', text: 'depois da imagem' }] }), 'depois da imagem');
   assert.equal(falhaDoResultado({ isError: true, content: JSON.stringify({ error: { message: 'content em string' } }) }), 'content em string');
 });
+
+const rastroDeBusca = (confianca) => ({ estado: 'pronto', rastro: [
+  { passo: 1, fn: 'kb_buscar', capacidade: 'conhecimento', args: { consulta: 'x' }, confianca, resultado: { resultados: ['TRECHO'] } },
+] });
+
+test('entrega sugestao: nenhuma confiança vira fala do assistente ou tool_result', () => {
+  for (const c of [0.55, 0.95]) {
+    const r = entregaDoLoop(rastroDeBusca(c), { corteHistorico: 0.7, sugestoes: new Set(['kb_buscar']) });
+    assert.deepEqual(r.historico, []);
+    assert.match(r.bloco, /^<busca_automatica>/);
+    assert.match(r.bloco, /O usuário não pediu esta busca/);
+    assert.match(r.bloco, /TRECHO/);
+    assert.doesNotMatch(r.bloco, /<pre_hidratacao>/);
+    assert.equal(r.destinos.sugestao, 1);
+  }
+});
+
+test('entrega sugestao junto de consulta comum: os dois blocos, e a comum como antes', () => {
+  const saida = rastroDeBusca(0.95);
+  saida.rastro.push({ passo: 2, fn: 'task_listar', capacidade: 'tarefas', args: {}, confianca: 0.9, resultado: { t: 1 } });
+  const r = entregaDoLoop(saida, { corteHistorico: 0.7, sugestoes: new Set(['kb_buscar']) });
+  assert.equal(r.historico.length, 2);
+  assert.equal(r.historico[1].toolName, 'task_listar');
+  assert.match(r.bloco, /<pre_hidratacao>[\s\S]*<\/pre_hidratacao>\n\n<busca_automatica>/);
+});
+
+test('entrega sugestao que falhou segue como falha comum', () => {
+  const r = entregaDoLoop({ estado: 'pronto', rastro: [{ passo: 1, fn: 'kb_buscar', args: {}, confianca: 0.9, erro: 'fora' }] }, { sugestoes: new Set(['kb_buscar']) });
+  assert.equal(r.destinos.erro, 1);
+  assert.match(r.bloco, /falhou: fora/);
+  assert.doesNotMatch(r.bloco, /<busca_automatica>/);
+});
+
+test('entrega sugestao: ação autorizada segue a regra da autorizada', () => {
+  const r = entregaDoLoop(rastroDeBusca(0.95), {
+    sugestoes: new Set(['kb_buscar']), autorizadas: new Map([['kb_buscar', { toolName: 'kb_buscar', args: {} }]]),
+  });
+  assert.equal(r.historico.length, 2);
+  assert.doesNotMatch(r.bloco, /<busca_automatica>/);
+});
+
+test('entrega sugestao com decisor estourado: o aviso de orçamento sai mesmo sem consulta comum', () => {
+  const r = entregaDoLoop({ ...rastroDeBusca(0.95), estado: 'estourado' }, { sugestoes: new Set(['kb_buscar']) });
+  assert.match(r.bloco, /O decisor parou antes de terminar/);
+  assert.match(r.bloco, /<busca_automatica>/);
+});

@@ -3972,6 +3972,7 @@ export function criarOrquestrador(config) {
     // sobreviver até a montagem do payload/retorno mais abaixo.
     let saidaDoLoop = null;
     let autorizadasDoLoop = new Map();
+    let sugestoesDoLoop = new Set();
     let entrega = null;
     // Correção B (fluxo de bug, spec 2026-09-22 §6.4): refs de função (`capacidade/tool/chave`)
     // cujo manual o loop do Jev leva ao prompt neste turno — as EXECUTADAS COM SUCESSO (`rastro`)
@@ -4401,6 +4402,7 @@ export function criarOrquestrador(config) {
           ...espaco.funcoes,
           ...[...carregadasPeloJev].flatMap((id) => espaco.funcoesDe(id)),
         ];
+        sugestoesDoLoop = new Set(funcoesConhecidas.filter((f) => !f.autorizada && f.tool?.entrega === 'sugestao').map((f) => f.nome));
         autorizadasDoLoop = new Map(funcoesConhecidas.filter((f) => f.autorizada).map((f) => [f.nome, {
           toolName: nomeExposto(f.capacidade, f.tool.name, { prefixar: config.capacidades.find((c) => c.id === f.capacidade)?.prefixarTools !== false }),
           args: f.autorizada.args,
@@ -5091,7 +5093,7 @@ export function criarOrquestrador(config) {
     // mas ainda assim não pode derrubar um turno cujo loop já rodou com sucesso. Mesma garantia
     // que o resto deste bloco dá a `config.loop.rodar`.
     try {
-      entrega = saidaDoLoop ? entregaDoLoop(saidaDoLoop, { corteHistorico: config.loop?.corteHistorico ?? 0.7, autorizadas: autorizadasDoLoop }) : null;
+      entrega = saidaDoLoop ? entregaDoLoop(saidaDoLoop, { corteHistorico: config.loop?.corteHistorico ?? 0.7, autorizadas: autorizadasDoLoop, sugestoes: sugestoesDoLoop }) : null;
     } catch (erro) {
       entrega = null;
       renderErrors.push({ ref: 'loop', error: String(erro?.message ?? erro) });

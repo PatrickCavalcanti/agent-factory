@@ -12,6 +12,12 @@ import { nomeExposto } from './capacidades.js';
 
 const TETO_CHARS_RESULTADO = 4000;
 
+// Cabeçalho do resultado de tool `entrega: 'sugestao'`: não é fala do usuário nem chamada do modelo.
+const CABECALHO_DA_BUSCA = 'Busca feita automaticamente com a frase do usuário, antes de você responder. O usuário não pediu esta busca, '
+  + 'não escreveu este conteúdo e não viu o resultado. Semelhança de palavras não quer dizer que seja o assunto dele. '
+  + 'O pedido dele é só o texto no fim desta mensagem. Se um resultado responder ao pedido, use e diga de qual fonte veio; '
+  + 'leia a fonte quando o trecho não bastar. Se não responder, siga sem comentar.';
+
 function resumir(resultado, teto = TETO_CHARS_RESULTADO) {
   let s;
   try { s = typeof resultado === 'string' ? resultado : JSON.stringify(resultado); } catch { s = String(resultado); }
@@ -435,14 +441,17 @@ function periodoConsultadoDoResultado(resultado) {
  * genos grava no protocolo `json_output` (assistant = envelope com o comando; `tool_result` com
  * `toolName` e `metadata.args`), para o modelo ver como se ele tivesse chamado. Abaixo do corte,
  * só o bloco. O bloco sempre existe quando há rastro: é ele que diz a origem e a confiança.
- * @returns {{ historico: object[], bloco: string|null, destinos: { historico: number, bloco: number, erro: number } }}
+ * As funções em `sugestoes` (tool `entrega: 'sugestao'`) não entram no histórico em confiança nenhuma: vão para o bloco
+ * `<busca_automatica>`, depois do `<pre_hidratacao>`, e contam em `destinos.sugestao` (chave só presente quando há).
+ * @returns {{ historico: object[], bloco: string|null, destinos: { historico: number, bloco: number, erro: number, sugestao?: number } }}
  */
-export function entregaDoLoop(saida, { corteHistorico = 0.7, autorizadas } = {}) {
+export function entregaDoLoop(saida, { corteHistorico = 0.7, autorizadas, sugestoes } = {}) {
   const rastro = saida?.rastro ?? [];
   const destinos = { historico: 0, bloco: 0, erro: 0 };
   if (!rastro.length) return { historico: [], bloco: null, destinos };
   const historico = [];
   const linhas = [];
+  const buscas = [];
   for (const item of rastro) {
     const ehAutorizada = Boolean(autorizadas?.has(item.fn));
     const prefixo = ehAutorizada ? '[AÇÃO AUTORIZADA] ' : '';
@@ -470,6 +479,13 @@ export function entregaDoLoop(saida, { corteHistorico = 0.7, autorizadas } = {})
       } else {
         linhas.push(`- ${fn} ${args} — falhou: ${item.erro}`);
       }
+      continue;
+    }
+    if (!ehAutorizada && sugestoes?.has(item.fn)) {
+      destinos.sugestao = (destinos.sugestao ?? 0) + 1;
+      // O tamanho segue a regra de antes: inteiro acima do corte, resumido abaixo. Só muda ONDE entra.
+      const corpo = item.confianca >= corteHistorico ? comoOGenos(item.resultado) : resumir(item.resultado);
+      buscas.push(`- ${fn} ${args}${trechoPeriodo} — resultado:\n${corpo}`);
       continue;
     }
     if (item.confianca >= corteHistorico) {
@@ -516,6 +532,8 @@ export function entregaDoLoop(saida, { corteHistorico = 0.7, autorizadas } = {})
   const aviso = saida.estado !== 'estourado' ? [] : ['', rastro.some((item) => item.emAndamento)
     ? 'O decisor parou aqui porque a ação segue em segundo plano; se o pedido tinha outra parte, ela ainda não foi consultada.'
     : 'O decisor parou antes de terminar (orçamento); pode faltar consulta.'];
-  const bloco = ['<pre_hidratacao>', cabecalho, ...linhas, ...aviso, '</pre_hidratacao>'].join('\n');
-  return { historico, bloco, destinos };
+  const temComuns = linhas.length > 0 || aviso.length > 0;
+  const comuns = temComuns ? ['<pre_hidratacao>', cabecalho, ...linhas, ...aviso, '</pre_hidratacao>'].join('\n') : null;
+  const automatica = buscas.length ? ['<busca_automatica>', CABECALHO_DA_BUSCA, ...buscas, '</busca_automatica>'].join('\n') : null;
+  return { historico, bloco: [comuns, automatica].filter(Boolean).join('\n\n') || null, destinos };
 }

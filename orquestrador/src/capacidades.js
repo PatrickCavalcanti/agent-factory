@@ -31,6 +31,9 @@ import { ehConhecimento, itemParaTool } from './conhecimento/declaracao.js';
  *   (power.json, toJsonSchemas) passa aqui; quem só tem zod aceita o default.
  * @property {string} [contract] manual da tool. Default: description + args.
  * @property {'read'|'write'|'delete'} [effect]
+ * @property {'sugestao'} [entrega] Loop do Jev: o resultado desta função de leitura é sugestão, não consulta do modelo.
+ *   Entra num bloco `<busca_automatica>` antes do pedido, em qualquer confiança, nunca como comando do assistente nem
+ *   `tool_result`. Ação autorizada segue a regra dela.
  * @property {Record<string, (ctx: any) => Promise<Array<{value: any, description?: string}>>>} [opcoesDe]
  *   Loop do Jev (spec 2026-09-22 §5.2): valores salvos por parâmetro (`{ param: provedor }`) —
  *   o Jev os busca com prazo curto na pré-hidratação do turno, para o modelo escolher em vez de

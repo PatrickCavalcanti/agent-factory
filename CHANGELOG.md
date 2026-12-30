@@ -3,6 +3,17 @@
 Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versões por tag `vX.Y.Z`,
 consumidas por `git+https://github.com./PatrickCavalcanti/agent-factory.git#semver:^X.Y.Z`.
 
+## [0.4.9] — 2026-12-30
+
+### Adicionado
+
+- **`promoverDonoDe(ref)`** (opcional): o host pede a capacidade dona de uma skill sugerida, mesmo sem tier `full`.
+- **`legendas.habilidades`** (opcional): abre a lista de skills sugeridas no lugar da linha do kairos.
+- **`entrega: 'sugestao'`** em função de leitura: o resultado do loop entra num bloco `<busca_automatica>` antes do
+  pedido, em qualquer confiança, e nunca como comando do assistente nem `tool_result`.
+
+Sem os três, a saída é a da 0.4.8.
+
 ## [0.4.8] — 2026-12-24
 
 ### Corrigido

@@ -284,6 +284,7 @@ Esses o Igris já roda. O resto (`git log v0.1.1..HEAD --oneline`):
 | `0.4.6` | — | Só exemplos, comentários e documentos. Nenhum código mudou. | Não |
 | `0.4.7` | — | Ação autorizada do loop que passa da espera pode terminar em segundo plano. | Só ao ligar: §15 |
 | `0.4.8` | — | Cancelar na preparação vale; a ação autorizada passa por uma conferência do pedido. | **Sim**: §16 |
+| `0.4.9` | — | Host pede a dona de um cartão e escreve a legenda das sugeridas; entrega `sugestao` no loop. | Só ao ligar: §17 |
 
 Detalhe de cada versão em `CHANGELOG.md`. Os commits de documentação (`e599c8b`, `042d8ad`, `a505950`) não mudam código.
 
@@ -549,3 +550,9 @@ O que o Igris precisa fazer para ligar:
 - **Decisor falso em teste** precisa responder `manda_agora: { noul: 0.95 }` e `pede_a_mais: { noul: 0.1 }`, e o texto do
   pedido precisa citar a coisa do rótulo. Senão a ação autorizada não roda.
 - Nenhuma mudança de código no host.
+
+## 17. De `0.4.8` para `0.4.9`: cartão e entrega de sugestão
+
+Sem `promoverDonoDe`, `legendas.habilidades` e função com `entrega`, nada muda. O que cada um faz está no `CHANGELOG.md`.
+
+- Peers: não mudaram.
