@@ -556,3 +556,5 @@ O que o Igris precisa fazer para ligar:
 Sem `promoverDonoDe`, `legendas.habilidades` e função com `entrega` ou `preExecucao: false`, nada muda. O que cada um faz está no `CHANGELOG.md`.
 
 - Peers: não mudaram.
+- **Marcar `preExecucao: false`** na função que lê o texto inteiro de uma habilidade. O gancho sozinho não impede o decisor
+  de chegar a ela por ranking, intenção anterior ou consulta anterior.
