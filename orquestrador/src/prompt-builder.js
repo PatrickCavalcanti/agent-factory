@@ -754,7 +754,7 @@ function legendasPadrao(n, { mecanicaNoCatalogo = false, estrategia } = {}) {
  *   costuma haver um dado que muda por conversa e não por turno. Precisa ser
  *   DETERMINÍSTICA: mesmo contexto, mesmos bytes — senão o prefixo do cache
  *   quebra em todo turno.
- * @property {Partial<Record<'capacidades' | 'capacidadesDiario' | 'capacidadesListaFixa' | 'indice' | 'candidatos', string>>} [legendas] Legenda de cada seção acumulada — o catálogo sozinho não se explica.
+ * @property {Partial<Record<'capacidades' | 'capacidadesDiario' | 'capacidadesListaFixa' | 'indice' | 'candidatos' | 'habilidades', string>>} [legendas] Legenda de cada seção acumulada — o catálogo sozinho não se explica. `habilidades` abre a lista de sugeridas (efêmera).
  * @property {Partial<NomesDeSecao>} [nomes] Nomes das tags, quando o host quiser outro vocabulário.
  * @property {import('./protocolo/index.js').EstrategiaDeProtocolo} [estrategia] Estratégia de registro e execução das funções (lida só com `mecanicaNoCatalogo`).
  * @property {boolean} [mecanicaNoCatalogo] Default `false`. `true` = a mecânica de chamada (carregar, executar) vive
@@ -907,6 +907,7 @@ export function criarConstrutorDePrompt(config) {
     capacidadesListaFixa: config.legendas?.capacidadesListaFixa || padrao.capacidadesListaFixa,
     indice: config.legendas?.indice || padrao.indice,
     candidatos: config.legendas?.candidatos || padrao.candidatos,
+    habilidades: config.legendas?.habilidades || '',
   }
   const prioridadeDasCapacidades = config.prioridadeDasCapacidades ?? 50
   const separarSystemVolatil = config.separarSystemVolatil === true
@@ -944,7 +945,7 @@ export function criarConstrutorDePrompt(config) {
     // que é português (`legenda`).
     contribuicao: { secao: nomes.efemeras, item: 'info', atributo: 'source' },
     card: { secao: nomes.candidatos, item: nomes.capacidade, atributo: 'name', legenda: legendas.candidatos },
-    skills: { secao: nomes.habilidades },
+    skills: { secao: nomes.habilidades, ...(legendas.habilidades ? { legenda: legendas.habilidades } : {}) },
     // Não alcançáveis pela rota efêmera (sobem para o acumulado), mas o mapa é
     // total para o `Record` não mentir sobre a cobertura. Desde a Mudança 2
     // (2026-09-18) não há mais um nome próprio para "manuais" — os dois
@@ -1719,7 +1720,10 @@ export function criarConstrutorDePrompt(config) {
           ? tag(molde.item, {
             [molde.atributo ?? 'ref']: classe === 'card' ? providerDaRef(b.ref) : b.ref,
           }, b.content)
-          : b.content.trim()
+          // Com legenda do host, a linha de abertura do kairos sai: seriam dois cabeçalhos com sentidos diferentes.
+          : (classe === 'skills' && molde.legenda
+            ? b.content.replace(/^Skills sugeridas para este turno:\r?\n/, '')
+            : b.content).trim()
       ))
       const corpo = [...(molde.legenda ? [molde.legenda, ''] : []), itens.join('\n\n')].join('\n')
       secoes.push({ nome: molde.secao, destino: 'turno', conteudo: tag(molde.secao, {}, corpo) })

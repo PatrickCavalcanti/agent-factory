@@ -237,6 +237,62 @@ test('(c3) I3a: skill candidate com voto 0,31 não promove o provider e aparece 
   assert.deepEqual(promocoes.semVoto, []);
 });
 
+/** Um turno com a skill do arquivo como CARTÃO (refinador `skill` a devolve em `candidates`) e `habilidades` fora do turno. */
+async function turnoComSkill({ voto, config }) {
+  const orq = montarOrquestrador({
+    fonte: fonteFake(),
+    extra: {
+      ...config,
+      refinadores: {
+        skill: () => ({
+          full: [],
+          candidates: [REF_SKILL],
+          explain: { [REF_SKILL]: { reason: 'teste', confidence: voto.confidence } },
+        }),
+        provider: () => ({ full: [], candidates: [] }),
+      },
+    },
+  });
+  return orq.executarTurno({ texto: PERGUNTA, estado: ESTADO_INICIAL });
+}
+
+test('promoverDonoDe: cartão indicado pelo host traz a capacidade dona, mesmo sem tier full', async () => {
+  const vistos = [];
+  const r = await turnoComSkill({
+    voto: { tier: 'candidate', confidence: 0.92 },
+    config: { promoverDonoDe: (ref) => { vistos.push(ref); return ref === REF_SKILL; } },
+  });
+  assert.ok(vistos.includes(REF_SKILL));
+  assert.deepEqual(r.promocoes.skills, ['habilidades']);
+  assert.ok(r.discover.providers.load.includes('habilidades'));
+});
+
+test('promoverDonoDe ausente ou falso: candidate não promove a dona', async () => {
+  for (const config of [{}, { promoverDonoDe: () => false }]) {
+    const r = await turnoComSkill({ voto: { tier: 'candidate', confidence: 0.92 }, config });
+    assert.deepEqual(r.promocoes.skills, []);
+  }
+});
+
+test('promoverDonoDe que lança não derruba o turno e não promove', async () => {
+  const r = await turnoComSkill({
+    voto: { tier: 'candidate', confidence: 0.92 },
+    config: { promoverDonoDe: () => { throw new Error('host'); } },
+  });
+  assert.deepEqual(r.promocoes.skills, []);
+});
+
+test('legendas.habilidades abre a lista de sugeridas no lugar da linha do kairos', async () => {
+  const r = await turnoComSkill({ voto: { tier: 'candidate', confidence: 0.6 }, config: { legendas: { habilidades: 'LEGENDA_DO_HOST' } } });
+  assert.match(r.payload.mensagemDoTurno, /<suggested_skills>\nLEGENDA_DO_HOST\n\n- habilidades\/skill\//);
+  assert.doesNotMatch(r.payload.mensagemDoTurno, /Skills sugeridas para este turno/);
+});
+
+test('sem legendas.habilidades o bloco fica como era', async () => {
+  const r = await turnoComSkill({ voto: { tier: 'candidate', confidence: 0.6 }, config: {} });
+  assert.match(r.payload.mensagemDoTurno, /<suggested_skills>\nSkills sugeridas para este turno:/);
+});
+
 test('(d) I3a: sem skill sugerida (pergunta não casa o marcador), nada é promovido por este mecanismo', async () => {
   const fonte = fonteFake();
   const orq = montarOrquestrador({ fonte });

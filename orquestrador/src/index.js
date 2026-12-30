@@ -164,8 +164,11 @@ const ID_AVISO_DE_PRAZO = 'aviso-de-prazo';
  *   `envelope_headless`, `envelope_contribuicoes`; com ele `<prefixo>_envelope*`. O Igris
  *   passa `'igris'` (nomes `igris_envelope*`, byte a byte como antes). Escolha uma vez por
  *   host: o nome entra na chave de cache de gramática do vendor.
- * @property {Partial<Record<'indice'|'candidatos', string>>} [legendas] Sobrescreve a
- *   legenda de uma seção do catálogo. Mescla POR CHAVE, com fallback em valor
+ * @property {(ref: string) => boolean} [promoverDonoDe] Chamada para cada skill SUGERIDA cuja capacidade dona ainda não
+ *   está no turno. `true` = a dona entra, mesmo sem tier `full` nem voto (o host mostra a skill como cartão e o modelo
+ *   precisa da função que a carrega). Exceção vai a `renderErrors` e vale como `false`.
+ * @property {Partial<Record<'indice'|'candidatos'|'habilidades', string>>} [legendas] Sobrescreve a
+ *   legenda de uma seção do catálogo. `habilidades` abre a lista de skills sugeridas no lugar da linha do kairos. Mescla POR CHAVE, com fallback em valor
  *   falsy: uma chave ausente, `''` ou `undefined` cai de volta no default do
  *   builder (`LEGENDAS_PADRAO`) — não há como suprimir a legenda passando
  *   vazio, porque legenda ausente foi o que deixou o catálogo mudo na V2 do
@@ -4139,8 +4142,13 @@ export function criarOrquestrador(config) {
         for (const ref of prepared.discoverResult.skills?.suggest ?? []) {
           const providerId = typeof ref === 'string' ? ref.split('/')[0] : null;
           if (!providerId || carregadosAgora.has(providerId)) continue;
+          // O host pode pedir a dona de um CARTÃO: a skill não entra inteira, mas o modelo precisa da função que a carrega.
+          let pedidaPeloHost = false;
+          try { pedidaPeloHost = config.promoverDonoDe?.(ref) === true; } catch (erro) {
+            renderErrors.push({ ref: 'promoverDonoDe', error: String(erro?.message ?? erro) });
+          }
           const voto = explainSkill.get(ref)?.refiner;
-          if (voto && typeof voto.confidence !== 'number') {
+          if (!pedidaPeloHost && voto && typeof voto.confidence !== 'number') {
             promocoesSemVoto.add(ref);
             continue;
           }
@@ -4149,7 +4157,7 @@ export function criarOrquestrador(config) {
           // poder dono (caso real: votos 0,31/0,38 promoveram `habilidades` inteiro).
           // `refiner` ausente (J0) segue promovendo como antes.
           const explicada = explainSkill.get(ref);
-          if (voto && explicada.tier !== 'full') {
+          if (!pedidaPeloHost && voto && explicada.tier !== 'full') {
             promocoesSkillsAbaixoDoCorte.push({ skill: ref, voto: voto.confidence, tier: explicada.tier ?? null });
             continue;
           }
