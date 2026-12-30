@@ -31,6 +31,8 @@ import { ehConhecimento, itemParaTool } from './conhecimento/declaracao.js';
  *   (power.json, toJsonSchemas) passa aqui; quem só tem zod aceita o default.
  * @property {string} [contract] manual da tool. Default: description + args.
  * @property {'read'|'write'|'delete'} [effect]
+ * @property {boolean} [preExecucao] `false` numa função de leitura = o decisor do loop não a executa nem conta com ela
+ *   para oferecer a capacidade; o modelo a chama como qualquer outra. Ação autorizada exata não muda. Ausente = como antes.
  * @property {'sugestao'} [entrega] Loop do Jev: o resultado desta função de leitura é sugestão, não consulta do modelo.
  *   Entra num bloco `<busca_automatica>` antes do pedido, em qualquer confiança, nunca como comando do assistente nem
  *   `tool_result`. Ação autorizada segue a regra dela.

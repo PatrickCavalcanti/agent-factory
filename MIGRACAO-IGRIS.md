@@ -553,6 +553,6 @@ O que o Igris precisa fazer para ligar:
 
 ## 17. De `0.4.8` para `0.4.9`: cartão e entrega de sugestão
 
-Sem `promoverDonoDe`, `legendas.habilidades` e função com `entrega`, nada muda. O que cada um faz está no `CHANGELOG.md`.
+Sem `promoverDonoDe`, `legendas.habilidades` e função com `entrega` ou `preExecucao: false`, nada muda. O que cada um faz está no `CHANGELOG.md`.
 
 - Peers: não mudaram.

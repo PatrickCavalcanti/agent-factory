@@ -121,6 +121,7 @@ test('o loop executa a leitura, semeia o histórico, avisa pelos chips e devolve
     assert.deepEqual(doJev[1].resultado, { eventos: ['reunião amanha'] });
     assert.equal(saida.loop.estado, 'pronto');
     assert.deepEqual(saida.loop.destinos, { historico: 1, bloco: 0, erro: 0 });
+    assert.ok(!('entrega' in saida.loop.rastro[0]), 'função comum não ganha a marca no rastro');
     assert.ok(saida.operacoes.some((o) => o.nome === 'listar_eventos' && o.origem === 'jev'));
   } finally {
     await orq.fechar();
@@ -877,6 +878,7 @@ test('tool com entrega sugestao: o resultado entra antes do pedido, e a última 
     assert.ok(!msgs.some((m) => m.role === 'tool_result'), 'nada como tool_result');
     assert.ok(!msgs.some((m) => m.role === 'assistant' && m.content.includes('acervo_buscar')), 'nada como fala do assistente');
     assert.equal(saida.loop.destinos.sugestao, 1);
+    assert.equal(saida.loop.rastro[0].entrega, 'sugestao');
   } finally {
     await orq.fechar();
   }

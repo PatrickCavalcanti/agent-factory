@@ -166,7 +166,8 @@ const ID_AVISO_DE_PRAZO = 'aviso-de-prazo';
  *   host: o nome entra na chave de cache de gramática do vendor.
  * @property {(ref: string) => boolean} [promoverDonoDe] Chamada para cada skill SUGERIDA cuja capacidade dona ainda não
  *   está no turno. `true` = a dona entra, mesmo sem tier `full` nem voto (o host mostra a skill como cartão e o modelo
- *   precisa da função que a carrega). Exceção vai a `renderErrors` e vale como `false`.
+ *   precisa da função que a carrega). Síncrona: exceção ou promessa vão a `renderErrors` e valem como `false`. A dona que
+ *   entra só por aqui não abre as leituras dela ao decisor do loop.
  * @property {Partial<Record<'indice'|'candidatos'|'habilidades', string>>} [legendas] Sobrescreve a
  *   legenda de uma seção do catálogo. `habilidades` abre a lista de skills sugeridas no lugar da linha do kairos. Mescla POR CHAVE, com fallback em valor
  *   falsy: uma chave ausente, `''` ou `undefined` cai de volta no default do
@@ -3960,6 +3961,8 @@ export function criarOrquestrador(config) {
     // e sumiriam. Populados logo depois do primeiro `prepareTurn`, ver bloco "I3a" abaixo.
     let promocoesFontes = new Set();
     let promocoesSkills = new Set();
+    // As de `promocoesSkills` que entrariam sem `promoverDonoDe`: só estas abrem leitura ao decisor do loop.
+    const donasParaODecisor = new Set();
     // Task 4 (`2026-09-21-ajustes-de-uso-da-fabrica`): refs de skill sugeridas que NÃO
     // promoveram a capacidade dona porque o anel `skill` não teve voto real do Jev — ver bloco
     // "I3a" abaixo.
@@ -4145,10 +4148,17 @@ export function criarOrquestrador(config) {
           if (!providerId || carregadosAgora.has(providerId)) continue;
           // O host pode pedir a dona de um CARTÃO: a skill não entra inteira, mas o modelo precisa da função que a carrega.
           let pedidaPeloHost = false;
-          try { pedidaPeloHost = config.promoverDonoDe?.(ref) === true; } catch (erro) {
+          try {
+            const resposta = config.promoverDonoDe?.(ref);
+            if (typeof resposta?.then === 'function') {
+              resposta.then(undefined, () => {});
+              renderErrors.push({ ref: 'promoverDonoDe', error: 'o gancho precisa ser síncrono; a promessa foi ignorada' });
+            } else pedidaPeloHost = resposta === true;
+          } catch (erro) {
             renderErrors.push({ ref: 'promoverDonoDe', error: String(erro?.message ?? erro) });
           }
           const voto = explainSkill.get(ref)?.refiner;
+          const promoveSemOHost = !voto || (typeof voto.confidence === 'number' && explainSkill.get(ref).tier === 'full');
           if (!pedidaPeloHost && voto && typeof voto.confidence !== 'number') {
             promocoesSemVoto.add(ref);
             continue;
@@ -4164,6 +4174,7 @@ export function criarOrquestrador(config) {
           }
           if (idsDeCapacidadesConhecidas.has(providerId)) {
             promocoesSkills.add(providerId);
+            if (promoveSemOHost) donasParaODecisor.add(providerId);
           } else {
             // `errosDeFontes` já foi consumido em `renderErrors` (linha acima, antes deste
             // bloco rodar) — push direto em `renderErrors` (mesmo array mutável que
@@ -4233,7 +4244,8 @@ export function criarOrquestrador(config) {
         // `provider` ATIVOU NESTE turno (`tier: 'full'` no `explain` do discover deste turno),
         // não o que ficou carregado de turnos anteriores (`providers.load` é pegajoso — soma o
         // histórico da sessão inteira) nem os pisos (`capacidadesDoLoop`, loop-do-turno.js, tem o
-        // porquê completo). `promocoesSkills` entra à parte, unida dentro de `capacidadesDoLoop`.
+        // porquê completo). As donas de skill promovidas entram à parte, unidas dentro de `capacidadesDoLoop`; a que entrou só por
+        // `promoverDonoDe` não entra: é o modelo que decide sobre o cartão.
         const idsCandidatos = (prepared.discoverResult.providers?.candidates ?? []).map((c) => (typeof c === 'string' ? c : c?.id)).filter(Boolean);
         const paramsDe = ({ tool, capacidade }) => config.loop.paramsDe({ tool, capacidade, ctx, pergunta: entrada.texto });
         let autorizacoes = [];
@@ -4247,7 +4259,7 @@ export function criarOrquestrador(config) {
           .map((c) => ((c.tools ?? []).some((t) => !canDoHost(t.requires, ctx)) ? { ...c, tools: (c.tools ?? []).filter((t) => canDoHost(t.requires, ctx)) } : c));
         const espaco = espacoDoLoop({
           capacidades: capacidadesDoEspaco,
-          carregadas: capacidadesDoLoop({ explain: prepared.discoverResult.explain, promocoes: promocoesSkills, capacidades: config.capacidades, deFontes: [...promocoesDoTurno] }),
+          carregadas: capacidadesDoLoop({ explain: prepared.discoverResult.explain, promocoes: donasParaODecisor, capacidades: config.capacidades, deFontes: [...promocoesDoTurno] }),
           candidatas: [...new Set([...idsCandidatos, ...capacidadesDaIntencao])],
           paramsDe,
           autorizacoes,
@@ -5899,7 +5911,7 @@ export function criarOrquestrador(config) {
             carregadas: saidaDoLoop.carregadas,
             corteHistorico: config.loop?.corteHistorico ?? 0.7,
             destinos: entrega?.destinos ?? { historico: 0, bloco: 0, erro: 0 },
-            rastro: (saidaDoLoop.rastro ?? []).map(({ resultado, ...resto }) => ({ ...resto, ...(autorizadasDoLoop.has(resto.fn) ? { autorizacaoId: autorizadasDoLoop.get(resto.fn).id } : {}) })),
+            rastro: (saidaDoLoop.rastro ?? []).map(({ resultado, ...resto }) => ({ ...resto, ...(autorizadasDoLoop.has(resto.fn) ? { autorizacaoId: autorizadasDoLoop.get(resto.fn).id } : {}), ...(sugestoesDoLoop.has(resto.fn) ? { entrega: 'sugestao' } : {}) })),
             // Correção (revisão do conjunto, 24/09): funções que o Jev escolheu mas não
             // pôde preencher (obrigatório sem opção, com opção mas sem resposta válida, grupo obrigatório
             // incompleto, ou valor fora das opções) —

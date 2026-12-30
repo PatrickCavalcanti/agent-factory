@@ -54,10 +54,13 @@ function comoOGenos(resultado) {
   try { return JSON.stringify(resultado, null, 2); } catch { return String(resultado); }
 }
 
+// `preExecucao: false` na tool: o decisor não a executa; só o modelo a chama.
+const leituraDoDecisor = (t) => t.effect === 'read' && t.preExecucao !== false;
+
 function funcoesDeLeitura(cap, paramsDe) {
   const prefixar = cap.prefixarTools !== false;
   return (cap.tools ?? [])
-    .filter((t) => t.effect === 'read')
+    .filter(leituraDoDecisor)
     .map((t) => ({
       nome: nomeExposto(cap.id, t.name, { prefixar }),
       descricao: t.description,
@@ -289,7 +292,7 @@ export function espacoDoLoop({ capacidades, carregadas, candidatas, paramsDe, au
     if (!cap) continue;
     // A ação autorizada não espera o carregamento: `carregar_<capacidade>` não diz que ela existe, e o decisor escolhia `pronto`.
     funcoes.push(...acoesAutorizadas(cap, autorizacoes));
-    if ((cap.tools ?? []).some((t) => t.effect === 'read')) listaCandidatas.push({ id, descricao: cap.descricao });
+    if ((cap.tools ?? []).some(leituraDoDecisor)) listaCandidatas.push({ id, descricao: cap.descricao });
   }
   return {
     funcoes: [...funcoes.filter((f) => f.autorizada), ...ordenarPorScore(funcoes.filter((f) => !f.autorizada), scoresPorRef)],
@@ -485,7 +488,8 @@ export function entregaDoLoop(saida, { corteHistorico = 0.7, autorizadas, sugest
       destinos.sugestao = (destinos.sugestao ?? 0) + 1;
       // O tamanho segue a regra de antes: inteiro acima do corte, resumido abaixo. Só muda ONDE entra.
       const corpo = item.confianca >= corteHistorico ? comoOGenos(item.resultado) : resumir(item.resultado);
-      buscas.push(`- ${fn} ${args}${trechoPeriodo} — resultado:\n${corpo}`);
+      // A fonte não fecha o bloco por dentro.
+      buscas.push(`- ${fn} ${args}${trechoPeriodo} — resultado:\n${corpo}`.replace(/<(?=\s*\/\s*busca_automatica\b)/gi, '&lt;'));
       continue;
     }
     if (item.confianca >= corteHistorico) {

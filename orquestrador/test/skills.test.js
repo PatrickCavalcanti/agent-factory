@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { z } from 'zod';
 import { criarOrquestrador } from '../src/index.js';
-import { systemVazio } from '../src/prompt-builder.js';
+import { systemVazio, criarConstrutorDePrompt } from '../src/prompt-builder.js';
 import { estrategiaEnvelope } from '../src/protocolo/envelope.js';
 
 /**
@@ -335,4 +335,97 @@ test('(b) load_capability com a ref da skill sugerida NÃO carrega o corpo: skil
 
   // Nada foi promovido a "carregado": o turno seguinte não veria a skill como já carregada.
   assert.deepEqual(estado.kairos.loadedSkills, []);
+});
+
+test('promoverDonoDe que lança: o erro sai em renderErrors', async () => {
+  const r = await turnoComSkill({
+    voto: { tier: 'candidate', confidence: 0.92 },
+    config: { promoverDonoDe: () => { throw new Error('FALHA_DO_GANCHO'); } },
+  });
+  assert.ok(r.renderErrors.some((e) => e.ref === 'promoverDonoDe' && e.error === 'FALHA_DO_GANCHO'), JSON.stringify(r.renderErrors));
+});
+
+test('promoverDonoDe promove o cartão sem voto numérico', async () => {
+  const semGancho = await turnoComSkill({ voto: { tier: 'candidate' }, config: {} });
+  assert.deepEqual(semGancho.promocoes.skills, []);
+  const r = await turnoComSkill({ voto: { tier: 'candidate' }, config: { promoverDonoDe: () => true } });
+  assert.deepEqual(r.promocoes.skills, ['habilidades']);
+});
+
+test('promoverDonoDe: retorno verdadeiro que não é true não promove', async () => {
+  for (const retorno of [1, 'sim', {}]) {
+    const r = await turnoComSkill({ voto: { tier: 'candidate', confidence: 0.92 }, config: { promoverDonoDe: () => retorno } });
+    assert.deepEqual(r.promocoes.skills, []);
+  }
+});
+
+test('promoverDonoDe assíncrono: não promove, avisa em renderErrors e não solta rejeição', async () => {
+  const soltas = [];
+  const anotar = (erro) => soltas.push(erro);
+  process.on('unhandledRejection', anotar);
+  try {
+    for (const gancho of [async () => true, async () => { throw new Error('host'); }]) {
+      const r = await turnoComSkill({ voto: { tier: 'candidate', confidence: 0.92 }, config: { promoverDonoDe: gancho } });
+      assert.deepEqual(r.promocoes.skills, []);
+      assert.ok(r.renderErrors.some((e) => e.ref === 'promoverDonoDe' && /síncrono/.test(e.error)), JSON.stringify(r.renderErrors));
+    }
+    await new Promise((resolver) => setImmediate(resolver));
+    assert.deepEqual(soltas, []);
+  } finally {
+    process.off('unhandledRejection', anotar);
+  }
+});
+
+/** Turno com o loop ligado e `hab_ver` de leitura; devolve também o espaço que o decisor viu. */
+async function turnoComDecisor({ refinadores, promoverDonoDe }) {
+  let espaco = null;
+  const [cap] = capacidades(fonteFake());
+  const orq = montarOrquestrador({
+    fonte: fonteFake(),
+    extra: {
+      capacidades: [{ ...cap, tools: cap.tools.map((t) => ({ ...t, effect: 'read' })) }],
+      refinadores,
+      promoverDonoDe,
+      loop: {
+        paramsDe: () => [],
+        rodar: async (a) => {
+          espaco = { funcoes: a.espaco.funcoes.map((f) => f.nome), candidatas: a.espaco.candidatas.map((c) => c.id) };
+          return { estado: 'pronto', rastro: [], carregadas: [], passos: [], ms: 0 };
+        },
+      },
+    },
+  });
+  const saida = await orq.executarTurno({ texto: PERGUNTA, estado: ESTADO_INICIAL });
+  return { ...saida, espaco };
+}
+
+test('dona que entrou só por promoverDonoDe fica no turno do modelo e fora do espaço do decisor', async () => {
+  const r = await turnoComDecisor({
+    promoverDonoDe: () => true,
+    refinadores: {
+      skill: () => ({ full: [], candidates: [REF_SKILL], explain: { [REF_SKILL]: { reason: 'teste', confidence: 0.92 } } }),
+      provider: () => ({ full: [], candidates: [] }),
+    },
+  });
+  assert.deepEqual(r.promocoes.skills, ['habilidades']);
+  assert.ok(r.discover.providers.load.includes('habilidades'));
+  assert.match(r.payload.system, /Trabalha com as habilidades/);
+  assert.deepEqual(r.espaco, { funcoes: [], candidatas: [] });
+});
+
+test('dona que a regra da 0.4.8 já promovia segue no decisor, mesmo com o gancho', async () => {
+  // Sem refinador no anel `skill` (J0) a dona é promovida com ou sem gancho.
+  const r = await turnoComDecisor({ promoverDonoDe: () => true, refinadores: { provider: () => ({ full: [], candidates: [] }) } });
+  assert.deepEqual(r.promocoes.skills, ['habilidades']);
+  assert.deepEqual(r.espaco.funcoes, ['habilidades__hab_ver']);
+});
+
+test('legendas.habilidades tira a linha do kairos também com CRLF', () => {
+  const construtor = criarConstrutorDePrompt({ base: () => [], legendas: { habilidades: 'LEGENDA_DO_HOST' } });
+  const { mensagemDoTurno } = construtor.montar({
+    contexto: {}, texto: 'oi', system: systemVazio(), historico: [],
+    efemeros: [{ ref: 'skills/suggest', content: 'Skills sugeridas para este turno:\r\n- a/skill/b — x' }],
+  });
+  assert.match(mensagemDoTurno, /LEGENDA_DO_HOST\n\n- a\/skill\/b/);
+  assert.doesNotMatch(mensagemDoTurno, /Skills sugeridas/);
 });

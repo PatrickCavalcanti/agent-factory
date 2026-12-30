@@ -7,12 +7,15 @@ consumidas por `git+https://github.com./PatrickCavalcanti/agent-factory.git#semv
 
 ### Adicionado
 
-- **`promoverDonoDe(ref)`** (opcional): o host pede a capacidade dona de uma skill sugerida, mesmo sem tier `full`.
+- **`promoverDonoDe(ref)`** (opcional, síncrono): o host pede a capacidade dona de uma skill sugerida, mesmo sem tier
+  `full`. A dona que entra só por ele não abre as leituras dela ao decisor do loop.
+- **`preExecucao: false` numa função de leitura** (antes só na capacidade): o decisor do loop não a executa.
 - **`legendas.habilidades`** (opcional): abre a lista de skills sugeridas no lugar da linha do kairos.
 - **`entrega: 'sugestao'`** em função de leitura: o resultado do loop entra num bloco `<busca_automatica>` antes do
-  pedido, em qualquer confiança, e nunca como comando do assistente nem `tool_result`.
+  pedido, em qualquer confiança, e nunca como comando do assistente nem `tool_result`. O item sai marcado no rastro, e o
+  conteúdo não consegue fechar o bloco.
 
-Sem os três, a saída é a da 0.4.8.
+Sem os quatro, a saída é a da 0.4.8.
 
 ## [0.4.8] — 2026-12-24
 
