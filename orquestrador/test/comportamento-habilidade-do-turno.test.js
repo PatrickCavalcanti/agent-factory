@@ -40,7 +40,7 @@ function embedderVetorial() {
   };
 }
 
-function fonteFake(selecao = {}) {
+function fonteFake(selecao = {}, descricaoDoPlanejar = 'Planeja a semana') {
   return {
     piso: [{
       ref: 'memoria/piso/sempre', kind: 'context', floor: true, volatil: true, destination: 'system:stable',
@@ -51,7 +51,7 @@ function fonteFake(selecao = {}) {
     },
     async skills() {
       return [
-        { key: 'planejar-semana', descricao: 'Planeja a semana', semanticText: 'PERGUNTA_DO_USUARIO_MARCADOR planejar a semana', corpo: async () => CORPO },
+        { key: 'planejar-semana', descricao: descricaoDoPlanejar, semanticText: 'PERGUNTA_DO_USUARIO_MARCADOR planejar a semana', corpo: async () => CORPO },
         { key: 'rodar-script', descricao: 'Roda um script', semanticText: 'PERGUNTA_DO_USUARIO_MARCADOR rodar script', corpo: async () => CORPO_SCRIPT },
       ];
     },
@@ -59,10 +59,10 @@ function fonteFake(selecao = {}) {
   };
 }
 
-function capacidades(selecao) {
+function capacidades(selecao, descricaoDoPlanejar) {
   return [
     {
-      id: 'memoria', descricao: 'Memória do usuário.', piso: true, semanticText: 'memoria lembrancas', fonte: fonteFake(selecao),
+      id: 'memoria', descricao: 'Memória do usuário.', piso: true, semanticText: 'memoria lembrancas', fonte: fonteFake(selecao, descricaoDoPlanejar),
       tools: [{ name: 'mem_ver', description: 'Vê uma memória.', schema: z.object({}), fixa: true, handler: async () => ({}) }],
     },
     {
@@ -75,17 +75,17 @@ function capacidades(selecao) {
 const REF_PLANEJAR = 'memoria/skill/planejar-semana';
 const REF_SCRIPT = 'memoria/skill/rodar-script';
 
-function montar({ comportamento, aoSemear, aoPrepararHabilidade, ativadas = [REF_PLANEJAR], selecao }) {
+function montar({ comportamento, aoSemear, aoPrepararHabilidade, ativadas = [REF_PLANEJAR], selecao, candidatas = [], descricaoDoPlanejar }) {
   return criarOrquestrador({
     base: () => [{ nome: 'identidade', conteudo: '<identidade>Agente de teste.</identidade>' }],
-    capacidades: capacidades(selecao),
+    capacidades: capacidades(selecao, descricaoDoPlanejar),
     embedder: embedderVetorial(),
     protocolo: 'envelope',
     protocoloOpts: { headless: true },
     provider: providerFechado(),
     decorarTool: (_nome, definicao) => definicao,
     limiares: { zCandidate: -1.01, rawFloor: 0 },
-    refinadores: { skill: () => ({ full: ativadas, candidates: [] }) },
+    refinadores: { skill: () => ({ full: ativadas, candidates: candidatas }) },
     ...(comportamento === undefined ? {} : { despejo: { comportamento } }),
     aoSemear,
     ...(aoPrepararHabilidade ? { aoPrepararHabilidade } : {}),
@@ -499,4 +499,97 @@ test('2.4 desligado: sem reoferta e sem nota; a chave que sobrou de uma sessão 
   assert.ok(!('comportamento' in t2));
   assert.ok(!('comportamentoFalhasNoFecho' in (t2.estado.despejo ?? {})));
   assert.ok(!('comportamentoAnterior' in (t2.estado.despejo ?? {})));
+});
+
+// ---- Correção 2 da 0.4.9: habilidade cujo texto entrou na mensagem não continua na lista de sugeridas ----
+
+const AMBAS = [REF_PLANEJAR, REF_SCRIPT];
+const sugeridas = (t) => t.payload.mensagemDoTurno.match(/<suggested_skills>[\s\S]*?<\/suggested_skills>/)?.[0] ?? '';
+const soOScript = (t) => {
+  assert.match(sugeridas(t), /memoria\/skill\/rodar-script/, 'a que não entrou continua sugerida');
+  assert.doesNotMatch(sugeridas(t), /memoria\/skill\/planejar-semana/, 'o texto dela já entrou neste turno');
+};
+const doHost = (host, extra = {}) => ({ comportamento: true, aoSemear: host.aoSemear, aoPrepararHabilidade: host.aoPrepararHabilidade, ativadas: [], candidatas: AMBAS, ...extra });
+const CONTINUA = { texto: PERGUNTA, trivial: false, motivoTrivial: 'continuidade' };
+/** Turno em que o Jev ofereceu a habilidade: devolve o estado que vai para o turno seguinte. */
+async function estadoComOferta(host) {
+  const t = await montar({ comportamento: true, aoSemear: host.aoSemear, aoPrepararHabilidade: host.aoPrepararHabilidade })
+    .executarTurno({ texto: PERGUNTA, estado: ESTADO_INICIAL });
+  return t.estado;
+}
+
+test('sugeridas: a ativada não aparece e a outra continua', async () => {
+  const host = hostFalso();
+  const t = await montar(doHost(host, { ativadas: [REF_PLANEJAR], candidatas: [REF_SCRIPT] })).executarTurno({ texto: PERGUNTA, estado: ESTADO_INICIAL });
+  soOScript(t);
+});
+
+test('sugeridas: sai a que a fonte pediu e entrou como bloco; o resto do turno não muda', async () => {
+  const host = hostFalso();
+  const t = await montar(doHost(host, { selecao: { semear: ['planejar-semana'] } })).executarTurno({ texto: PERGUNTA, estado: ESTADO_INICIAL });
+  assert.match(t.payload.mensagemDoTurno, /CORPO_DA_SKILL/);
+  soOScript(t);
+  assert.ok(t.discover.skills.suggest.includes(REF_PLANEJAR), 'o discover segue como o kairos o fez');
+});
+
+test('sugeridas: sai a semeada pela fonte com requires e a que já estava na memória', async () => {
+  for (const opcoes of [{ requires: ['planejar-semana'] }, { jaCarregadas: ['planejar-semana'] }]) {
+    const host = hostFalso(opcoes);
+    soOScript(await montar(doHost(host, { selecao: { semear: ['planejar-semana'] } })).executarTurno({ texto: PERGUNTA, estado: ESTADO_INICIAL }));
+  }
+});
+
+test('sugeridas: com o comportamento desligado, sai a que o aoSemear semeou', async () => {
+  const host = hostFalso();
+  soOScript(await montar(doHost(host, { comportamento: false, selecao: { semear: ['planejar-semana'] } })).executarTurno({ texto: PERGUNTA, estado: ESTADO_INICIAL }));
+});
+
+test('sugeridas: sai a herdada, e também a que a herança descarta por já estar na memória', async () => {
+  for (const naMemoria of [false, true]) {
+    const host = hostFalso();
+    const estado = await estadoComOferta(host);
+    if (naMemoria) host.memoriaDeTrabalho.push('planejar-semana');
+    const t = await montar(doHost(host)).executarTurno({ ...CONTINUA, estado });
+    assert.deepEqual(t.comportamento.herdadas, naMemoria ? [] : ['planejar-semana']);
+    soOScript(t);
+  }
+});
+
+test('sugeridas: sai a reofertada, e também a que a reoferta descarta por já estar na memória', async () => {
+  for (const naMemoria of [false, true]) {
+    const host = hostFalso();
+    const estado = await estadoComOferta(host);
+    if (naMemoria) host.memoriaDeTrabalho.push('planejar-semana');
+    const t = await montar(doHost(host)).executarTurno({ texto: PERGUNTA, estado: comFalhaNoFecho(estado) });
+    assert.equal((t.comportamento.naoFixadasReofertadas ?? []).length, naMemoria ? 0 : 1);
+    soOScript(t);
+  }
+});
+
+test('sugeridas: a que falhou na carga continua na lista', async () => {
+  const falhaNoPreparo = hostFalso({ falham: ['planejar-semana'] });
+  const falhaNoSemeio = async (ids) => ({ sucessos: [], falhas: ids.map((id) => ({ id, erro: 'fora' })) });
+  const lanca = async () => { throw new Error('host'); };
+  const casos = [
+    doHost(falhaNoPreparo),
+    doHost(hostFalso(), { comportamento: false, aoSemear: falhaNoSemeio }),
+    doHost(hostFalso(), { comportamento: false, aoSemear: lanca }),
+  ];
+  for (const caso of casos) {
+    const t = await montar({ ...caso, selecao: { semear: ['planejar-semana'] } }).executarTurno({ texto: PERGUNTA, estado: ESTADO_INICIAL });
+    assert.match(sugeridas(t), /memoria\/skill\/planejar-semana/);
+    assert.match(sugeridas(t), /memoria\/skill\/rodar-script/);
+  }
+});
+
+test('sugeridas: se todas entraram, o bloco não sai; descrição de várias linhas sai inteira', async () => {
+  const host = hostFalso();
+  const vazio = await montar(doHost(host, { candidatas: [REF_PLANEJAR], selecao: { semear: ['planejar-semana'] } }))
+    .executarTurno({ texto: PERGUNTA, estado: ESTADO_INICIAL });
+  assert.doesNotMatch(vazio.payload.mensagemDoTurno, /<suggested_skills>|Skills sugeridas/);
+
+  const longa = await montar(doHost(hostFalso(), { selecao: { semear: ['planejar-semana'] }, descricaoDoPlanejar: 'Planeja\n- ITEM_DA_DESCRICAO' }))
+    .executarTurno({ texto: PERGUNTA, estado: ESTADO_INICIAL });
+  soOScript(longa);
+  assert.doesNotMatch(sugeridas(longa), /ITEM_DA_DESCRICAO/);
 });

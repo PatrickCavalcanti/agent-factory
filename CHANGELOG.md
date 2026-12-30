@@ -5,6 +5,12 @@ consumidas por `git+https://github.com./PatrickCavalcanti/agent-factory.git#semv
 
 ## [0.4.9] — 2026-12-30
 
+### Corrigido
+
+- **Skill cujo texto entrou no turno saía também como sugerida.** Vale para a preparada, a semeada, a herdada, a
+  reofertada e a que já estava na memória de trabalho quando o turno a pediu; a lista vazia some. A que falhou na carga
+  continua sugerida. Vale com ou sem `legendas.habilidades`.
+
 ### Adicionado
 
 - **`promoverDonoDe(ref)`** (opcional, síncrono): o host pede a capacidade dona de uma skill sugerida, mesmo sem tier
@@ -15,7 +21,7 @@ consumidas por `git+https://github.com./PatrickCavalcanti/agent-factory.git#semv
   pedido, em qualquer confiança, e nunca como comando do assistente nem `tool_result`. O item sai marcado no rastro, e o
   conteúdo não consegue fechar o bloco.
 
-Sem os quatro, a saída é a da 0.4.8.
+Sem os quatro, a saída é a da 0.4.8, salvo a correção acima.
 
 ## [0.4.8] — 2026-12-24
 

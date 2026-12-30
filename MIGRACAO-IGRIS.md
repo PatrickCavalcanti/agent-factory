@@ -553,7 +553,8 @@ O que o Igris precisa fazer para ligar:
 
 ## 17. De `0.4.8` para `0.4.9`: cartão e entrega de sugestão
 
-Sem `promoverDonoDe`, `legendas.habilidades` e função com `entrega` ou `preExecucao: false`, nada muda. O que cada um faz está no `CHANGELOG.md`.
+Sem `promoverDonoDe`, `legendas.habilidades` e função com `entrega` ou `preExecucao: false`, nada muda, com uma exceção: a skill
+cujo texto entrou no turno não aparece mais em `<suggested_skills>`. O que cada um faz está no `CHANGELOG.md`.
 
 - Peers: não mudaram.
 - **Marcar `preExecucao: false`** na função que lê o texto inteiro de uma habilidade. O gancho sozinho não impede o decisor

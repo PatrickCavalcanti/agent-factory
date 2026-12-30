@@ -1462,6 +1462,26 @@ export async function recalcularCatalogo(config) {
   return aquecerCatalogo(config);
 }
 
+/**
+ * Tira da lista de skills sugeridas (bloco `skills/suggest` do kairos, `- <ref> — <descrição>` por item) as de id em
+ * `comTexto`; lista vazia = sem bloco. Cada item vai até o começo do seguinte: a descrição pode ter várias linhas, e até
+ * linhas começadas por "- ", por isso o corte usa as refs sugeridas do turno.
+ * @param {Array<{ref: string, content: string}>} blocos
+ * @param {string[]} refs refs de `discover.skills.suggest`
+ * @param {Set<string>} comTexto ids cujo texto entrou no turno
+ */
+function semSugeridasQueEntraram(blocos, refs, comTexto) {
+  if (!refs.some((ref) => comTexto.has(ref.split('/').pop()))) return blocos;
+  const escapadas = refs.map((ref) => ref.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+  const inicioDeItem = new RegExp(`(?<=\\n)(?=- (?:${escapadas}) — )`);
+  return blocos.flatMap((bloco) => {
+    if (bloco.ref !== 'skills/suggest') return [bloco];
+    const [abertura, ...itens] = bloco.content.split(inicioDeItem);
+    const ficam = itens.filter((item) => !comTexto.has(item.slice(2, item.indexOf(' — ')).split('/').pop()));
+    return ficam.length ? [{ ...bloco, content: abertura + ficam.join('') }] : [];
+  });
+}
+
 /** Teto, em caracteres, do motivo de recusa que `falhaDoRetorno` entrega ao registro de operações. */
 const TETO_DO_MOTIVO = 300;
 
@@ -3689,6 +3709,8 @@ export function criarOrquestrador(config) {
     const memoriasJaPromovidas = [];
     // Habilidades pedidas por `Selecao.semear` que valem só no turno: o bloco entra junto das do Jev (mais abaixo).
     let sugeridasDasFontes = [];
+    // Ids que o host semeou ou que já estavam na memória de trabalho: o texto deles está neste turno.
+    const idsNaMemoria = new Set();
     const refDoSemearDaFonte = new Map();
     const semearDasFontes = [];
     const enriquecimentoDasFontes = [];
@@ -3834,6 +3856,7 @@ export function criarOrquestrador(config) {
           ? normalizarRetornoDeSemear(await config.aoSemear(idsParaSemear, ctx))
           : { sucessos: [], falhas: [] };
         const sucessos = retornoDoSemeio.sucessos;
+        for (const s of sucessos) idsNaMemoria.add(s?.id);
         const falhas = [...falhasDoPreparo, ...retornoDoSemeio.falhas];
         for (const falha of falhas) {
           errosDeFontes.push({ ref: 'fontes/semear', error: `${falha.id}: ${String(falha.erro?.message ?? falha.erro)}` });
@@ -4569,6 +4592,7 @@ export function criarOrquestrador(config) {
           if (idsParaSemear.length) {
             const { sucessos, falhas } = normalizarRetornoDeSemear(await config.aoSemear(idsParaSemear, ctx));
             semeadas = sucessos;
+            for (const s of sucessos) idsNaMemoria.add(s?.id);
             for (const falha of falhas) {
               renderErrors.push({ ref: 'fontes/semear', error: `${falha.id}: ${String(falha.erro?.message ?? falha.erro)}` });
             }
@@ -4671,6 +4695,7 @@ export function criarOrquestrador(config) {
           const { sugeridas } = separarPreparadas(preparo.sucessos);
           const sugeridasIds = new Set(sugeridas.map((x) => x.id));
           for (const falha of preparo.falhas) herdadasDescartadas.push({ id: falha.id, motivo: 'nao-fixada-falhou' });
+          for (const p of preparo.sucessos) if (p.jaCarregada) idsNaMemoria.add(p.id);
           for (const p of preparo.sucessos) {
             if (!sugeridasIds.has(p.id)) herdadasDescartadas.push({ id: p.id, motivo: p.jaCarregada ? 'ja-na-memoria' : 'requires' });
           }
@@ -4714,6 +4739,7 @@ export function criarOrquestrador(config) {
           const sugeridasIds = new Set(sugeridas.map((x) => x.id));
           // Quem não volta não é erro do turno: vai para o diagnóstico, com o motivo (sem `renderErrors`).
           for (const falha of preparo.falhas) herdadasDescartadas.push({ id: falha.id, motivo: 'falhou' });
+          for (const p of preparo.sucessos) if (p.jaCarregada) idsNaMemoria.add(p.id);
           for (const p of preparo.sucessos) {
             if (!sugeridasIds.has(p.id)) herdadasDescartadas.push({ id: p.id, motivo: p.jaCarregada ? 'ja-na-memoria' : 'requires' });
           }
@@ -5116,7 +5142,12 @@ export function criarOrquestrador(config) {
       // Só lida com separarSystemVolatil: as refs de piso volátil abrem a parte volátil do system.
       refsVolateis: [...refsVolateisDeclaradas, ...(config.refsVolateis?.(ctx) ?? [])],
       system: acumulacao.system,
-      efemeros: acumulacao.efemeros,
+      // Depois de todos os caminhos que põem texto de skill no turno: quem entrou não segue anunciada como "sugerida".
+      efemeros: semSugeridasQueEntraram(
+        acumulacao.efemeros,
+        prepared.discoverResult.skills?.suggest ?? [],
+        new Set([...idsNaMemoria, ...ofertaDeHabilidades.map((o) => o.id)]),
+      ),
       // `historico` é só dos turnos ANTERIORES, verbatim (ver JSDoc de `EntradaDaMontagem.
       // historico`, prompt-builder.js). O rastro do Jev é deste turno — exceção deliberada à
       // regra de não guardar payload de tool (spec L7: não atravessa turnos; `ctx.processedMessages`,
