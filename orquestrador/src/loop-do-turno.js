@@ -532,8 +532,10 @@ export function entregaDoLoop(saida, { corteHistorico = 0.7, autorizadas, sugest
   const aviso = saida.estado !== 'estourado' ? [] : ['', rastro.some((item) => item.emAndamento)
     ? 'O decisor parou aqui porque a ação segue em segundo plano; se o pedido tinha outra parte, ela ainda não foi consultada.'
     : 'O decisor parou antes de terminar (orçamento); pode faltar consulta.'];
-  const temComuns = linhas.length > 0 || aviso.length > 0;
-  const comuns = temComuns ? ['<pre_hidratacao>', cabecalho, ...linhas, ...aviso, '</pre_hidratacao>'].join('\n') : null;
-  const automatica = buscas.length ? ['<busca_automatica>', CABECALHO_DA_BUSCA, ...buscas, '</busca_automatica>'].join('\n') : null;
+  // Só buscas: sem linha comum não há consulta a apresentar, e o aviso de parada vai junto das buscas.
+  const comuns = linhas.length ? ['<pre_hidratacao>', cabecalho, ...linhas, ...aviso, '</pre_hidratacao>'].join('\n') : null;
+  const automatica = buscas.length
+    ? ['<busca_automatica>', CABECALHO_DA_BUSCA, ...buscas, ...(linhas.length ? [] : aviso), '</busca_automatica>'].join('\n')
+    : null;
   return { historico, bloco: [comuns, automatica].filter(Boolean).join('\n\n') || null, destinos };
 }

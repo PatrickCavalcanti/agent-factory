@@ -337,8 +337,17 @@ test('entrega sugestao: ação autorizada segue a regra da autorizada', () => {
   assert.doesNotMatch(r.bloco, /<busca_automatica>/);
 });
 
-test('entrega sugestao com decisor estourado: o aviso de orçamento sai mesmo sem consulta comum', () => {
+test('entrega sugestao com decisor estourado só com busca: o aviso vai dentro de busca_automatica', () => {
   const r = entregaDoLoop({ ...rastroDeBusca(0.95), estado: 'estourado' }, { sugestoes: new Set(['kb_buscar']) });
-  assert.match(r.bloco, /O decisor parou antes de terminar/);
-  assert.match(r.bloco, /<busca_automatica>/);
+  assert.doesNotMatch(r.bloco, /<pre_hidratacao>/);
+  assert.equal(r.bloco.split('O decisor parou antes de terminar').length, 2);
+  assert.match(r.bloco, /^<busca_automatica>[\s\S]*TRECHO[\s\S]*O decisor parou antes de terminar[^\n]*\n<\/busca_automatica>$/);
+});
+
+test('entrega sugestao com decisor estourado e consulta comum: o aviso sai uma vez, em pre_hidratacao', () => {
+  const saida = { ...rastroDeBusca(0.95), estado: 'estourado' };
+  saida.rastro.push({ passo: 2, fn: 'task_listar', capacidade: 'tarefas', args: {}, confianca: 0.9, resultado: { t: 1 } });
+  const r = entregaDoLoop(saida, { corteHistorico: 0.7, sugestoes: new Set(['kb_buscar']) });
+  assert.equal(r.bloco.split('O decisor parou antes de terminar').length, 2);
+  assert.match(r.bloco, /O decisor parou antes de terminar[^\n]*\n<\/pre_hidratacao>\n\n<busca_automatica>/);
 });
